@@ -54,6 +54,8 @@ kinds of syntax added to `test/fixtures.ts`.
 
 ## Environment notes
 
+- Never read the user's personal graphs, not even for timing. Use the data in `test-data/`.
+- `node scripts/make-test-graph.mjs` creates the made-up graph in `test-data/`.
 - `npm run build` does not update `src-tauri/target/release/plainseq`. After UI changes, rebuild it in the toolbox: `toolbox run -c plainseq bash -c 'PATH="$HOME/.cargo/bin:$PATH" npm run tauri build -- --no-bundle'`.
 - Building the desktop side needs WebKitGTK development packages; on Fedora use the toolbox in `README.md`.
 - Android needs `JAVA_HOME` (Java 21), `ANDROID_HOME` and `NDK_HOME`.
