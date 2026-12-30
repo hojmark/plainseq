@@ -2,7 +2,8 @@
 
 **A lean Logseq alternative. Your notes stay plain files.**
 
-A small outliner for existing Markdown-based Logseq graphs (the format of [Logseq OG](https://github.com/logseq/og)).
+A small outliner for existing Markdown-based Logseq graphs (the format of [Logseq OG](https://github.com/logseq/og)),
+for Linux and Android.
 It has no database: the Markdown files are the only stored data.
 
 Plainseq is an independent project, not affiliated with or endorsed by Logseq.
@@ -12,16 +13,13 @@ Plainseq is an independent project, not affiliated with or endorsed by Logseq.
 ### Supported
 
 - [x] Journals and pages
-- [x] `[[links]]`, `#tags` and linked mentions
-- [x] Editing: Enter adds a bullet, Tab / Shift+Tab indent and outdent, Shift+Enter adds a line
-- [x] Saving that rewrites only the edited bullets and never overwrites a file that changed on disk
-- [x] Picks up changes made by other apps, such as Syncthing
-- [x] Search over page names and text (Ctrl+K)
-- [x] Left sidebar with favorites (from `config.edn`) and recent pages (`t l` hides it)
-- [x] Several graphs, switched from the sidebar menu, with a window per graph on desktop
-- [x] Light and dark theme, or follow the system
-- [x] Accent colors, as in Logseq
-- [x] Linux and Android
+- [x] Links, tags and linked mentions
+- [x] Quotes
+- [x] Outline editing
+- [x] Search
+- [x] Favorites and recent pages
+- [x] Multiple graphs and windows
+- [x] Light and dark themes, system sync and accent colors
 
 ### Phase 2
 
@@ -39,6 +37,15 @@ Plainseq is an independent project, not affiliated with or endorsed by Logseq.
 - [ ] Windows, macOS and iOS
 
 Unsupported syntax is shown as text and left as it is. Org files are not supported.
+
+## Shortcuts
+
+| Keys | Action |
+|---|---|
+| Ctrl+K | Search |
+| `t l` | Toggle sidebar |
+| Enter / Shift+Enter | New bullet / new line |
+| Tab / Shift+Tab | Indent / outdent |
 
 ## Install
 
