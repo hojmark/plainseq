@@ -7,6 +7,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             files::list_files,
+            files::list_dirs,
             files::read_file,
             files::write_file
         ])

@@ -1,6 +1,8 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 
+export const isAndroid = () => isTauri() && /Android/.test(navigator.userAgent);
+
 const listKey = "graphs";
 const lastKey = "graph-root";
 

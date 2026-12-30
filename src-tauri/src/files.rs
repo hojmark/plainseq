@@ -78,6 +78,20 @@ pub async fn list_files(root: String) -> Result<Vec<FileInfo>, String> {
     Ok(out)
 }
 
+/// Names of the visible subfolders, for the folder browser on Android.
+#[tauri::command]
+pub async fn list_dirs(path: String) -> Result<Vec<String>, String> {
+    let mut names: Vec<String> = fs::read_dir(&path)
+        .map_err(|e| format!("{path}: {e}"))?
+        .flatten()
+        .filter(|entry| entry.path().is_dir())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| !name.starts_with('.'))
+        .collect();
+    names.sort_by_key(|name| name.to_lowercase());
+    Ok(names)
+}
+
 #[tauri::command]
 pub async fn read_file(root: String, path: String) -> Result<String, String> {
     fs::read_to_string(resolve(&root, &path)?).map_err(|e| e.to_string())
@@ -113,7 +127,8 @@ fn write(path: &Path, expected: Option<&str>, content: &str) -> Result<u64, Stri
     let result = fs::File::create(&temporary).and_then(|mut file| {
         file.write_all(content.as_bytes())?;
         if let Ok(metadata) = fs::metadata(&target) {
-            file.set_permissions(metadata.permissions())?;
+            // Best effort: Android's shared storage does not allow changing permissions.
+            let _ = file.set_permissions(metadata.permissions());
         }
         file.sync_all()?;
         fs::rename(&temporary, &target)

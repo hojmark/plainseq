@@ -1,0 +1,72 @@
+package me.hojmark.plainseq
+
+import android.Manifest
+import android.app.AlertDialog
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.provider.Settings
+import android.view.View
+import androidx.activity.enableEdgeToEdge
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+
+class MainActivity : TauriActivity() {
+  override fun onCreate(savedInstanceState: Bundle?) {
+    enableEdgeToEdge()
+    super.onCreate(savedInstanceState)
+    paintSystemBars(resources.configuration)
+
+    // Keep the page clear of the system bars, camera cutout and keyboard.
+    ViewCompat.setOnApplyWindowInsetsListener(findViewById<View>(android.R.id.content)) { view, insets ->
+      val bars = insets.getInsets(
+        WindowInsetsCompat.Type.systemBars() or
+          WindowInsetsCompat.Type.displayCutout() or
+          WindowInsetsCompat.Type.ime()
+      )
+      view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+      WindowInsetsCompat.CONSUMED
+    }
+
+    if (savedInstanceState == null) requestFileAccess()
+  }
+
+  // The activity is not recreated when dark mode is switched, so repaint by hand.
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    enableEdgeToEdge()
+    paintSystemBars(newConfig)
+  }
+
+  /** The window shows through behind the system bars. These are the page colours in styles.css. */
+  private fun paintSystemBars(configuration: Configuration) {
+    val night = configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    window.setBackgroundDrawable(ColorDrawable(Color.parseColor(if (night) "#002b36" else "#ffffff")))
+  }
+
+  private fun requestFileAccess() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+      val permission = Manifest.permission.WRITE_EXTERNAL_STORAGE
+      if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+        requestPermissions(arrayOf(permission), 1)
+      }
+    } else if (!Environment.isExternalStorageManager()) {
+      AlertDialog.Builder(this)
+        .setTitle("File access needed")
+        .setMessage("To open and save your notes, allow access to all files on the next screen.")
+        .setPositiveButton("Continue") { _, _ ->
+          startActivity(
+            Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))
+          )
+        }
+        .setNegativeButton("Not now", null)
+        .show()
+    }
+  }
+}

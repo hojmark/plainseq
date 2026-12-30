@@ -7,7 +7,8 @@ import { toDay } from "../core/names";
 import { MemoryStorage } from "../core/storage";
 import { TauriStorage } from "../tauri";
 import { AllGraphs } from "./AllGraphs";
-import { graphName, initialGraph, knownGraphs, newWindow, remember } from "./graphs";
+import { FolderPicker } from "./FolderPicker";
+import { graphName, initialGraph, isAndroid, knownGraphs, newWindow, remember } from "./graphs";
 import { Outline } from "./Outline";
 import { Search } from "./Search";
 import { Settings, type Theme } from "./Settings";
@@ -72,7 +73,10 @@ export function App() {
     setSource({ root, generation: source.generation + 1 });
   };
 
+  const [picking, setPicking] = useState(false);
+
   const add = async () => {
+    if (isAndroid()) return setPicking(true);
     const folder = await pickFolder({ directory: true, title: "Open graph folder" });
     if (!folder) return;
     switchTo(folder);
@@ -84,6 +88,15 @@ export function App() {
         <div className="error" onClick={() => setError(null)}>
           {error} <small>(click to dismiss)</small>
         </div>
+      )}
+      {picking && (
+        <FolderPicker
+          pick={(folder) => {
+            setPicking(false);
+            switchTo(folder);
+          }}
+          close={() => setPicking(false)}
+        />
       )}
       {loaded ? (
         <GraphView
@@ -143,6 +156,9 @@ const stored = (key: string): string[] => {
   }
 };
 
+/** Phone sized screens, where the sidebar covers the page. */
+const narrow = () => window.matchMedia("(max-width: 640px)").matches;
+
 const typing = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 
@@ -150,7 +166,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, fai
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const [view, setView] = useState<View>({ type: "journals" });
   const [shown, setShown] = useState(7);
-  const [sidebar, setSidebar] = useState(() => localStorage.getItem("sidebar") !== "false");
+  const [sidebar, setSidebar] = useState(() => !narrow() && localStorage.getItem("sidebar") !== "false");
   const [dialog, setDialog] = useState<"search" | "settings" | "graphs" | null>(null);
   const recentKey = `recent:${folder}`;
   const [recent, setRecent] = useState(() => stored(recentKey));
@@ -161,6 +177,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, fai
 
   const go = (next: View) => {
     setDialog(null);
+    if (narrow()) setSidebar(false);
     setView(next);
     window.scrollTo(0, 0);
   };
@@ -216,7 +233,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, fai
     all: add && (() => setDialog("graphs")),
     refresh: check,
     reindex,
-    newWindow: add && (() => newWindow(folder, failed)),
+    newWindow: add && !isAndroid() ? () => newWindow(folder, failed) : null,
   };
 
   return (

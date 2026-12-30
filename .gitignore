@@ -2,7 +2,8 @@
 node_modules/
 dist/
 src-tauri/target/
-src-tauri/gen/
+# src-tauri/gen/android is customised and kept; it has its own .gitignore files.
+src-tauri/gen/schemas/
 *.tsbuildinfo
 
 # Logs and temporary files
