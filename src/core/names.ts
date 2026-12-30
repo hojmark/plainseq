@@ -6,6 +6,7 @@ export interface Config {
   titleFormat: string;
   fileFormat: string;
   favorites: string[];
+  showBrackets: boolean;
 }
 
 export function readConfig(edn: string): Config {
@@ -14,6 +15,7 @@ export function readConfig(edn: string): Config {
   const favorites = /:favorites\s+\[((?:\s|"(?:[^"\\]|\\.)*")*)\]/.exec(active)?.[1] ?? "";
   return {
     favorites: [...favorites.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1].replace(/\\(.)/g, "$1")),
+    showBrackets: !/:ui\/show-brackets\?\s+false/.test(active),
     nameFormat: /:file\/name-format\s+:triple-lowbar/.test(active) ? "triple-lowbar" : "legacy",
     titleFormat: string(":journal/page-title-format") ?? "MMM do, yyyy",
     fileFormat: string(":journal/file-name-format") ?? "yyyy_MM_dd",

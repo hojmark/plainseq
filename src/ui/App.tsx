@@ -266,7 +266,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
   };
 
   return (
-    <div className="layout">
+    <div className="layout" data-brackets={graph.config.showBrackets}>
       {sidebar && (
         <Sidebar
           root={folder}

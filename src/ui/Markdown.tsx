@@ -7,10 +7,10 @@ type Open = (title: string) => void;
 
 const hidden = new Set(["id", "collapsed"]);
 
-function PageLink({ title, label, open }: { title: string; label: ReactNode; open: Open }) {
+function PageLink({ title, label, open, bracketed }: { title: string; label: ReactNode; open: Open; bracketed?: boolean }) {
   return (
     <a
-      className="page-link"
+      className={bracketed ? "page-link page-ref" : "page-link"}
       href="#"
       onClick={(e) => {
         e.preventDefault();
@@ -50,7 +50,7 @@ function inline(nodes: any[], open: Open): ReactNode[] {
       case "Link": {
         const [kind, target] = value.url;
         const label = value.label.length && value.label.some((n: Node) => n[1]) ? inline(value.label, open) : null;
-        if (kind === "Page_ref") return <PageLink key={i} title={target} label={label ?? target} open={open} />;
+        if (kind === "Page_ref") return <PageLink key={i} title={target} label={label ?? target} open={open} bracketed={!label} />;
         if (kind === "Complex" && /^(https?|mailto)$/.test(target.protocol) && !value.full_text.startsWith("!")) {
           const href = /^[a-z]+:/i.exec(value.full_text)
             ? value.full_text
