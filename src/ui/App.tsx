@@ -324,7 +324,8 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
           setAccent={setAccent}
           spacing={spacing}
           setSpacing={setSpacing}
-          folder={folder} choose={add} close={closeDialog} />
+          close={closeDialog}
+        />
       )}
       {dialog === "graphs" && add && <AllGraphs root={folder} switchTo={switchTo} add={add} close={closeDialog} />}
     </div>

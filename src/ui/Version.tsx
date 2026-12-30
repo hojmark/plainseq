@@ -17,7 +17,7 @@ export function Version() {
   return (
     <label>
       <span>Version</span>
-      <code className="version">
+      <code>
         {version} ({__COMMIT__})
       </code>
       {notes && (

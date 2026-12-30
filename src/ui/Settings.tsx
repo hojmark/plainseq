@@ -12,12 +12,10 @@ interface Props {
   setAccent: (accent: Accent) => void;
   spacing: Spacing;
   setSpacing: (spacing: Spacing) => void;
-  folder: string;
-  choose: (() => void) | null;
   close: () => void;
 }
 
-export function Settings({ theme, setTheme, accent, setAccent, spacing, setSpacing, folder, choose, close }: Props) {
+export function Settings({ theme, setTheme, accent, setAccent, spacing, setSpacing, close }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
     window.addEventListener("keydown", onKey);
@@ -59,11 +57,6 @@ export function Settings({ theme, setTheme, accent, setAccent, spacing, setSpaci
             <option value="logseq">Logseq</option>
             <option value="compact">Compact</option>
           </select>
-        </label>
-        <label>
-          <span>Graph folder</span>
-          <code>{folder}</code>
-          {choose && <button onClick={choose}>Add graph…</button>}
         </label>
       </div>
     </div>
