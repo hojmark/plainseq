@@ -77,6 +77,30 @@ describe("names", () => {
 });
 
 describe("graph", () => {
+  it("indexes the same with a parser, and parses what it fails to return", async () => {
+    const many = Object.fromEntries(
+      Array.from({ length: 130 }, (_, i) => [`pages/p${i}.md`, `title:: Same ${i % 120}\n\n- [[Target]] ${i}\n`]),
+    );
+    const plain = new Graph(new MemoryStorage(many));
+    await plain.refresh();
+    let closed = 0;
+    let batches = 0;
+    const parsed = new Graph(new MemoryStorage(many), () => ({
+      // Every other batch fails, and the rest finish in reverse order.
+      parse: async (texts) => {
+        const batch = batches++;
+        await new Promise((resolve) => setTimeout(resolve, 20 - batch));
+        return batch % 2 ? [] : texts.map(parseDoc);
+      },
+      close: () => void closed++,
+    }));
+    await parsed.refresh();
+    expect(batches).toBeGreaterThan(1);
+    expect(closed).toBe(1);
+    expect(parsed.backlinks("Target")).toEqual(plain.backlinks("Target"));
+    expect(parsed.page("Same 0")).toEqual(plain.page("Same 0"));
+  });
+
   it("reads page icons from the preamble or the first block", async () => {
     const graph = new Graph(new MemoryStorage({
       "pages/Actions.md": "icon:: ➡️\n\n- a\n",

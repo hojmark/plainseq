@@ -17,13 +17,23 @@ interface File {
 
 export const key = (title: string) => title.normalize("NFC").toLowerCase();
 
+/** Parses files away from the main thread. A missing or null result is parsed here instead. */
+export interface Parser {
+  parse(texts: string[]): Promise<(Doc | null)[]>;
+  close(): void;
+}
+
+/** Below this, starting workers costs more than it saves. */
+const parallelFrom = 100;
+const batchSize = 25;
+
 export class Graph {
   config: Config = readConfig("");
   private files = new Map<string, File>();
   private pages = new Map<string, Page>();
   private queue: Promise<unknown> = Promise.resolve();
 
-  constructor(private storage: Storage) {}
+  constructor(private storage: Storage, private parser?: () => Parser) {}
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
     const result = this.queue.then(task);
@@ -40,33 +50,71 @@ export class Graph {
       for (const path of this.files.keys()) {
         if (!seen.has(path)) changed = this.files.delete(path);
       }
-      let done = 0;
+      const stale = listed.filter(({ path, mtime }) => this.files.get(path)?.mtime !== mtime);
+      const pool = stale.length >= parallelFrom ? this.parser?.() : undefined;
+      const read: { path: string; mtime: number; text: string; doc?: Doc | null }[] = [];
+      const parsing: Promise<void>[] = [];
+      let batch: typeof read = [];
+      let done = listed.length - stale.length;
       let painted = Date.now();
-      for (const { path, mtime } of listed) {
-        if (progress && Date.now() - painted > 50) {
-          progress(done, listed.length);
-          // Parsing is synchronous, so give the UI a chance to repaint.
-          await new Promise((resolve) => setTimeout(resolve));
-          painted = Date.now();
+
+      const paint = async () => {
+        if (!progress || Date.now() - painted <= 50) return;
+        progress(done, listed.length);
+        // Parsing is synchronous, so give the UI a chance to repaint.
+        await new Promise((resolve) => setTimeout(resolve));
+        painted = Date.now();
+      };
+
+      const send = () => {
+        const files = batch;
+        batch = [];
+        if (!pool || !files.length) return;
+        parsing.push(
+          pool.parse(files.map((f) => f.text)).then((docs) => {
+            files.forEach((f, i) => (f.doc = docs[i]));
+            done += files.length;
+            progress?.(done, listed.length);
+          }),
+        );
+      };
+
+      try {
+        for (const { path, mtime } of stale) {
+          await paint();
+          try {
+            const file = { path, mtime, text: await this.storage.read(path) };
+            read.push(file);
+            if (pool && path.endsWith(".md")) {
+              batch.push(file);
+              if (batch.length === batchSize) send();
+            } else done++;
+          } catch (error) {
+            done++;
+            console.warn(`Skipping ${path}`, error);
+          }
         }
-        done++;
-        if (this.files.get(path)?.mtime === mtime) continue;
-        try {
-          this.set(path, await this.storage.read(path), mtime);
-          changed = true;
-        } catch (error) {
-          console.warn(`Skipping ${path}`, error);
-        }
+        send();
+        await Promise.all(parsing);
+      } finally {
+        pool?.close();
+      }
+
+      // In listed order, which decides between files that claim the same title.
+      for (const { path, mtime, text, doc } of read) {
+        if (!doc) await paint();
+        this.set(path, text, mtime, doc);
+        changed = true;
       }
       if (changed) this.index();
       return changed;
     });
   }
 
-  private set(path: string, text: string, mtime: number) {
+  private set(path: string, text: string, mtime: number, parsed?: Doc | null) {
     let doc: Doc;
     try {
-      doc = path.endsWith(".md") ? parseDoc(text) : { preamble: text, blocks: [], eol: "\n", refs: [] };
+      doc = parsed ?? (path.endsWith(".md") ? parseDoc(text) : { preamble: text, blocks: [], eol: "\n", refs: [] });
     } catch (error) {
       console.warn(`Could not parse ${path}`, error);
       doc = { preamble: text, blocks: [], eol: "\n", refs: [] };

@@ -12,6 +12,7 @@ import { AllGraphs } from "./AllGraphs";
 import { FolderPicker } from "./FolderPicker";
 import { graphName, initialGraph, isAndroid, knownGraphs, newWindow, remember } from "./graphs";
 import { Outline } from "./Outline";
+import { parsePool } from "./parsePool";
 import { Search } from "./Search";
 import { Settings, type Spacing, type Theme } from "./Settings";
 import { Sidebar } from "./Sidebar";
@@ -62,7 +63,7 @@ export function App() {
     const { root } = source;
     if (!root) return;
     let current = true;
-    const graph = new Graph(isTauri() ? new TauriStorage(root) : sample());
+    const graph = new Graph(isTauri() ? new TauriStorage(root) : sample(), parsePool);
     setLoaded(null);
     setProgress({ done: 0, total: 0 });
     graph.refresh((done, total) => current && setProgress({ done, total })).then(
