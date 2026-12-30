@@ -5,12 +5,15 @@ export interface Config {
   nameFormat: "triple-lowbar" | "legacy";
   titleFormat: string;
   fileFormat: string;
+  favorites: string[];
 }
 
 export function readConfig(edn: string): Config {
   const active = edn.replace(/^\s*;.*$/gm, "");
   const string = (key: string) => new RegExp(`${key}\\s+"([^"]*)"`).exec(active)?.[1];
+  const favorites = /:favorites\s+\[((?:\s|"(?:[^"\\]|\\.)*")*)\]/.exec(active)?.[1] ?? "";
   return {
+    favorites: [...favorites.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1].replace(/\\(.)/g, "$1")),
     nameFormat: /:file\/name-format\s+:triple-lowbar/.test(active) ? "triple-lowbar" : "legacy",
     titleFormat: string(":journal/page-title-format") ?? "MMM do, yyyy",
     fileFormat: string(":journal/file-name-format") ?? "yyyy_MM_dd",

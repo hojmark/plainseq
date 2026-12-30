@@ -58,6 +58,11 @@ describe("outline", () => {
 describe("names", () => {
   const config = readConfig("{:file/name-format :triple-lowbar}");
 
+  it("reads favorites from the config", () => {
+    expect(readConfig(';; :favorites ["no"]\n{:favorites ["Anna" "a ]b"]}').favorites).toEqual(["Anna", "a ]b"]);
+    expect(config.favorites).toEqual([]);
+  });
+
   it("round-trips page titles through file names", () => {
     for (const title of ["a/b", "what?", "50%20 off", "x_/y", ".hidden", "Ærø"]) {
       expect(titleFromFile(fileFromTitle(title, config), config)).toBe(title);

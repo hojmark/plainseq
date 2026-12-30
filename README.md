@@ -7,7 +7,9 @@ It has no database: the Markdown files are the only stored data.
 
 - Journals and pages
 - `[[links]]`, `#tags` and linked mentions
-- Search over page names and text
+- Search over page names and text (Ctrl+K)
+- Left sidebar with favorites and recent pages (`t l` hides it)
+- Light and dark theme, or follow the system
 - Editing: Enter adds a bullet, Tab / Shift+Tab indent and outdent, Shift+Enter adds a line
 
 Saving rewrites only the edited bullets, and never overwrites a file that changed on disk.
