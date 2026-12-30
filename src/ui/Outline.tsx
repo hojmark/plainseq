@@ -180,6 +180,12 @@ export function Outline({ graph, title, open, saved, failed }: Props) {
           <Markdown text={doc.preamble} open={open} />
         </div>
       )}
+      {doc.blocks.length === 0 && (
+        <div className="block" onClick={add}>
+          <span className="bullet">•</span>
+          <div className="content" />
+        </div>
+      )}
       {doc.blocks.map((block, i) => (
         <div key={i} className="block" style={{ marginLeft: `${depth[i] * 1.5}rem` }}>
           <span className="bullet">{block.bullet ? "•" : ""}</span>
@@ -199,17 +205,6 @@ export function Outline({ graph, title, open, saved, failed }: Props) {
           )}
         </div>
       ))}
-      {editing ? (
-        // Buttons for touch screens, which have no Tab key.
-        <div className="toolbar" onMouseDown={(e) => e.preventDefault()}>
-          <button onClick={() => move(outdent)}>⇤ Outdent</button>
-          <button onClick={() => move(indent)}>Indent ⇥</button>
-        </div>
-      ) : (
-        <button className="add" onClick={add}>
-          + Add block
-        </button>
-      )}
     </div>
   );
 }
