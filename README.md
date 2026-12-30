@@ -1,6 +1,6 @@
 # Logseq Light
 
-A small outliner for existing Markdown-based Logseq graphs (the format used up to Logseq 0.10.x).
+A small outliner for existing Markdown-based Logseq graphs (the format of [Logseq OG](https://github.com/logseq/og)).
 It has no database: the Markdown files are the only stored data.
 
 ## Features
@@ -40,5 +40,5 @@ Use `tauri dev` instead of `tauri build` for live reload.
 
 ## License
 
-AGPL-3.0. Page and journal naming is ported from [Logseq](https://github.com/logseq/logseq) 0.10.15,
+AGPL-3.0. Page and journal naming is ported from [Logseq OG](https://github.com/logseq/og),
 and Markdown parsing uses its `mldoc` parser.

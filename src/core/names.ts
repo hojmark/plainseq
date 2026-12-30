@@ -1,4 +1,4 @@
-// Page and journal naming, ported from Logseq 0.10.15 (AGPL-3.0):
+// Page and journal naming, ported from Logseq (github.com/logseq/og, AGPL-3.0):
 // deps/graph-parser/src/logseq/graph_parser/util.cljs and src/main/frontend/util/fs.cljs
 
 export interface Config {
