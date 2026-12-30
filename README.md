@@ -20,6 +20,7 @@ Plainseq is an independent project, not affiliated with or endorsed by Logseq.
 - [x] Left sidebar with favorites (from `config.edn`) and recent pages (`t l` hides it)
 - [x] Several graphs, switched from the sidebar menu, with a window per graph on desktop
 - [x] Light and dark theme, or follow the system
+- [x] Accent colors, as in Logseq
 - [x] Linux and Android
 
 ### Phase 2

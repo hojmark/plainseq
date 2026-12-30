@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { accents, swatch, type Accent } from "./accent";
 import { Version } from "./Version";
 
 export type Theme = "system" | "dark" | "light";
@@ -6,12 +7,14 @@ export type Theme = "system" | "dark" | "light";
 interface Props {
   theme: Theme;
   setTheme: (theme: Theme) => void;
+  accent: Accent;
+  setAccent: (accent: Accent) => void;
   folder: string;
   choose: (() => void) | null;
   close: () => void;
 }
 
-export function Settings({ theme, setTheme, folder, choose, close }: Props) {
+export function Settings({ theme, setTheme, accent, setAccent, folder, choose, close }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
     window.addEventListener("keydown", onKey);
@@ -31,6 +34,22 @@ export function Settings({ theme, setTheme, folder, choose, close }: Props) {
             <option value="light">Light</option>
           </select>
         </label>
+        <div className="row">
+          <span>Accent color</span>
+          <div className="swatches" role="radiogroup" aria-label="Accent color">
+            {accents.map((name) => (
+              <button
+                key={name}
+                role="radio"
+                aria-checked={name === accent}
+                aria-label={name}
+                title={name === "logseq" ? "Logseq classic" : name}
+                style={{ background: swatch(name) }}
+                onClick={() => setAccent(name)}
+              />
+            ))}
+          </div>
+        </div>
         <label>
           <span>Graph folder</span>
           <code>{folder}</code>

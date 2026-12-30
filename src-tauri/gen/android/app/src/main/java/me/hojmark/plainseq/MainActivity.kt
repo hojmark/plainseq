@@ -13,11 +13,33 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
 import android.view.View
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
+  /** Chosen by the page, which knows the theme and accent color set in the app. */
+  private var barColor: Int? = null
+  private var barDark = false
+
+  override fun onWebViewCreate(webView: WebView) {
+    webView.addJavascriptInterface(Bridge(), "PlainseqAndroid")
+  }
+
+  private inner class Bridge {
+    @JavascriptInterface
+    fun setBarColor(color: String, dark: Boolean) {
+      runOnUiThread {
+        barColor = runCatching { Color.parseColor(color) }.getOrNull() ?: return@runOnUiThread
+        barDark = dark
+        paintSystemBars(resources.configuration)
+      }
+    }
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
@@ -44,10 +66,16 @@ class MainActivity : TauriActivity() {
     paintSystemBars(newConfig)
   }
 
-  /** The window shows through behind the system bars. These are the page colours in styles.css. */
+  /** The window shows through behind the system bars. Until the page reports, follow the system. */
   private fun paintSystemBars(configuration: Configuration) {
     val night = configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-    window.setBackgroundDrawable(ColorDrawable(Color.parseColor(if (night) "#002b36" else "#ffffff")))
+    val color = barColor ?: Color.parseColor(if (night) "#002b36" else "#ffffff")
+    window.setBackgroundDrawable(ColorDrawable(color))
+    val dark = if (barColor == null) night else barDark
+    WindowCompat.getInsetsController(window, window.decorView).apply {
+      isAppearanceLightStatusBars = !dark
+      isAppearanceLightNavigationBars = !dark
+    }
   }
 
   private fun requestFileAccess() {

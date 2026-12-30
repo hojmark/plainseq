@@ -6,6 +6,8 @@ import { Graph, type Page } from "../core/graph";
 import { toDay } from "../core/names";
 import { MemoryStorage } from "../core/storage";
 import { TauriStorage } from "../tauri";
+import { applyAccent, type Accent } from "./accent";
+import { paintSystemBars } from "./android";
 import { AllGraphs } from "./AllGraphs";
 import { FolderPicker } from "./FolderPicker";
 import { graphName, initialGraph, isAndroid, knownGraphs, newWindow, remember } from "./graphs";
@@ -32,16 +34,22 @@ export function App() {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [theme, setTheme] = useState(() => (localStorage.getItem("theme") ?? "system") as Theme);
 
+  const [accent, setAccent] = useState(() => (localStorage.getItem("accent") ?? "logseq") as Accent);
+
   useEffect(() => {
     localStorage.setItem("theme", theme);
+    localStorage.setItem("accent", accent);
     const dark = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => {
-      document.documentElement.dataset.theme = theme === "system" ? (dark.matches ? "dark" : "light") : theme;
+      const isDark = theme === "system" ? dark.matches : theme === "dark";
+      document.documentElement.dataset.theme = isDark ? "dark" : "light";
+      applyAccent(accent, isDark);
+      paintSystemBars(isDark);
     };
     apply();
     dark.addEventListener("change", apply);
     return () => dark.removeEventListener("change", apply);
-  }, [theme]);
+  }, [theme, accent]);
 
   useEffect(() => {
     const { root } = source;
@@ -108,6 +116,8 @@ export function App() {
           add={isTauri() ? add : null}
           theme={theme}
           setTheme={setTheme}
+          accent={accent}
+          setAccent={setAccent}
           failed={setError}
         />
       ) : progress ? (
@@ -145,6 +155,8 @@ interface GraphViewProps {
   add: (() => void) | null;
   theme: Theme;
   setTheme: (theme: Theme) => void;
+  accent: Accent;
+  setAccent: (accent: Accent) => void;
   failed: (message: string) => void;
 }
 
@@ -162,7 +174,7 @@ const narrow = () => window.matchMedia("(max-width: 640px)").matches;
 const typing = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 
-function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, failed }: GraphViewProps) {
+function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, accent, setAccent, failed }: GraphViewProps) {
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const [view, setView] = useState<View>({ type: "journals" });
   const [shown, setShown] = useState(7);
@@ -294,7 +306,12 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, fai
       </div>
       {dialog === "search" && <Search graph={graph} open={openPage} close={closeDialog} />}
       {dialog === "settings" && (
-        <Settings theme={theme} setTheme={setTheme} folder={folder} choose={add} close={closeDialog} />
+        <Settings
+          theme={theme}
+          setTheme={setTheme}
+          accent={accent}
+          setAccent={setAccent}
+          folder={folder} choose={add} close={closeDialog} />
       )}
       {dialog === "graphs" && add && <AllGraphs root={folder} switchTo={switchTo} add={add} close={closeDialog} />}
     </div>

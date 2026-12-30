@@ -134,3 +134,19 @@ test("settings show which build is running", async ({ page }) => {
   await page.getByTitle("Settings").click();
   await expect(page.getByRole("dialog")).toContainText(/Version\s*dev \([0-9a-f]{7}\)/);
 });
+
+test("an accent color changes the palette and is remembered", async ({ page }) => {
+  await open(page);
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const classic = await background();
+  await page.getByTitle("Settings").click();
+  await page.getByRole("radio", { name: "tomato" }).click();
+  expect(await background()).not.toBe(classic);
+  const chosen = await background();
+  await page.reload();
+  await page.locator(".sidebar").waitFor();
+  expect(await background()).toBe(chosen);
+  await page.getByTitle("Settings").click();
+  await page.getByRole("radio", { name: "logseq" }).click();
+  expect(await background()).toBe(classic);
+});
