@@ -129,6 +129,11 @@ export class Graph {
       const page = this.page(title);
       const path = this.pathFor(page);
       const file = this.files.get(path);
+      if (file && !page.path) {
+        // For example a file whose `title::` names it something else than its file name does.
+        const owner = [...this.pages.values()].find((p) => p.path === path)?.title ?? "another page";
+        throw new Error(`Not saved: ${path} already belongs to “${owner}”`);
+      }
       const doc = file?.doc ?? parseDoc("");
       const next = edit(doc);
       if (next === doc) return doc;

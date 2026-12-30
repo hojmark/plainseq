@@ -141,6 +141,20 @@ mod tests {
     }
 
     #[test]
+    fn leaves_other_files_alone() {
+        let dir = std::env::temp_dir().join(format!("logseq-light-others-{}", std::process::id()));
+        let pages = dir.join("pages");
+        write(&pages.join("a.md"), None, "a").unwrap();
+        write(&pages.join("b.md"), None, "b").unwrap();
+        write(&pages.join("a.md"), Some("a"), "changed").unwrap();
+        assert_eq!(write(&pages.join("b.md"), Some("stale"), "lost"), Err("conflict".into()));
+        assert_eq!(fs::read_to_string(pages.join("b.md")).unwrap(), "b");
+        // No temporary files are left behind.
+        assert_eq!(fs::read_dir(&pages).unwrap().count(), 2);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn stays_inside_the_graph() {
         assert!(resolve("/g", "pages/a.md").is_ok());
         assert!(resolve("/g", "pages/../../a").is_err());

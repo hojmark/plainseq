@@ -21,7 +21,9 @@ Org files are not supported.
 ```sh
 npm install
 npm run dev     # in a browser, using an in-memory copy of sample/
-npm test
+npm test        # core logic, including checks that saving changes only what was edited
+npm run test:e2e  # editing in a real browser (needs Google Chrome)
+cargo test --manifest-path src-tauri/Cargo.toml  # file writing (needs the packages below)
 ```
 
 The desktop app needs the WebKitGTK development packages. On Fedora, using a toolbox:

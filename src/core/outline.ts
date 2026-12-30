@@ -131,16 +131,29 @@ export const append = (doc: Doc, text = ""): Doc => insert(doc, doc.blocks.lengt
 
 /** Enter: splits block `i` at `cursor` of `text`. Returns the index of the new block. */
 export function split(doc: Doc, i: number, text: string, cursor: number): { doc: Doc; index: number } {
+  const block = doc.blocks[i];
+  // At the very start, an empty block goes above and block `i` stays as it is, properties included.
+  if (!text.slice(0, cursor).trim() && text.slice(cursor).trim()) {
+    return { doc: insert(setBody(doc, i, text), i, block.indent, ""), index: i + 1 };
+  }
+
   const isProperty = (line: string) => /^[^\s:]+:: /.test(line);
   const rest = text.slice(cursor).split("\n");
-  const moved = rest.filter((line, n) => n === 0 || !isProperty(line)).join("\n").replace(/^\n+/, "");
+  const moved = rest.filter((line, n) => n === 0 || !isProperty(line)).join("\n").replace(/^\n+|\n+$/g, "");
   const kept = [text.slice(0, cursor).replace(/\n+$/, ""), ...rest.slice(1).filter(isProperty)].join("\n");
 
-  const next = setBody(doc, i, kept);
-  const depth = depths(next.blocks);
+  const depth = depths(doc.blocks);
   const hasChildren = subtreeEnd(depth, i) > i + 1;
-  const indent = next.blocks[hasChildren ? i + 1 : i].indent;
-  return { doc: insert(next, i + 1, indent, moved), index: i + 1 };
+  const indent = doc.blocks[hasChildren ? i + 1 : i].indent;
+  // Both halves are written in one step: parsing in between could move the block boundaries.
+  const raw =
+    format(kept, block.indent, block.bullet, doc.eol) +
+    doc.eol +
+    format(moved, indent, true, doc.eol) +
+    (trailing(block.raw) || doc.eol);
+  const blocks = [...doc.blocks];
+  blocks[i] = withRaw(block, raw);
+  return { doc: rebuild(doc.preamble, blocks), index: i + 1 };
 }
 
 export function remove(doc: Doc, i: number): Doc {

@@ -3,10 +3,11 @@
   "version": "1.0.0",
   "description": "A light, Markdown-file based outliner compatible with Logseq graphs",
   "scripts": {
-    "test": "vitest run",
+    "test": "vitest run --dir test",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "test:e2e": "playwright test"
   },
   "keywords": [],
   "author": "",
@@ -22,6 +23,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tauri-apps/cli": "^2.13.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

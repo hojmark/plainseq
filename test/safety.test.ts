@@ -1,0 +1,219 @@
+import { describe, expect, it } from "vitest";
+import { Graph } from "../src/core/graph";
+import { append, body, depths, indent, outdent, parseDoc, remove, serialize, setBody, split, type Doc } from "../src/core/outline";
+import { MemoryStorage } from "../src/core/storage";
+import { fixtures } from "./fixtures";
+
+const raws = (doc: Doc) => doc.blocks.map((b) => b.raw);
+const before = (doc: Doc, i: number) => doc.preamble + raws(doc).slice(0, i).join("");
+const after = (doc: Doc, i: number) => raws(doc).slice(i + 1).join("");
+
+/** Everything outside block `i` must be identical. Returns what replaced the block. */
+function replaced(doc: Doc, next: Doc, i: number): string {
+  const text = serialize(next);
+  const head = before(doc, i);
+  const tail = after(doc, i);
+  expect(text.slice(0, head.length)).toBe(head);
+  expect(text.slice(text.length - tail.length)).toBe(tail);
+  return text.slice(head.length, text.length - tail.length);
+}
+
+const lines = (text: string) => text.split(/(?<=\n)/);
+const content = (text: string) => lines(text).map((line) => line.replace(/^[ \t]+/, ""));
+
+describe.each(Object.entries(fixtures))("%s", (_, text) => {
+  const doc = parseDoc(text);
+  const depth = depths(doc.blocks);
+  const each = doc.blocks.map((_, i) => i);
+
+  it("is read without altering it", () => {
+    expect(serialize(doc)).toBe(text);
+    expect(doc.blocks.length).toBeGreaterThan(0);
+  });
+
+  it.each(each)("editing block %i changes nothing else", (i) => {
+    const next = setBody(doc, i, `${body(doc.blocks[i])} changed`);
+    expect(replaced(doc, next, i)).toContain("changed");
+    expect(next.blocks.length).toBe(doc.blocks.length);
+  });
+
+  it.each(each)("editing block %i and back restores the file", (i) => {
+    const original = body(doc.blocks[i]);
+    const restored = serialize(setBody(setBody(doc, i, `${original} changed`), i, original));
+    // Trailing spaces on the edited block's lines may be dropped.
+    const trim = (s: string) => s.replace(/[ \t]+(?=\r?$)/gm, "");
+    expect(trim(restored)).toBe(trim(text));
+  });
+
+  it.each(each)("deleting block %i removes exactly its lines", (i) => {
+    expect(serialize(remove(doc, i))).toBe(before(doc, i) + after(doc, i));
+  });
+
+  it.each(each)("splitting block %i at any position keeps all text", (i) => {
+    const draft = body(doc.blocks[i]);
+    const visible = (s: string) => s.replace(/\s/g, "").split("").sort().join("");
+    for (let cursor = 0; cursor <= draft.length; cursor++) {
+      // Splitting inside a surrogate pair is impossible in the editor.
+      if (/[\uDC00-\uDFFF]/.test(draft[cursor] ?? "")) continue;
+      const result = split(doc, i, draft, cursor);
+      const middle = replaced(doc, result.doc, i);
+      // Apart from whitespace, the only addition is the new bullet.
+      expect(visible(middle)).toBe(visible(`${doc.blocks[i].raw}-`));
+    }
+  });
+
+  it.each(each)("Enter at the start of block %i leaves its properties on it", (i) => {
+    const draft = body(doc.blocks[i]);
+    if (!draft || !doc.blocks[i].bullet) return;
+    const result = split(doc, i, draft, 0);
+    const texts = result.doc.blocks.map(body);
+    expect(texts.slice(i, i + 2)).toEqual(["", draft]);
+    expect(result.index).toBe(i + 1);
+  });
+
+  it.each(each)("indenting and outdenting block %i only changes leading whitespace", (i) => {
+    let end = i + 1;
+    while (end < depth.length && depth[end] > depth[i]) end++;
+    for (const operation of [indent, outdent]) {
+      const next = operation(doc, i);
+      const out = lines(serialize(next));
+      const first = lines(before(doc, i)).join("").split("\n").length - 1;
+      const last = first + lines(raws(doc).slice(i, end).join("")).filter(Boolean).length;
+      expect(content(serialize(next))).toEqual(content(text));
+      expect(out.slice(0, first)).toEqual(lines(text).slice(0, first));
+      expect(out.slice(last)).toEqual(lines(text).slice(last));
+      expect(next.blocks.length).toBe(doc.blocks.length);
+    }
+  });
+
+  it("appending only adds to the end", () => {
+    const next = serialize(append(doc, "new"));
+    expect(next.startsWith(text)).toBe(true);
+    expect(next.slice(text.length).replace(/\r?\n/g, "")).toBe("- new");
+  });
+});
+
+/** A small seeded generator, so that failures can be reproduced. */
+function random(seed: number) {
+  return (n: number) => {
+    seed = (seed * 48271) % 2147483647;
+    return seed % n;
+  };
+}
+
+describe("random operation sequences", () => {
+  const names = Object.keys(fixtures);
+
+  it.each(Array.from({ length: 200 }, (_, n) => n + 1))("seed %i", (seed) => {
+    const next = random(seed);
+    let doc = parseDoc(fixtures[names[next(names.length)]]);
+    const words = (d: Doc) => (serialize(d).match(/w\d+x/g) ?? []).sort();
+    let expected: string[] = [];
+    for (let step = 0; step < 25; step++) {
+      const i = next(doc.blocks.length || 1);
+      const block = doc.blocks[i];
+      const operation = block ? next(6) : 5;
+      const history = `step ${step}, operation ${operation} on block ${i} of ${JSON.stringify(serialize(doc))}`;
+      const previous = doc;
+      const word = `w${step}x`;
+      if (operation === 0) {
+        doc = setBody(doc, i, `${body(block)} ${word}`);
+        expected.push(word);
+        replaced(previous, doc, i);
+      } else if (operation === 1) {
+        const draft = body(block);
+        doc = split(doc, i, draft, next(2) ? draft.length : 0).doc;
+        replaced(previous, doc, i);
+      } else if (operation === 2) {
+        expected = expected.filter((w) => !block.raw.includes(w));
+        doc = remove(doc, i);
+        expect(serialize(doc), history).toBe(before(previous, i) + after(previous, i));
+      } else if (operation === 3 || operation === 4) {
+        doc = (operation === 3 ? indent : outdent)(doc, i);
+        expect(content(serialize(doc)), history).toEqual(content(serialize(previous)));
+      } else {
+        doc = append(doc, word);
+        expected.push(word);
+        expect(serialize(doc).startsWith(serialize(previous)), history).toBe(true);
+      }
+      expect(words(doc), history).toEqual([...expected].sort());
+      // What is saved must be read back the same way.
+      expect(raws(parseDoc(serialize(doc))), history).toEqual(raws(doc));
+    }
+  });
+});
+
+describe("saving a graph", () => {
+  const files: Record<string, string> = {
+    "logseq/config.edn": "{:file/name-format :triple-lowbar}\n",
+    "pages/foo.md": "title:: Bar\n\n- belongs to Bar\n",
+    "pages/links.md": "- see [[foo]] and [[new/page]]\n",
+    "journals/2026_12_29.md": "- yesterday\n",
+    ...Object.fromEntries(Object.entries(fixtures).map(([name, text]) => [`pages/${name}.md`, text])),
+  };
+
+  async function open() {
+    const storage = new MemoryStorage(files);
+    const graph = new Graph(storage);
+    await graph.refresh();
+    const changed = async () => {
+      const result: string[] = [];
+      for (const { path } of await storage.list()) if ((await storage.read(path)) !== files[path]) result.push(path);
+      return result;
+    };
+    return { storage, graph, changed };
+  }
+
+  const operations: [string, (d: Doc) => Doc][] = [
+    ["edit", (d) => setBody(d, 0, "changed")],
+    ["split", (d) => split(d, 0, body(d.blocks[0]), 1).doc],
+    ["delete", (d) => remove(d, 0)],
+    ["outdent", (d) => outdent(d, 1)],
+    ["indent", (d) => indent(d, 3)],
+    ["append", (d) => append(d, "new")],
+  ];
+
+  it.each(operations)("%s writes only the page's own file", async (_, operation) => {
+    const { graph, changed } = await open();
+    await graph.update("nested", operation);
+    expect(await changed()).toEqual(["pages/nested.md"]);
+  });
+
+  it.each([
+    ["new/page", "pages/new___page.md"],
+    ["Dec 30th, 2026", "journals/2026_12_30.md"],
+  ])("creating %s adds one file", async (title, path) => {
+    const { graph, changed } = await open();
+    await graph.update(title, (d) => append(d, "x"));
+    expect(await changed()).toEqual([path]);
+  });
+
+  it("never writes into the file of another page", async () => {
+    const { graph, changed } = await open();
+    await expect(graph.update("foo", (d) => append(d, "meant for foo"))).rejects.toThrow("Bar");
+    expect(await changed()).toEqual([]);
+  });
+
+  it("writes nothing when nothing changed", async () => {
+    const { graph, storage } = await open();
+    const list = await storage.list();
+    for (const name of Object.keys(fixtures)) {
+      const title = name === "preamble" ? "Page" : name;
+      await graph.update(title, (d) => setBody(d, 0, body(d.blocks[0])));
+    }
+    expect(await storage.list()).toEqual(list);
+  });
+
+  it("applies concurrent edits one after another", async () => {
+    const { graph, storage } = await open();
+    await Promise.all(["x", "y", "z"].map((word) => graph.update("plain", (d) => append(d, word))));
+    expect(await storage.read("pages/plain.md")).toBe(`${fixtures.plain}- x\n- y\n- z\n`);
+  });
+
+  it("does not recreate or overwrite a file that appeared or vanished elsewhere", async () => {
+    const { graph, storage } = await open();
+    storage.put("pages/fresh.md", "- from sync\n");
+    await expect(graph.update("fresh", (d) => append(d, "mine"))).rejects.toThrow("changed on disk");
+    expect(await storage.read("pages/fresh.md")).toBe("- from sync\n");
+  });
+});

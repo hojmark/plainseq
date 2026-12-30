@@ -10,9 +10,10 @@ interface Editing {
   /**
    * Source of the block being edited, to detect changes made elsewhere. Shared by all states of one
    * editing session and updated inside the save queue, so that overlapping saves see each other.
-   * Null once the session's block no longer matches the draft.
+   * Null once the session's block no longer matches the draft. `shifted` is set when the draft itself
+   * changed the number of blocks.
    */
-  base: { raw: string | null };
+  base: { raw: string | null; shifted?: boolean };
   cursor: number;
 }
 
@@ -67,9 +68,12 @@ export function Outline({ graph, title, open, saved, failed }: Props) {
       if (raw === null) return d;
       if (d.blocks[state.index]?.raw !== raw) throw new ConflictError();
       const applied = setBody(d, state.index, state.draft);
-      const next = then ? then(applied) : applied;
-      // Typing "- " on a new line creates blocks, after which the draft no longer matches one.
-      const done = ends || applied.blocks.length !== d.blocks.length;
+      // Typing "- " on a new line creates blocks, and an unclosed code fence merges them. Either way
+      // the draft no longer matches one block, and positions have shifted.
+      const shifted = applied.blocks.length !== d.blocks.length;
+      const next = then && !shifted ? then(applied) : applied;
+      const done = ends || shifted;
+      state.base.shifted = shifted;
       state.base.raw = done ? null : next.blocks[state.index].raw;
       return next;
     }, state.draft);
@@ -78,7 +82,8 @@ export function Outline({ graph, title, open, saved, failed }: Props) {
     const state = current.current;
     if (!state) return;
     await commit(state);
-    if (state.base.raw === null && current.current?.base === state.base) change(null);
+    // Not `raw === null`: an Enter or Tab queued behind this save may already have set that.
+    if (state.base.shifted && current.current?.base === state.base) change(null);
   };
 
   useEffect(() => {
