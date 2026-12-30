@@ -1,5 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    logseq_light_lib::run()
+    plainseq_lib::run()
 }

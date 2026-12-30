@@ -44,7 +44,7 @@ export function graphName(root: string, all: string[] = knownGraphs()): string {
 export function newWindow(root: string, failed: (message: string) => void) {
   const window = new WebviewWindow(`graph-${Date.now()}`, {
     url: `index.html?graph=${encodeURIComponent(root)}`,
-    title: "Logseq Light",
+    title: "Plainseq",
     width: 1000,
     height: 750,
   });

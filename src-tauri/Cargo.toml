@@ -1,11 +1,11 @@
 [package]
-name = "logseq-light"
+name = "plainseq"
 version = "0.1.0"
 edition = "2021"
 license = "AGPL-3.0-only"
 
 [lib]
-name = "logseq_light_lib"
+name = "plainseq_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

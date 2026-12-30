@@ -108,7 +108,7 @@ fn write(path: &Path, expected: Option<&str>, content: &str) -> Result<u64, Stri
     let dir = target.parent().ok_or("Invalid path")?;
     fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let name = target.file_name().ok_or("Invalid path")?.to_string_lossy();
-    let temporary = dir.join(format!(".{name}.logseq-light.tmp"));
+    let temporary = dir.join(format!(".{name}.plainseq.tmp"));
 
     let result = fs::File::create(&temporary).and_then(|mut file| {
         file.write_all(content.as_bytes())?;
@@ -131,7 +131,7 @@ mod tests {
 
     #[test]
     fn writes_only_over_expected_content() {
-        let dir = std::env::temp_dir().join(format!("logseq-light-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("plainseq-{}", std::process::id()));
         let path = dir.join("pages/a.md");
         write(&path, None, "one").unwrap();
         assert_eq!(write(&path, None, "two"), Err("conflict".into()));
@@ -142,7 +142,7 @@ mod tests {
 
     #[test]
     fn leaves_other_files_alone() {
-        let dir = std::env::temp_dir().join(format!("logseq-light-others-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("plainseq-others-{}", std::process::id()));
         let pages = dir.join("pages");
         write(&pages.join("a.md"), None, "a").unwrap();
         write(&pages.join("b.md"), None, "b").unwrap();

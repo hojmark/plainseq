@@ -1,7 +1,7 @@
 {
-  "name": "logseq-light",
+  "name": "plainseq",
   "version": "1.0.0",
-  "description": "A light, Markdown-file based outliner compatible with Logseq graphs",
+  "description": "A lean Logseq alternative. Your notes stay plain files.",
   "scripts": {
     "test": "vitest run --dir test",
     "dev": "vite",
