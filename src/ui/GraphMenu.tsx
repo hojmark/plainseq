@@ -63,7 +63,8 @@ export function GraphMenu({ root, actions }: { root: string; actions: GraphActio
           <div className="group">
             {item("Add new graph", actions.add)}
             {item("All graphs", actions.all)}
-            {item("Refresh", actions.refresh)}
+            {/* Off: the automatic check every 5 seconds and on focus covers it. */}
+            {/* {item("Refresh", actions.refresh)} */}
             {item("Re-index", actions.reindex)}
             {item("New window", actions.newWindow)}
           </div>
