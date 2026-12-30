@@ -28,8 +28,12 @@ jobs:
             echo "::error::v$VERSION already exists"; exit 1
           fi
 
-  linux:
+  ci:
     needs: check
+    uses: ./.github/workflows/ci.yaml
+
+  linux:
+    needs: ci
     # An older release, so that the executable also runs on older distributions.
     runs-on: ubuntu-22.04
     steps:
@@ -44,7 +48,6 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
-      - run: npm test
       - run: npm run tauri build -- --no-bundle --config "{\"version\":\"$VERSION\"}"
       - run: |
           tar -czf "plainseq-$VERSION-linux-x86_64.tar.gz" \
@@ -56,7 +59,7 @@ jobs:
           if-no-files-found: error
 
   android:
-    needs: check
+    needs: ci
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7

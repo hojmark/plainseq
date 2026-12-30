@@ -3,9 +3,12 @@ name: CI
 on:
   push:
     branches: [main]
+  # The release workflow runs these checks first.
+  workflow_call:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # The workflow name is the caller's, so a push cannot cancel the checks of a release.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -44,3 +47,54 @@ jobs:
       - run: npm run build
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
       - run: npm run tauri build -- --no-bundle
+
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: rustup target add x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Build debug APK
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          npm run tauri android build -- --debug --apk --target x86_64
+      # The emulator is slow, so it runs for releases and for changes that can affect Android.
+      - name: Decide whether to run the emulator
+        id: emulator
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          paths=(src-tauri e2e-android src/ui/FolderPicker.tsx src/ui/graphs.ts .github/workflows)
+          if [[ "$EVENT" != push ]] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null \
+            || ! git diff --quiet "$BEFORE" HEAD -- "${paths[@]}"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Enable KVM
+        if: steps.emulator.outputs.run
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Test on an emulator
+        if: steps.emulator.outputs.run
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          script: npm run test:android
