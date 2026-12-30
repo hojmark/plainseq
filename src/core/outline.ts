@@ -14,6 +14,8 @@ export interface Doc {
   blocks: Block[];
   eol: string;
   refs: string[];
+  /** The part of `refs` found above the first block, such as page tags. */
+  preambleRefs: string[];
 }
 
 export const serialize = (doc: Doc): string => doc.preamble + doc.blocks.map((b) => b.raw).join("");
@@ -35,13 +37,14 @@ export function parseDoc(text: string): Doc {
   const slice = (from: number, to?: number) => decoder.decode(bytes.subarray(from, to));
   const blockRefs: string[][] = starts.map(() => []);
   const all: string[] = [];
+  const preambleRefs: string[] = [];
   for (const [node, { start_pos }] of items) {
     const found = refs(node);
     all.push(...found);
     let i = starts.length - 1;
     while (i >= 0 && starts[i] > start_pos) i--;
     // A heading's start may sit after its line start, never before it.
-    if (i >= 0) blockRefs[i].push(...found);
+    (i >= 0 ? blockRefs[i] : preambleRefs).push(...found);
   }
 
   return {
@@ -54,6 +57,7 @@ export function parseDoc(text: string): Doc {
     }),
     eol,
     refs: all,
+    preambleRefs,
   };
 }
 
@@ -80,6 +84,16 @@ function format(text: string, indent: string, bullet: boolean, eol: string): str
       return line ? indent + (bullet ? "  " : "") + line : "";
     })
     .join(eol);
+}
+
+/**
+ * The text holding the page's properties: the lines above the first block, or a first block that is
+ * nothing but properties.
+ */
+export function pageProperties({ preamble, blocks }: Doc): string {
+  if (preamble.trim()) return preamble;
+  const first = blocks[0] ? body(blocks[0]) : "";
+  return first.split("\n").every((line) => /^([^\s:]+::( .*)?)?$/.test(line)) ? first : "";
 }
 
 export function depths(blocks: Block[]): number[] {

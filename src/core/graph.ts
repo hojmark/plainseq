@@ -1,4 +1,4 @@
-import { body, parseDoc, serialize, type Doc } from "./outline";
+import { body, pageProperties, parseDoc, serialize, type Doc } from "./outline";
 import { fileFromTitle, formatDay, parseDay, readConfig, titleFromFile, type Config } from "./names";
 import { ConflictError, type Storage } from "./storage";
 
@@ -114,10 +114,10 @@ export class Graph {
   private set(path: string, text: string, mtime: number, parsed?: Doc | null) {
     let doc: Doc;
     try {
-      doc = parsed ?? (path.endsWith(".md") ? parseDoc(text) : { preamble: text, blocks: [], eol: "\n", refs: [] });
+      doc = parsed ?? (path.endsWith(".md") ? parseDoc(text) : { preamble: text, blocks: [], eol: "\n", refs: [], preambleRefs: [] });
     } catch (error) {
       console.warn(`Could not parse ${path}`, error);
-      doc = { preamble: text, blocks: [], eol: "\n", refs: [] };
+      doc = { preamble: text, blocks: [], eol: "\n", refs: [], preambleRefs: [] };
     }
     this.files.set(path, { text, mtime, doc });
   }
@@ -131,7 +131,7 @@ export class Graph {
       if (!match) continue;
       const day = match[1] === "journals" ? parseDay(match[2], this.config.fileFormat) : null;
       const title =
-        /^title:: *(.+?)\r?$/m.exec(doc.preamble)?.[1] ??
+        /^title:: *(.+?)\r?$/m.exec(pageProperties(doc))?.[1] ??
         (day ? formatDay(day, this.config.titleFormat) : titleFromFile(match[2], this.config));
       this.pages.set(key(title), { title, path, day });
       referenced.push(...doc.refs);
@@ -171,11 +171,9 @@ export class Graph {
       : `pages/${fileFromTitle(page.title, this.config)}.md`;
   }
 
-  /** The page's `icon::` property, which may also be in a first block that holds the page properties. */
+  /** The page's `icon::` property. */
   icon(title: string): string | undefined {
-    const { preamble, blocks } = this.doc(this.page(title));
-    const properties = preamble.trim() ? preamble : blocks[0] ? body(blocks[0]) : "";
-    return /^icon:: *(\S.*?)\r?$/m.exec(properties)?.[1];
+    return /^icon:: *(\S.*?)\r?$/m.exec(pageProperties(this.doc(this.page(title))))?.[1];
   }
 
   /** Applies an edit to the latest version of a page and saves it. */
@@ -217,10 +215,13 @@ export class Graph {
     const target = key(title);
     return this.sorted()
       .filter((page) => key(page.title) !== target)
-      .map((page) => ({
-        page,
-        blocks: this.doc(page).blocks.filter((b) => b.refs.some((r) => key(r) === target)).map(body),
-      }))
+      .map((page) => {
+        const doc = this.doc(page);
+        const refers = (refs: string[]) => refs.some((r) => key(r) === target);
+        const blocks = doc.blocks.filter((b) => refers(b.refs)).map(body);
+        if (refers(doc.preambleRefs)) blocks.unshift(doc.preamble.trim());
+        return { page, blocks };
+      })
       .filter((result) => result.blocks.length);
   }
 

@@ -77,6 +77,22 @@ describe("names", () => {
 });
 
 describe("graph", () => {
+  it("reads page properties above the first block or from a first block of only properties", async () => {
+    const graph = new Graph(new MemoryStorage({
+      "pages/a.md": "title:: Above\ntags:: people\n\n- x\n",
+      "pages/b.md": "- title:: In block\n  tags:: people\n- y\n",
+      "pages/c.md": "- some text\n  title:: Not a page title\n",
+    }));
+    await graph.refresh();
+    expect(graph.page("Above").path).toBe("pages/a.md");
+    expect(graph.page("In block").path).toBe("pages/b.md");
+    expect(graph.page("c").path).toBe("pages/c.md");
+    expect(graph.backlinks("people").map((l) => [l.page.title, l.blocks])).toEqual([
+      ["Above", ["title:: Above\ntags:: people"]],
+      ["In block", ["title:: In block\ntags:: people"]],
+    ]);
+  });
+
   it("indexes the same with a parser, and parses what it fails to return", async () => {
     const many = Object.fromEntries(
       Array.from({ length: 130 }, (_, i) => [`pages/p${i}.md`, `title:: Same ${i % 120}\n\n- [[Target]] ${i}\n`]),

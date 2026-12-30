@@ -147,6 +147,7 @@ describe("saving a graph", () => {
   const files: Record<string, string> = {
     "logseq/config.edn": "{:file/name-format :triple-lowbar}\n",
     "pages/foo.md": "title:: Bar\n\n- belongs to Bar\n",
+    "pages/baz.md": "- title:: Qux\n- belongs to Qux\n",
     "pages/links.md": "- see [[foo]] and [[new/page]]\n",
     "journals/2026_12_29.md": "- yesterday\n",
     ...Object.fromEntries(Object.entries(fixtures).map(([name, text]) => [`pages/${name}.md`, text])),
@@ -191,6 +192,7 @@ describe("saving a graph", () => {
   it("never writes into the file of another page", async () => {
     const { graph, changed } = await open();
     await expect(graph.update("foo", (d) => append(d, "meant for foo"))).rejects.toThrow("Bar");
+    await expect(graph.update("baz", (d) => append(d, "meant for baz"))).rejects.toThrow("Qux");
     expect(await changed()).toEqual([]);
   });
 
