@@ -19,6 +19,8 @@ export function parse(text: string): Item[] {
   return JSON.parse(mldoc.Mldoc.parseJson(text, config));
 }
 
+// Follows get-tag in Logseq OG (github.com/logseq/og, AGPL-3.0):
+// deps/graph-parser/src/logseq/graph_parser/block.cljs. Modified in 2026.
 const plainText = (nodes: any[]): string =>
   nodes
     .map(([type, value]) => {

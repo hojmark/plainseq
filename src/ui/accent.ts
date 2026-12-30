@@ -1,4 +1,5 @@
 // Accent colors, mapped as in Logseq OG (AGPL-3.0): packages/ui/src/colors.css and frontend/colors.cljs
+// Modified in 2026.
 import * as radix from "@radix-ui/colors";
 
 /** Each accent comes with a gray of a matching tint, used for backgrounds and text. */
