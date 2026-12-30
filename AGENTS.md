@@ -82,4 +82,6 @@ workflow creates it from the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PAS
 - The license is AGPL-3.0; keep `LICENSE` as it is.
 - Comment only what is not obvious from the code.
 - The journal in `sample/` always shows all currently supported functionality. Update it when adding functionality.
+- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org), for example `fix: ...` or
+  `feat: ...`.
 - Commit and push only when asked. The GitHub repository uses SHA-256 object IDs.
