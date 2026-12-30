@@ -77,4 +77,5 @@ or `keystore.properties`; a new key would stop installed apps from updating.
 - Code ported from Logseq (AGPL-3.0) keeps a header naming the source, the license and the year it was modified. Do not use Logseq's name as part of the product's name, or its logo.
 - The license is AGPL-3.0; keep `LICENSE` as it is.
 - Comment only what is not obvious from the code.
+- The journal in `sample/` always shows all currently supported functionality. Update it when adding functionality.
 - Commit and push only when asked. The GitHub repository uses SHA-256 object IDs.
