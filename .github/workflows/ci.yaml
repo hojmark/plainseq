@@ -107,6 +107,13 @@ jobs:
             || ! git diff --quiet "$BEFORE" HEAD -- "${paths[@]}"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
+      # The build leaves too little room for the emulator's disk image.
+      - name: Free disk space
+        if: steps.emulator.outputs.run
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+          df -h /
       - name: Enable hardware acceleration
         if: steps.emulator.outputs.run
         run: |
@@ -121,4 +128,5 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
+          emulator-boot-timeout: 300
           script: npm run test:android
