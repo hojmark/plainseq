@@ -12,6 +12,9 @@
   --link: #8abbbb;
   --border: #0e5263;
   --bullet: #608e91;
+  --sidebar-text: #dee4ea;
+  --highlight: #094b5a;
+  --code-bg: #01222a;
   font-family: "Inter var", system-ui, sans-serif;
   line-height: 1.5;
 }
@@ -25,6 +28,9 @@
   --link: #106ba3;
   --border: #dddddd;
   --bullet: #aaaaaa;
+  --sidebar-text: #0f1419;
+  --highlight: #dcdcdc;
+  --code-bg: #f7f7f7;
 }
 body { margin: 0; background: var(--bg); color: var(--text); }
 button, input, select { font: inherit; color: inherit; }
@@ -48,6 +54,9 @@ button.icon:hover { opacity: 1; background: var(--bg-3); }
   overflow-y: auto;
   background: var(--bg-2);
   border-right: 1px solid var(--bg-3);
+  font-size: 0.875rem;
+  line-height: 20px;
+  color: var(--sidebar-text);
 }
 .sidebar .bar { position: static; margin-bottom: 0.75rem; }
 button.nav {
@@ -55,29 +64,36 @@ button.nav {
   align-items: center;
   gap: 0.75rem;
   width: 100%;
-  padding: 0.45rem 1.25rem;
+  padding: 6px 1.25rem;
   border: 0;
   border-radius: 0;
   background: none;
   text-align: left;
+  font-weight: 500;
+  opacity: 0.9;
 }
-button.nav:hover { background: var(--bg-3); }
+button.nav:hover, .nav.journals[aria-current] { background: var(--highlight); color: var(--title); opacity: 1; }
 .nav > svg { flex: none; opacity: 0.7; }
+.nav > svg:first-child { width: 20px; }
 .nav span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.nav.journals { margin-top: 0.75rem; }
+.nav.journals { width: calc(100% - 16px); margin: 0.75rem 8px 6px; padding-inline: 12px; border-radius: 6px; }
 .graph-menu { position: relative; }
+.graph-menu > .nav { width: calc(100% - 16px); margin-inline: 8px; padding-inline: 12px; border-radius: 6px; }
 .graph-menu .nav span { min-width: 0; }
 .menu { position: absolute; left: 0.5rem; right: 0.5rem; z-index: 2; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 8px 20px #0005; }
 .menu .group { display: flex; flex-direction: column; padding: 0.25rem 0; }
 .menu .group + .group { border-top: 1px solid var(--border); }
-.menu p { margin: 0; padding: 0.35rem 1rem; opacity: 0.6; }
-.menu button { padding: 0.35rem 1rem; border: 0; border-radius: 0; background: none; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.menu button:hover { background: var(--bg-3); }
-.nav.heading { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; opacity: 0.7; }
+.menu p { margin: 0; padding: 4px 1rem; opacity: 0.6; }
+.menu button { padding: 4px 1rem; border: 0; border-radius: 0; background: none; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; opacity: 0.8; }
+.menu button:hover { background: var(--highlight); color: var(--title); opacity: 1; }
+.nav.heading { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; opacity: 0.5; }
+button.nav.heading { padding-block: 4px; font-size: 0.6875rem; }
 .nav.heading span { flex: 1; }
-.nav.entry { padding-left: 3rem; font-size: 0.9rem; }
+.nav.entry { gap: 4px; padding-block: 4px; padding-left: 2rem; font-weight: 400; opacity: 0.8; }
+.page-icon { display: flex; flex: none; justify-content: center; width: 20px; }
+.page-icon svg { opacity: 0.7; }
 
-main { max-width: 52rem; margin: 0 auto; padding: 1rem 1.5rem 40vh; }
+main { max-width: 810px; margin: 0 auto; padding: 1rem 2rem 40vh; }
 .welcome { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding-top: 30vh; }
 /* Journal entries, spaced as in Logseq: short days still get some room. */
 section { box-sizing: border-box; min-height: 250px; margin: 24px 0; padding: 24px 0; border-top: 1px solid var(--bg-3); }
@@ -86,8 +102,11 @@ section:first-of-type { min-height: 500px; margin-top: 0; padding-top: 0; border
 progress { width: min(20rem, 80vw); accent-color: var(--link); }
 .title { margin: 0 0 1rem; font-size: 2rem; font-weight: 500; color: var(--title); }
 section .title { cursor: pointer; }
-.block { display: flex; gap: 0.6rem; }
-.bullet { width: 0.5rem; color: var(--bullet); }
+.block { position: relative; display: flex; gap: 8px; padding: 2px 0; border-bottom: 1px solid transparent; margin-left: calc(var(--depth, 0) * 29px); }
+/* A guide line under the bullet of each ancestor. */
+.block::before { content: ""; position: absolute; top: 0; bottom: -1px; right: 100%; width: calc(var(--depth, 0) * 29px); background: repeating-linear-gradient(to right, transparent 0 9px, var(--highlight) 9px 10px, transparent 10px 29px); pointer-events: none; }
+.bullet { position: relative; flex: none; width: 16px; }
+.dot::before { content: ""; position: absolute; top: 9px; left: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--bullet); opacity: 0.8; }
 .content { flex: 1; min-width: 0; min-height: 1.5em; overflow-wrap: anywhere; cursor: text; }
 .content > *, .preamble > * { margin: 0; }
 textarea {
@@ -103,7 +122,12 @@ textarea {
 }
 pre { white-space: pre-wrap; background: var(--bg-2); padding: 0.5rem; border-radius: 4px; }
 .unsupported { font-family: inherit; }
-blockquote { margin: 0; padding: 0.25rem 0.75rem; border-left: 3px solid var(--bullet); background: var(--bg-2); }
+blockquote { margin: 0; padding: 8px 20px; border-left: 4px solid var(--bg-2); background: var(--bg-2); }
+:not(pre) > code { padding: 2px 4px; border-radius: 3px; background: var(--code-bg); font-size: 0.9em; }
+.page-ref::before, .page-ref::after { color: var(--text); opacity: 0.3; }
+.page-ref::before { content: "[["; }
+.page-ref::after { content: "]]"; }
+[data-brackets="false"] .page-ref::before, [data-brackets="false"] .page-ref::after { content: none; }
 blockquote p, blockquote pre { margin: 0; }
 .marker { font-weight: 600; opacity: 0.7; }
 .property { font-size: 0.9em; opacity: 0.7; }
@@ -143,4 +167,5 @@ blockquote p, blockquote pre { margin: 0; }
 @media (max-width: 640px) {
   .sidebar { position: fixed; z-index: 2; box-shadow: 0 0 20px #0008; }
   main { padding-inline: 1rem; }
+  button.nav { padding-block: 8px; }
 }

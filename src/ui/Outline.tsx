@@ -187,13 +187,13 @@ export function Outline({ graph, title, open, saved, failed }: Props) {
       )}
       {doc.blocks.length === 0 && (
         <div className="block" onClick={add}>
-          <span className="bullet">•</span>
+          <span className="bullet dot" />
           <div className="content" />
         </div>
       )}
       {doc.blocks.map((block, i) => (
-        <div key={i} className="block" style={{ marginLeft: `${depth[i] * 1.5}rem` }}>
-          <span className="bullet">{block.bullet ? "•" : ""}</span>
+        <div key={i} className="block" style={{ "--depth": depth[i] } as React.CSSProperties}>
+          <span className={block.bullet ? "bullet dot" : "bullet"} />
           {editing?.index === i ? (
             <textarea
               ref={textarea}

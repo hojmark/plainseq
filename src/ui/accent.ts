@@ -17,7 +17,7 @@ const step = (name: string, n: number, dark: boolean): string =>
 
 export const swatch = (accent: Accent) => (accent === "logseq" ? "#0d8ca6" : step(accent, 9, false));
 
-const variables = ["--bg", "--bg-2", "--bg-3", "--border", "--bullet", "--text", "--title", "--link"];
+const variables = ["--bg", "--bg-2", "--bg-3", "--border", "--bullet", "--text", "--title", "--link", "--sidebar-text", "--highlight", "--code-bg"];
 
 export function applyAccent(accent: Accent, dark: boolean) {
   const { style } = document.documentElement;
@@ -25,6 +25,6 @@ export function applyAccent(accent: Accent, dark: boolean) {
   if (accent === "logseq" || !(accent in grays)) return;
 
   const gray = (n: number) => step(grays[accent], n, dark);
-  const values = [gray(1), gray(2), gray(3), gray(5), gray(8), gray(11), gray(12), step(accent, 11, dark)];
+  const values = [gray(1), gray(2), gray(3), gray(5), gray(8), gray(11), gray(12), step(accent, 11, dark), gray(12), gray(4), gray(3)];
   variables.forEach((name, i) => style.setProperty(name, values[i]));
 }
