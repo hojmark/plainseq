@@ -150,3 +150,17 @@ test("an accent color changes the palette and is remembered", async ({ page }) =
   await page.getByRole("radio", { name: "logseq" }).click();
   expect(await background()).toBe(classic);
 });
+
+test("quotes are shown without their markers, and saved with them", async ({ page }) => {
+  await open(page);
+  await block(page, "second").click();
+  await editor(page).fill("> quoted [[Other]]");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("> > nested");
+  await editor(page).press("Escape");
+  const quote = page.locator(".content > blockquote");
+  await expect(quote).toContainText("quoted Other");
+  await expect(quote.locator("blockquote")).toHaveText("nested");
+  await expect(quote).not.toContainText(">");
+  await saved(page, page1.replace("- second", "- > quoted [[Other]]\n  > > nested"));
+});

@@ -97,6 +97,8 @@ textarea {
 }
 pre { white-space: pre-wrap; background: var(--bg-2); padding: 0.5rem; border-radius: 4px; }
 .unsupported { font-family: inherit; }
+blockquote { margin: 0; padding: 0.25rem 0.75rem; border-left: 3px solid var(--bullet); background: var(--bg-2); }
+blockquote p, blockquote pre { margin: 0; }
 .marker { font-weight: 600; opacity: 0.7; }
 .property { font-size: 0.9em; opacity: 0.7; }
 .preamble { margin-bottom: 1rem; }

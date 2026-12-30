@@ -1,6 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { useMemo, type ReactNode } from "react";
+import { Fragment, useMemo, type ReactNode } from "react";
 import { parse, tagName, type Item, type Node } from "../core/parse";
 
 type Open = (title: string) => void;
@@ -81,6 +81,29 @@ function inline(nodes: any[], open: Open): ReactNode[] {
   });
 }
 
+/** The parts of a quote have no source positions, so any unknown part makes the whole quote plain text. */
+const quotable = (nodes: Node[]): boolean =>
+  nodes.every(([type, value]) => type === "Paragraph" || type === "Src" || (type === "Quote" && quotable(value)));
+
+function quote(nodes: Node[], open: Open): ReactNode {
+  return (
+    <blockquote>
+      {nodes.map(([type, value], i) => {
+        if (type === "Src") {
+          return (
+            <pre key={i}>
+              <code>{value.lines.join("").trimEnd()}</code>
+            </pre>
+          );
+        }
+        if (type === "Quote") return <Fragment key={i}>{quote(value, open)}</Fragment>;
+        const end = value.findLastIndex((n: Node) => n[0] !== "Break_Line");
+        return <p key={i}>{inline(value.slice(0, end + 1), open)}</p>;
+      })}
+    </blockquote>
+  );
+}
+
 function blocks(items: Item[], source: Uint8Array, open: Open): ReactNode[] {
   return items.map(([[type, value], { start_pos, end_pos }], i) => {
     const raw = () => new TextDecoder().decode(source.subarray(start_pos, end_pos));
@@ -106,6 +129,13 @@ function blocks(items: Item[], source: Uint8Array, open: Open): ReactNode[] {
           </div>
         ));
       }
+      case "Quote":
+        if (quotable(value)) return <Fragment key={i}>{quote(value, open)}</Fragment>;
+        return (
+          <pre key={i} className="unsupported">
+            {raw().trimEnd()}
+          </pre>
+        );
       case "Src":
         return (
           <pre key={i}>
