@@ -16,63 +16,87 @@ permissions:
 
 jobs:
   web:
+    name: Frontend
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: npm test
+      - name: Install npm dependencies
+        run: npm ci
+      - name: Type-check and build frontend
+        run: npm run build
+      - name: Run core tests
+        run: npm test
       # Google Chrome is preinstalled on the runner.
-      - run: npm run test:e2e
+      - name: Run browser tests
+        run: npm run test:e2e
 
   desktop:
+    name: Linux desktop
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-      - run: sudo apt-get update
-      - run: sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev libxdo-dev
-      - uses: Swatinem/rust-cache@v2
+      - name: Update package lists
+        run: sudo apt-get update
+      - name: Install WebKitGTK and build libraries
+        run: sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev libxdo-dev
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-      - run: npm ci
+      - name: Install npm dependencies
+        run: npm ci
       # Embedding the frontend needs it to be built before anything in src-tauri compiles.
-      - run: npm run build
-      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
-      - run: npm run tauri build -- --no-bundle
+      - name: Build frontend
+        run: npm run build
+      - name: Run Rust tests
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Build desktop app
+        run: npm run tauri build -- --no-bundle
 
   android:
+    name: Android
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out code with history
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-      - uses: actions/setup-java@v6
+      - name: Set up Java
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
-      - run: rustup target add x86_64-linux-android
-      - uses: Swatinem/rust-cache@v2
+      - name: Add Android Rust target
+        run: rustup target add x86_64-linux-android
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-      - run: npm ci
+      - name: Install npm dependencies
+        run: npm ci
       - name: Build debug APK
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           npm run tauri android build -- --debug --apk --target x86_64
       # The emulator is slow, so it runs for releases and for changes that can affect Android.
-      - name: Decide whether to run the emulator
+      - name: Check whether emulator tests are needed
         id: emulator
         env:
           EVENT: ${{ github.event_name }}
@@ -83,14 +107,14 @@ jobs:
             || ! git diff --quiet "$BEFORE" HEAD -- "${paths[@]}"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
-      - name: Enable KVM
+      - name: Enable hardware acceleration
         if: steps.emulator.outputs.run
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Test on an emulator
+      - name: Run emulator smoke test
         if: steps.emulator.outputs.run
         uses: ReactiveCircus/android-emulator-runner@v2
         with:

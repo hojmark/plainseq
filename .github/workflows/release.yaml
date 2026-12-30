@@ -21,9 +21,11 @@ env:
 
 jobs:
   check:
+    name: Validate version
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out code
+        uses: actions/checkout@v7
       - name: Check that the version is valid and unused
         run: |
           # SemVer 2.0.0, see https://semver.org
@@ -36,54 +38,72 @@ jobs:
           fi
 
   ci:
+    name: CI
     needs: check
     uses: ./.github/workflows/ci.yaml
 
   linux:
+    name: Build Linux
     needs: ci
     # An older release, so that the executable also runs on older distributions.
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-      - run: sudo apt-get update
-      - run: sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev libxdo-dev
-      - uses: Swatinem/rust-cache@v2
+      - name: Update package lists
+        run: sudo apt-get update
+      - name: Install WebKitGTK and build libraries
+        run: sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev libxdo-dev
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-      - run: npm ci
-      - run: npm run tauri build -- --no-bundle --config "{\"version\":\"$VERSION\"}"
-      - run: |
+      - name: Install npm dependencies
+        run: npm ci
+      - name: Build release executable
+        run: npm run tauri build -- --no-bundle --config "{\"version\":\"$VERSION\"}"
+      - name: Package Linux archive
+        run: |
           tar -czf "plainseq-$VERSION-linux-x86_64.tar.gz" \
             -C src-tauri/target/release plainseq -C "$GITHUB_WORKSPACE" LICENSE
-      - uses: actions/upload-artifact@v7
+      - name: Upload Linux archive
+        uses: actions/upload-artifact@v7
         with:
           name: linux
           path: plainseq-*.tar.gz
           if-no-files-found: error
 
   android:
+    name: Build Android
     needs: ci
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-      - uses: actions/setup-java@v6
+      - name: Set up Java
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
-      - run: rustup target add aarch64-linux-android
-      - uses: Swatinem/rust-cache@v2
+      - name: Add Android Rust target
+        run: rustup target add aarch64-linux-android
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-      - run: npm ci
-      - name: Set up signing
+      - name: Install npm dependencies
+        run: npm ci
+      - name: Set up APK signing
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -92,32 +112,36 @@ jobs:
           base64 -d <<< "$KEYSTORE" > "$RUNNER_TEMP/release.jks"
           printf 'storeFile=%s\npassword=%s\nkeyAlias=plainseq\n' "$RUNNER_TEMP/release.jks" "$PASSWORD" \
             > src-tauri/gen/android/keystore.properties
-      - name: Build APK
+      - name: Build release APK
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           npm run tauri android build -- --apk --target aarch64 --config "{\"version\":\"$VERSION\"}"
-      - name: Verify the signature
+      - name: Verify signature and name APK
         run: |
           apk=src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk
           "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify "$apk"
           cp "$apk" "plainseq-$VERSION-android-arm64.apk"
-      - uses: actions/upload-artifact@v7
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
         with:
           name: android
           path: plainseq-*.apk
           if-no-files-found: error
 
   release:
+    name: Publish release
     needs: [linux, android]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8
         with:
           path: files
           merge-multiple: true
-      - env:
+      - name: Create checksums and publish release
+        env:
           GH_TOKEN: ${{ github.token }}
         run: |
           (cd files && sha256sum * > SHA256SUMS)
