@@ -1,4 +1,6 @@
 import { useEffect } from "react";
+// Part of the frontend, so that every build, including the Android app, comes with a copy.
+import license from "../../LICENSE?raw";
 import { accents, swatch, type Accent } from "./accent";
 import { Version } from "./Version";
 
@@ -58,6 +60,10 @@ export function Settings({ theme, setTheme, accent, setAccent, spacing, setSpaci
             <option value="compact">Compact</option>
           </select>
         </label>
+        <details>
+          <summary>License (AGPL-3.0)</summary>
+          <pre>{license}</pre>
+        </details>
       </div>
     </div>
   );

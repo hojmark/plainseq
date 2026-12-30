@@ -135,6 +135,15 @@ test("settings show which build is running", async ({ page }) => {
   await expect(page.getByRole("dialog")).toContainText(/Version\s*dev \([0-9a-f]{7}\)/);
 });
 
+test("settings show the license", async ({ page }) => {
+  await open(page);
+  await page.getByTitle("Settings").click();
+  await page.getByText("License (AGPL-3.0)").click();
+  const license = page.getByRole("dialog").locator("pre");
+  await expect(license).toBeVisible();
+  await expect(license).toContainText("GNU AFFERO GENERAL PUBLIC LICENSE");
+});
+
 test("an accent color changes the palette and is remembered", async ({ page }) => {
   await open(page);
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
