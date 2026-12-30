@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+import { Graph } from "../src/core/graph";
+import { fileFromTitle, formatDay, parseDay, readConfig, titleFromFile } from "../src/core/names";
+import { append, body, depths, indent, outdent, parseDoc, serialize, setBody, split } from "../src/core/outline";
+import { ConflictError, MemoryStorage } from "../src/core/storage";
+
+const tricky = [
+  "",
+  "plain text without bullets",
+  "title:: Hé 🎉\n\n- Met [[Anna]] é #garden\n  id:: 123\n\t- TODO child\n\t  ```js\n\t  - not a bullet\n\t  ```\n\n- ## Head\n-\n",
+  "- crlf é\r\n\t- child\r\n\t  more\r\n",
+  "\uFEFF- bom\n- two",
+  "# Title\n\nparagraph\n\n- a\n  * nested star\n  | t |\n  |---|\n",
+  "- a\n    - spaces\n\t\t- mixed   \n\n\n",
+];
+
+describe("outline", () => {
+  it.each(tricky)("keeps %j byte for byte", (text) => {
+    expect(serialize(parseDoc(text))).toBe(text);
+  });
+
+  it("splits into blocks, ignoring bullets inside code", () => {
+    const doc = parseDoc(tricky[2]);
+    expect(depths(doc.blocks)).toEqual([0, 1, 0, 0]);
+    expect(body(doc.blocks[0])).toBe("Met [[Anna]] é #garden\nid:: 123");
+    expect(body(doc.blocks[1])).toBe("TODO child\n```js\n- not a bullet\n```");
+    expect(doc.blocks[0].refs).toEqual(["Anna", "garden"]);
+  });
+
+  it("changes only the edited block", () => {
+    for (const text of tricky) {
+      const doc = parseDoc(text);
+      doc.blocks.forEach((block, i) => expect(serialize(setBody(doc, i, body(block)))).toBe(text));
+    }
+    expect(serialize(setBody(parseDoc(tricky[3]), 1, "changed\nmore"))).toBe("- crlf é\r\n\t- changed\r\n\t  more\r\n");
+  });
+
+  it("indents and outdents whole subtrees", () => {
+    const doc = parseDoc("- a\n- b\n  second line\n\t- c\n");
+    const indented = indent(doc, 1);
+    expect(serialize(indented)).toBe("- a\n\t- b\n\t  second line\n\t\t- c\n");
+    expect(serialize(outdent(indented, 1))).toBe(serialize(doc));
+    expect(indent(doc, 0)).toBe(doc);
+  });
+
+  it("splits on enter, keeping properties with the original block", () => {
+    const doc = parseDoc("- hello world\n  id:: 1\n");
+    expect(serialize(split(doc, 0, "hello world\nid:: 1", 5).doc)).toBe("- hello\n  id:: 1\n-  world\n");
+    expect(serialize(split(parseDoc("- a\n\t- b\n"), 0, "a", 1).doc)).toBe("- a\n\t-\n\t- b\n");
+  });
+
+  it("appends to files without a trailing newline", () => {
+    expect(serialize(append(parseDoc("- a"), "b"))).toBe("- a\n- b\n");
+    expect(serialize(append(parseDoc(""), ""))).toBe("-\n");
+  });
+});
+
+describe("names", () => {
+  const config = readConfig("{:file/name-format :triple-lowbar}");
+
+  it("round-trips page titles through file names", () => {
+    for (const title of ["a/b", "what?", "50%20 off", "x_/y", ".hidden", "Ærø"]) {
+      expect(titleFromFile(fileFromTitle(title, config), config)).toBe(title);
+    }
+  });
+
+  it("formats and parses journal titles", () => {
+    expect(formatDay("2026-12-23", "MMM do, yyyy")).toBe("Dec 23rd, 2026");
+    expect(parseDay("Dec 11th, 2026", "MMM do, yyyy")).toBe("2026-12-11");
+    expect(parseDay("2026_01_05", "yyyy_MM_dd")).toBe("2026-01-05");
+  });
+});
+
+describe("graph", () => {
+  const files = {
+    "journals/2026_12_29.md": "- Met [[anna]] #garden\n",
+    "pages/Anna.md": "- hi [[Dec 29th, 2026]]\n",
+  };
+
+  it("indexes pages, backlinks and search", async () => {
+    const graph = new Graph(new MemoryStorage(files));
+    await graph.refresh();
+    expect(graph.journals().map((p) => p.title)).toEqual(["Dec 29th, 2026"]);
+    expect(graph.backlinks("Anna")).toHaveLength(1);
+    expect(graph.backlinks("garden")[0].blocks).toEqual(["Met [[anna]] #garden"]);
+    expect(graph.search("met").blocks).toHaveLength(1);
+  });
+
+  it("creates files for new pages and journals", async () => {
+    const storage = new MemoryStorage(files);
+    const graph = new Graph(storage);
+    await graph.refresh();
+    await graph.update("garden", (d) => append(d, "soil"));
+    await graph.update("Dec 30th, 2026", (d) => append(d, "today"));
+    expect(await storage.read("pages/garden.md")).toBe("- soil\n");
+    expect(await storage.read("journals/2026_12_30.md")).toBe("- today\n");
+  });
+
+  it("does not overwrite a file changed elsewhere", async () => {
+    const storage = new MemoryStorage(files);
+    const graph = new Graph(storage);
+    await graph.refresh();
+    storage.put("pages/Anna.md", "- synced\n");
+    await expect(graph.update("Anna", (d) => append(d, "mine"))).rejects.toThrow(ConflictError);
+    expect(await storage.read("pages/Anna.md")).toBe("- synced\n");
+    expect(serialize(graph.doc(graph.page("Anna")))).toBe("- synced\n");
+  });
+});

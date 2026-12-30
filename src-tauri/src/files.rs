@@ -1,0 +1,149 @@
+use std::{
+    fs,
+    io::{ErrorKind, Write},
+    path::{Component, Path, PathBuf},
+    time::UNIX_EPOCH,
+};
+
+#[derive(serde::Serialize)]
+pub struct FileInfo {
+    path: String,
+    mtime: u64,
+}
+
+/// Only the parts of a graph that the app uses are reachable.
+fn resolve(root: &str, path: &str) -> Result<PathBuf, String> {
+    let plain = Path::new(path)
+        .components()
+        .all(|c| matches!(c, Component::Normal(_)));
+    let allowed =
+        path.starts_with("journals/") || path.starts_with("pages/") || path == "logseq/config.edn";
+    if plain && allowed {
+        Ok(Path::new(root).join(path))
+    } else {
+        Err(format!("Path not allowed: {path}"))
+    }
+}
+
+fn mtime(path: &Path) -> Result<u64, String> {
+    let modified = fs::metadata(path)
+        .and_then(|m| m.modified())
+        .map_err(|e| e.to_string())?;
+    let since = modified.duration_since(UNIX_EPOCH).unwrap_or_default();
+    // Microseconds still fit exactly in a JavaScript number.
+    Ok(since.as_micros() as u64)
+}
+
+fn walk(dir: &Path, prefix: &str, out: &mut Vec<FileInfo>) -> Result<(), String> {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(format!("{}: {e}", dir.display())),
+    };
+    for entry in entries {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let Ok(name) = entry.file_name().into_string() else {
+            continue;
+        };
+        if name.starts_with('.') {
+            continue;
+        }
+        let path = entry.path();
+        if path.is_dir() {
+            walk(&path, &format!("{prefix}{name}/"), out)?;
+        } else if name.ends_with(".md") {
+            // A file may vanish while syncing.
+            if let Ok(mtime) = mtime(&path) {
+                out.push(FileInfo { path: format!("{prefix}{name}"), mtime });
+            }
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn list_files(root: String) -> Result<Vec<FileInfo>, String> {
+    let root = Path::new(&root);
+    // An unmounted or moved graph must not look like an empty one.
+    if !root.is_dir() {
+        return Err(format!("Not a folder: {}", root.display()));
+    }
+    let mut out = Vec::new();
+    walk(&root.join("journals"), "journals/", &mut out)?;
+    walk(&root.join("pages"), "pages/", &mut out)?;
+    let config = root.join("logseq/config.edn");
+    if config.is_file() {
+        out.push(FileInfo { path: "logseq/config.edn".into(), mtime: mtime(&config)? });
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn read_file(root: String, path: String) -> Result<String, String> {
+    fs::read_to_string(resolve(&root, &path)?).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn write_file(
+    root: String,
+    path: String,
+    expected: Option<String>,
+    content: String,
+) -> Result<u64, String> {
+    write(&resolve(&root, &path)?, expected.as_deref(), &content)
+}
+
+fn write(path: &Path, expected: Option<&str>, content: &str) -> Result<u64, String> {
+    let current = match fs::read_to_string(path) {
+        Ok(text) => Some(text),
+        Err(e) if e.kind() == ErrorKind::NotFound => None,
+        Err(e) => return Err(e.to_string()),
+    };
+    if current.as_deref() != expected {
+        return Err("conflict".into());
+    }
+
+    // Replace the file in one step, writing through symlinks.
+    let target = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let dir = target.parent().ok_or("Invalid path")?;
+    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let name = target.file_name().ok_or("Invalid path")?.to_string_lossy();
+    let temporary = dir.join(format!(".{name}.logseq-light.tmp"));
+
+    let result = fs::File::create(&temporary).and_then(|mut file| {
+        file.write_all(content.as_bytes())?;
+        if let Ok(metadata) = fs::metadata(&target) {
+            file.set_permissions(metadata.permissions())?;
+        }
+        file.sync_all()?;
+        fs::rename(&temporary, &target)
+    });
+    if let Err(e) = result {
+        let _ = fs::remove_file(&temporary);
+        return Err(e.to_string());
+    }
+    mtime(&target)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn writes_only_over_expected_content() {
+        let dir = std::env::temp_dir().join(format!("logseq-light-{}", std::process::id()));
+        let path = dir.join("pages/a.md");
+        write(&path, None, "one").unwrap();
+        assert_eq!(write(&path, None, "two"), Err("conflict".into()));
+        write(&path, Some("one"), "two").unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "two");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn stays_inside_the_graph() {
+        assert!(resolve("/g", "pages/a.md").is_ok());
+        assert!(resolve("/g", "pages/../../a").is_err());
+        assert!(resolve("/g", "/etc/passwd").is_err());
+    }
+}

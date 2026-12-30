@@ -1,0 +1,178 @@
+import { body, parseDoc, serialize, type Doc } from "./outline";
+import { fileFromTitle, formatDay, parseDay, readConfig, titleFromFile, type Config } from "./names";
+import { ConflictError, type Storage } from "./storage";
+
+export interface Page {
+  title: string;
+  /** Null for pages that are only referenced and have no file yet. */
+  path: string | null;
+  day: string | null;
+}
+
+interface File {
+  text: string;
+  mtime: number;
+  doc: Doc;
+}
+
+export const key = (title: string) => title.normalize("NFC").toLowerCase();
+
+export class Graph {
+  config: Config = readConfig("");
+  private files = new Map<string, File>();
+  private pages = new Map<string, Page>();
+  private queue: Promise<unknown> = Promise.resolve();
+
+  constructor(private storage: Storage) {}
+
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(task);
+    this.queue = result.catch(() => {});
+    return result;
+  }
+
+  /** Reads files that are new or changed on disk. Returns whether anything changed. */
+  refresh(): Promise<boolean> {
+    return this.enqueue(async () => {
+      const listed = await this.storage.list();
+      let changed = false;
+      const seen = new Set(listed.map((f) => f.path));
+      for (const path of this.files.keys()) {
+        if (!seen.has(path)) changed = this.files.delete(path);
+      }
+      for (const { path, mtime } of listed) {
+        if (this.files.get(path)?.mtime === mtime) continue;
+        try {
+          this.set(path, await this.storage.read(path), mtime);
+          changed = true;
+        } catch (error) {
+          console.warn(`Skipping ${path}`, error);
+        }
+      }
+      if (changed) this.index();
+      return changed;
+    });
+  }
+
+  private set(path: string, text: string, mtime: number) {
+    let doc: Doc;
+    try {
+      doc = path.endsWith(".md") ? parseDoc(text) : { preamble: text, blocks: [], eol: "\n", refs: [] };
+    } catch (error) {
+      console.warn(`Could not parse ${path}`, error);
+      doc = { preamble: text, blocks: [], eol: "\n", refs: [] };
+    }
+    this.files.set(path, { text, mtime, doc });
+  }
+
+  private index() {
+    this.config = readConfig(this.files.get("logseq/config.edn")?.text ?? "");
+    this.pages.clear();
+    const referenced: string[] = [];
+    for (const [path, { doc }] of this.files) {
+      const match = /^(journals|pages)\/(?:.*\/)?([^/]+)\.md$/.exec(path);
+      if (!match) continue;
+      const day = match[1] === "journals" ? parseDay(match[2], this.config.fileFormat) : null;
+      const title =
+        /^title:: *(.+?)\r?$/m.exec(doc.preamble)?.[1] ??
+        (day ? formatDay(day, this.config.titleFormat) : titleFromFile(match[2], this.config));
+      this.pages.set(key(title), { title, path, day });
+      referenced.push(...doc.refs);
+    }
+    for (const title of referenced) {
+      if (!this.pages.has(key(title))) this.pages.set(key(title), this.missing(title));
+    }
+  }
+
+  private missing(title: string): Page {
+    return { title, path: null, day: parseDay(title, this.config.titleFormat) };
+  }
+
+  page(title: string): Page {
+    return this.pages.get(key(title)) ?? this.missing(title);
+  }
+
+  journal(day: string): Page {
+    return this.page(formatDay(day, this.config.titleFormat));
+  }
+
+  /** Journal pages that have a file, newest first. */
+  journals(): Page[] {
+    return [...this.pages.values()]
+      .filter((p) => p.day && p.path)
+      .sort((a, b) => b.day!.localeCompare(a.day!));
+  }
+
+  doc(page: Page): Doc {
+    return (page.path && this.files.get(page.path)?.doc) || parseDoc("");
+  }
+
+  private pathFor(page: Page): string {
+    if (page.path) return page.path;
+    return page.day
+      ? `journals/${formatDay(page.day, this.config.fileFormat)}.md`
+      : `pages/${fileFromTitle(page.title, this.config)}.md`;
+  }
+
+  /** Applies an edit to the latest version of a page and saves it. */
+  update(title: string, edit: (doc: Doc) => Doc): Promise<Doc> {
+    return this.enqueue(async () => {
+      const page = this.page(title);
+      const path = this.pathFor(page);
+      const file = this.files.get(path);
+      const doc = file?.doc ?? parseDoc("");
+      const next = edit(doc);
+      if (next === doc) return doc;
+      const text = serialize(next);
+      try {
+        const mtime = await this.storage.write(path, file?.text ?? null, text);
+        this.files.set(path, { text, mtime, doc: next });
+      } catch (error) {
+        if (error instanceof ConflictError) {
+          try {
+            // An unknown mtime makes the next refresh read the file again.
+            this.set(path, await this.storage.read(path), -1);
+          } catch {
+            this.files.delete(path);
+          }
+          this.index();
+        }
+        throw error;
+      }
+      this.index();
+      return next;
+    });
+  }
+
+  backlinks(title: string) {
+    const target = key(title);
+    return this.sorted()
+      .filter((page) => key(page.title) !== target)
+      .map((page) => ({
+        page,
+        blocks: this.doc(page).blocks.filter((b) => b.refs.some((r) => key(r) === target)).map(body),
+      }))
+      .filter((result) => result.blocks.length);
+  }
+
+  private sorted(): Page[] {
+    return [...this.pages.values()].sort((a, b) =>
+      a.day || b.day ? (b.day ?? "").localeCompare(a.day ?? "") : a.title.localeCompare(b.title),
+    );
+  }
+
+  search(query: string, limit = 30) {
+    const needle = key(query.trim());
+    if (!needle) return { pages: [] as Page[], blocks: [] as { page: Page; text: string }[] };
+    const pages = this.sorted().filter((p) => key(p.title).includes(needle)).slice(0, limit);
+    const blocks: { page: Page; text: string }[] = [];
+    for (const page of this.sorted()) {
+      if (!page.path) continue;
+      const doc = this.doc(page);
+      for (const text of [doc.preamble, ...doc.blocks.map(body)]) {
+        if (blocks.length < limit && key(text).includes(needle)) blocks.push({ page, text });
+      }
+    }
+    return { pages, blocks };
+  }
+}

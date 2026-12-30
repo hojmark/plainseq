@@ -1,0 +1,44 @@
+# Logseq Light
+
+A small outliner for existing Markdown-based Logseq graphs (the format used up to Logseq 0.10.x).
+It has no database: the Markdown files are the only stored data.
+
+## Features
+
+- Journals and pages
+- `[[links]]`, `#tags` and linked mentions
+- Search over page names and text
+- Editing: Enter adds a bullet, Tab / Shift+Tab indent and outdent, Shift+Enter adds a line
+
+Saving rewrites only the edited bullets, and never overwrites a file that changed on disk.
+Org files are not supported.
+
+## Development
+
+```sh
+npm install
+npm run dev     # in a browser, using an in-memory copy of sample/
+npm test
+```
+
+The desktop app needs the WebKitGTK development packages. On Fedora, using a toolbox:
+
+```sh
+toolbox create logseq-light
+toolbox run -c logseq-light sudo dnf install webkit2gtk4.1-devel openssl-devel librsvg2-devel libxdo-devel gcc gcc-c++ make
+toolbox run -c logseq-light bash -c 'PATH="$HOME/.cargo/bin:$PATH" npm run tauri build -- --no-bundle'
+./src-tauri/target/release/logseq-light
+```
+
+Use `tauri dev` instead of `tauri build` for live reload.
+
+## Later
+
+- Android (needs folder access through the Storage Access Framework)
+- Collapsing and moving bullets, quick switcher, tasks, block references and embeds, properties, images
+- Windows, macOS, iOS
+
+## License
+
+AGPL-3.0. Page and journal naming is ported from [Logseq](https://github.com/logseq/logseq) 0.10.15,
+and Markdown parsing uses its `mldoc` parser.
