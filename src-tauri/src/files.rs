@@ -170,6 +170,18 @@ mod tests {
     }
 
     #[test]
+    fn lists_visible_folders_only() {
+        let dir = std::env::temp_dir().join(format!("plainseq-dirs-{}", std::process::id()));
+        for name in ["beta", "Alpha", ".hidden"] {
+            fs::create_dir_all(dir.join(name)).unwrap();
+        }
+        fs::write(dir.join("file.md"), "").unwrap();
+        let listed = tauri::async_runtime::block_on(list_dirs(dir.to_string_lossy().into_owned()));
+        assert_eq!(listed.unwrap(), ["Alpha", "beta"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn stays_inside_the_graph() {
         assert!(resolve("/g", "pages/a.md").is_ok());
         assert!(resolve("/g", "pages/../../a").is_err());

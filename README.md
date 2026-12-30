@@ -55,6 +55,7 @@ npm install
 npm run dev     # in a browser, using an in-memory copy of sample/
 npm test        # core logic, including checks that saving changes only what was edited
 npm run test:e2e  # editing in a real browser (needs Google Chrome)
+npm run test:android  # the debug APK on a running emulator
 cargo test --manifest-path src-tauri/Cargo.toml  # file writing (needs the packages below)
 ```
 
