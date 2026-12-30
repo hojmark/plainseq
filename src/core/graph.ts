@@ -123,6 +123,13 @@ export class Graph {
       : `pages/${fileFromTitle(page.title, this.config)}.md`;
   }
 
+  /** The page's `icon::` property, which may also be in a first block that holds the page properties. */
+  icon(title: string): string | undefined {
+    const { preamble, blocks } = this.doc(this.page(title));
+    const properties = preamble.trim() ? preamble : blocks[0] ? body(blocks[0]) : "";
+    return /^icon:: *(\S.*?)\r?$/m.exec(properties)?.[1];
+  }
+
   /** Applies an edit to the latest version of a page and saves it. */
   update(title: string, edit: (doc: Doc) => Doc): Promise<Doc> {
     return this.enqueue(async () => {

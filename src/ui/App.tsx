@@ -250,6 +250,12 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
     <Outline key={page.title} graph={graph} title={page.title} open={openPage} saved={rerender} failed={failed} />
   );
 
+  // Titles as the pages spell them; favorites in the config are often lower case.
+  const link = (name: string) => {
+    const { title } = graph.page(name);
+    return { title, icon: graph.icon(title) };
+  };
+
   const actions = {
     switchTo,
     add,
@@ -265,11 +271,12 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
         <Sidebar
           root={folder}
           actions={actions}
-          favorites={graph.config.favorites}
-          recent={recent}
+          favorites={graph.config.favorites.map(link)}
+          recent={recent.map(link)}
           toggle={toggleSidebar}
           search={() => setDialog("search")}
           journals={journalView}
+          atJournals={view.type === "journals"}
           open={openPage}
         />
       )}

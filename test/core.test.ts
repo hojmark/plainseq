@@ -77,6 +77,18 @@ describe("names", () => {
 });
 
 describe("graph", () => {
+  it("reads page icons from the preamble or the first block", async () => {
+    const graph = new Graph(new MemoryStorage({
+      "pages/Actions.md": "icon:: ➡️\n\n- a\n",
+      "pages/Backlog.md": "- icon:: 📄\n- b\n",
+      "pages/Plain.md": "- c\n  icon::\n",
+    }));
+    await graph.refresh();
+    expect(graph.icon("actions")).toBe("➡️");
+    expect(graph.icon("backlog")).toBe("📄");
+    expect(graph.icon("plain")).toBeUndefined();
+  });
+
   const files = {
     "journals/2026_12_29.md": "- Met [[anna]] #garden\n",
     "pages/Anna.md": "- hi [[Dec 29th, 2026]]\n",

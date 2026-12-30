@@ -1,21 +1,27 @@
 import {
-  IconCalendar, IconChevronDown, IconChevronLeft, IconHistory, IconMenu2, IconSearch, IconStar,
+  IconCalendar, IconChevronDown, IconChevronLeft, IconFile, IconHistory, IconMenu2, IconSearch, IconStar,
 } from "@tabler/icons-react";
 import { useState, type ReactNode } from "react";
 import { GraphMenu, type GraphActions } from "./GraphMenu";
 
+export interface PageLink {
+  title: string;
+  icon?: string;
+}
+
 interface Props {
   root: string;
   actions: GraphActions;
-  favorites: string[];
-  recent: string[];
+  favorites: PageLink[];
+  recent: PageLink[];
   toggle: () => void;
   search: () => void;
   journals: () => void;
+  atJournals: boolean;
   open: (title: string) => void;
 }
 
-export function Sidebar({ root, actions, favorites, recent, toggle, search, journals, open }: Props) {
+export function Sidebar({ root, actions, favorites, recent, toggle, search, journals, atJournals, open }: Props) {
   return (
     <nav className="sidebar">
       <div className="bar">
@@ -27,7 +33,7 @@ export function Sidebar({ root, actions, favorites, recent, toggle, search, jour
         </button>
       </div>
       <GraphMenu root={root} actions={actions} />
-      <button className="nav journals" onClick={journals}>
+      <button className="nav journals" onClick={journals} aria-current={atJournals ? "page" : undefined}>
         <IconCalendar size={20} />
         <span>Journals</span>
       </button>
@@ -37,7 +43,7 @@ export function Sidebar({ root, actions, favorites, recent, toggle, search, jour
   );
 }
 
-function Section(props: { id: string; title: string; icon: ReactNode; pages: string[]; open: (title: string) => void }) {
+function Section(props: { id: string; title: string; icon: ReactNode; pages: PageLink[]; open: (title: string) => void }) {
   const key = `sidebar-${props.id}`;
   const [expanded, setExpanded] = useState(() => localStorage.getItem(key) === "true");
   const toggle = () => {
@@ -52,8 +58,9 @@ function Section(props: { id: string; title: string; icon: ReactNode; pages: str
         {expanded ? <IconChevronDown size={14} /> : <IconChevronLeft size={14} />}
       </button>
       {expanded &&
-        props.pages.map((title) => (
+        props.pages.map(({ title, icon }) => (
           <button key={title} className="nav entry" onClick={() => props.open(title)}>
+            <span className="page-icon" aria-hidden>{icon ?? <IconFile size={16} />}</span>
             <span>{title}</span>
           </button>
         ))}
