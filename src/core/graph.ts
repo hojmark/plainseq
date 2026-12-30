@@ -32,7 +32,7 @@ export class Graph {
   }
 
   /** Reads files that are new or changed on disk. Returns whether anything changed. */
-  refresh(): Promise<boolean> {
+  refresh(progress?: (done: number, total: number) => void): Promise<boolean> {
     return this.enqueue(async () => {
       const listed = await this.storage.list();
       let changed = false;
@@ -40,7 +40,16 @@ export class Graph {
       for (const path of this.files.keys()) {
         if (!seen.has(path)) changed = this.files.delete(path);
       }
+      let done = 0;
+      let painted = Date.now();
       for (const { path, mtime } of listed) {
+        if (progress && Date.now() - painted > 50) {
+          progress(done, listed.length);
+          // Parsing is synchronous, so give the UI a chance to repaint.
+          await new Promise((resolve) => setTimeout(resolve));
+          painted = Date.now();
+        }
+        done++;
         if (this.files.get(path)?.mtime === mtime) continue;
         try {
           this.set(path, await this.storage.read(path), mtime);

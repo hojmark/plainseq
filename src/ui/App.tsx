@@ -28,6 +28,7 @@ export function App() {
   const [source, setSource] = useState(() => ({ root: initialGraph(), generation: 0 }));
   const [loaded, setLoaded] = useState<{ graph: Graph; source: typeof source } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [theme, setTheme] = useState(() => (localStorage.getItem("theme") ?? "system") as Theme);
 
   useEffect(() => {
@@ -47,13 +48,19 @@ export function App() {
     let current = true;
     const graph = new Graph(isTauri() ? new TauriStorage(root) : sample());
     setLoaded(null);
-    graph.refresh().then(
+    setProgress({ done: 0, total: 0 });
+    graph.refresh((done, total) => current && setProgress({ done, total })).then(
       () => {
         if (!current) return;
         if (isTauri()) remember(root);
         setLoaded({ graph, source });
+        setProgress(null);
       },
-      (e) => current && setError(String(e)),
+      (e) => {
+        if (!current) return;
+        setError(String(e));
+        setProgress(null);
+      },
     );
     return () => {
       current = false;
@@ -90,6 +97,13 @@ export function App() {
           setTheme={setTheme}
           failed={setError}
         />
+      ) : progress ? (
+        <main className="welcome">
+          <p>Indexing {graphName(source.root!)}…</p>
+          {/* Without a value the bar is indeterminate, while the files are still being listed. */}
+          <progress max={progress.total || 1} value={progress.total ? progress.done : undefined} />
+          <small>{progress.total ? `${progress.done} of ${progress.total} files` : "Finding files"}</small>
+        </main>
       ) : (
         <main className="welcome">
           {isTauri() && (
