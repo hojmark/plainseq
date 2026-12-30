@@ -1,3 +1,6 @@
+/* The font Logseq ships. */
+@font-face { font-family: "Inter var"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("../../node_modules/inter-ui/Inter (web)/Inter-roman.var.woff2") format("woff2"); }
+@font-face { font-family: "Inter var"; font-style: italic; font-weight: 100 900; font-display: swap; src: url("../../node_modules/inter-ui/Inter (web)/Inter-italic.var.woff2") format("woff2"); }
 /* Colors follow Logseq's default themes. */
 :root {
   color-scheme: dark;
@@ -9,7 +12,7 @@
   --link: #8abbbb;
   --border: #0e5263;
   --bullet: #608e91;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: "Inter var", system-ui, sans-serif;
   line-height: 1.5;
 }
 :root[data-theme="light"] {
