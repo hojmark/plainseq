@@ -62,12 +62,20 @@ button.nav:hover { background: var(--bg-3); }
 .nav > svg { flex: none; opacity: 0.7; }
 .nav span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .nav.journals { margin-top: 0.75rem; }
+.graph-menu { position: relative; }
+.graph-menu .nav span { min-width: 0; }
+.menu { position: absolute; left: 0.5rem; right: 0.5rem; z-index: 2; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 8px 20px #0005; }
+.menu .group { display: flex; flex-direction: column; padding: 0.25rem 0; }
+.menu .group + .group { border-top: 1px solid var(--border); }
+.menu p { margin: 0; padding: 0.35rem 1rem; opacity: 0.6; }
+.menu button { padding: 0.35rem 1rem; border: 0; border-radius: 0; background: none; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.menu button:hover { background: var(--bg-3); }
 .nav.heading { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; opacity: 0.7; }
 .nav.heading span { flex: 1; }
 .nav.entry { padding-left: 3rem; font-size: 0.9rem; }
 
 main { max-width: 52rem; margin: 0 auto; padding: 1rem 1.5rem 40vh; }
-.welcome { text-align: center; padding-top: 30vh; }
+.welcome { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding-top: 30vh; }
 section { margin-bottom: 2rem; padding-bottom: 2rem; border-bottom: 1px solid var(--bg-3); }
 .title { margin-top: 0; font-size: 2rem; font-weight: 500; color: var(--title); }
 section .title { cursor: pointer; }
@@ -109,6 +117,8 @@ pre { white-space: pre-wrap; background: var(--bg-2); padding: 0.5rem; border-ra
 .settings label { display: flex; align-items: center; gap: 1rem; }
 .settings label > span:first-child { flex: none; width: 8rem; }
 .settings code { flex: 1; overflow-wrap: anywhere; }
+.graph-row { display: flex; align-items: center; gap: 0.5rem; }
+.graph-row > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
 .error { position: fixed; bottom: 0; left: 0; right: 0; z-index: 3; padding: 0.75rem; background: #a33; color: white; white-space: pre-wrap; cursor: pointer; user-select: text; }
 

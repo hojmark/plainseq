@@ -6,6 +6,7 @@ It has no database: the Markdown files are the only stored data.
 ## Features
 
 - Journals and pages
+- Several graphs, switched from the menu in the sidebar, and one window per graph if wanted
 - `[[links]]`, `#tags` and linked mentions
 - Search over page names and text (Ctrl+K)
 - Left sidebar with favorites and recent pages (`t l` hides it)

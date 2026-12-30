@@ -6,12 +6,12 @@ import { Graph, type Page } from "../core/graph";
 import { toDay } from "../core/names";
 import { MemoryStorage } from "../core/storage";
 import { TauriStorage } from "../tauri";
+import { AllGraphs } from "./AllGraphs";
+import { graphName, initialGraph, knownGraphs, newWindow, remember } from "./graphs";
 import { Outline } from "./Outline";
 import { Search } from "./Search";
 import { Settings, type Theme } from "./Settings";
 import { Sidebar } from "./Sidebar";
-
-const rootKey = "graph-root";
 
 /** Outside Tauri (`npm run dev` in a browser) an in-memory copy of `sample/` is used. */
 const sample = () =>
@@ -24,8 +24,9 @@ const sample = () =>
   );
 
 export function App() {
-  const [root, setRoot] = useState(() => localStorage.getItem(rootKey));
-  const [graph, setGraph] = useState<Graph | null>(null);
+  // `generation` changes to rebuild the index of the same folder from scratch.
+  const [source, setSource] = useState(() => ({ root: initialGraph(), generation: 0 }));
+  const [loaded, setLoaded] = useState<{ graph: Graph; source: typeof source } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [theme, setTheme] = useState(() => (localStorage.getItem("theme") ?? "system") as Theme);
 
@@ -41,21 +42,33 @@ export function App() {
   }, [theme]);
 
   useEffect(() => {
-    if (isTauri() && !root) return;
-    const next = new Graph(isTauri() ? new TauriStorage(root!) : sample());
-    setGraph(null);
-    next.refresh().then(
-      () => setGraph(next),
-      (e) => setError(String(e)),
+    const { root } = source;
+    if (!root) return;
+    let current = true;
+    const graph = new Graph(isTauri() ? new TauriStorage(root) : sample());
+    setLoaded(null);
+    graph.refresh().then(
+      () => {
+        if (!current) return;
+        if (isTauri()) remember(root);
+        setLoaded({ graph, source });
+      },
+      (e) => current && setError(String(e)),
     );
-  }, [root]);
+    return () => {
+      current = false;
+    };
+  }, [source]);
 
-  const choose = async () => {
+  const switchTo = (root: string) => {
+    setError(null);
+    setSource({ root, generation: source.generation + 1 });
+  };
+
+  const add = async () => {
     const folder = await pickFolder({ directory: true, title: "Open graph folder" });
     if (!folder) return;
-    localStorage.setItem(rootKey, folder);
-    setError(null);
-    setRoot(folder);
+    switchTo(folder);
   };
 
   return (
@@ -65,18 +78,31 @@ export function App() {
           {error} <small>(click to dismiss)</small>
         </div>
       )}
-      {graph ? (
+      {loaded ? (
         <GraphView
-          key={root}
-          graph={graph}
-          folder={isTauri() ? root! : "sample"}
-          choose={isTauri() ? choose : null}
+          key={loaded.source.generation}
+          graph={loaded.graph}
+          folder={loaded.source.root!}
+          switchTo={switchTo}
+          reindex={() => switchTo(loaded.source.root!)}
+          add={isTauri() ? add : null}
           theme={theme}
           setTheme={setTheme}
           failed={setError}
         />
       ) : (
-        <main className="welcome">{isTauri() && <button onClick={choose}>Open graph folder</button>}</main>
+        <main className="welcome">
+          {isTauri() && (
+            <>
+              {knownGraphs().map((root) => (
+                <button key={root} title={root} onClick={() => switchTo(root)}>
+                  {graphName(root)}
+                </button>
+              ))}
+              <button onClick={add}>Add graph folder</button>
+            </>
+          )}
+        </main>
       )}
     </>
   );
@@ -87,7 +113,9 @@ type View = { type: "journals" } | { type: "page"; title: string };
 interface GraphViewProps {
   graph: Graph;
   folder: string;
-  choose: (() => void) | null;
+  switchTo: (root: string) => void;
+  reindex: () => void;
+  add: (() => void) | null;
   theme: Theme;
   setTheme: (theme: Theme) => void;
   failed: (message: string) => void;
@@ -104,12 +132,12 @@ const stored = (key: string): string[] => {
 const typing = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 
-function GraphView({ graph, folder, choose, theme, setTheme, failed }: GraphViewProps) {
+function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, failed }: GraphViewProps) {
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const [view, setView] = useState<View>({ type: "journals" });
   const [shown, setShown] = useState(7);
   const [sidebar, setSidebar] = useState(() => localStorage.getItem("sidebar") !== "false");
-  const [dialog, setDialog] = useState<"search" | "settings" | null>(null);
+  const [dialog, setDialog] = useState<"search" | "settings" | "graphs" | null>(null);
   const recentKey = `recent:${folder}`;
   const [recent, setRecent] = useState(() => stored(recentKey));
 
@@ -146,16 +174,20 @@ function GraphView({ graph, folder, choose, theme, setTheme, failed }: GraphView
     return () => window.removeEventListener("keydown", onKey);
   }, [toggleSidebar]);
 
+  const check = useCallback(
+    () => void graph.refresh().then((changed) => changed && rerender(), (e) => failed(String(e))),
+    [graph, failed],
+  );
+
   // Picks up changes made outside the app, for example by Syncthing.
   useEffect(() => {
-    const check = () => void graph.refresh().then((changed) => changed && rerender(), (e) => failed(String(e)));
     const timer = setInterval(check, 5000);
     window.addEventListener("focus", check);
     return () => {
       clearInterval(timer);
       window.removeEventListener("focus", check);
     };
-  }, [graph, failed]);
+  }, [check]);
 
   const today = toDay(new Date());
   const journals = [graph.journal(today), ...graph.journals().filter((p) => p.day! < today)];
@@ -164,20 +196,27 @@ function GraphView({ graph, folder, choose, theme, setTheme, failed }: GraphView
     <Outline key={page.title} graph={graph} title={page.title} open={openPage} saved={rerender} failed={failed} />
   );
 
-  const name = folder.split(/[/\\]/).filter(Boolean).pop() ?? folder;
+  const actions = {
+    switchTo,
+    add,
+    all: add && (() => setDialog("graphs")),
+    refresh: check,
+    reindex,
+    newWindow: add && (() => newWindow(folder, failed)),
+  };
 
   return (
     <div className="layout">
       {sidebar && (
         <Sidebar
-          name={name}
+          root={folder}
+          actions={actions}
           favorites={graph.config.favorites}
           recent={recent}
           toggle={toggleSidebar}
           search={() => setDialog("search")}
           journals={journalView}
           open={openPage}
-          choose={choose}
         />
       )}
       <div className="page">
@@ -224,8 +263,9 @@ function GraphView({ graph, folder, choose, theme, setTheme, failed }: GraphView
       </div>
       {dialog === "search" && <Search graph={graph} open={openPage} close={closeDialog} />}
       {dialog === "settings" && (
-        <Settings theme={theme} setTheme={setTheme} folder={folder} choose={choose} close={closeDialog} />
+        <Settings theme={theme} setTheme={setTheme} folder={folder} choose={add} close={closeDialog} />
       )}
+      {dialog === "graphs" && add && <AllGraphs root={folder} switchTo={switchTo} add={add} close={closeDialog} />}
     </div>
   );
 }

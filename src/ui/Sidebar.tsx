@@ -1,21 +1,21 @@
 import {
-  IconCalendar, IconCaretDownFilled, IconChevronDown, IconChevronLeft, IconDatabase, IconHistory, IconMenu2,
-  IconSearch, IconStar,
+  IconCalendar, IconChevronDown, IconChevronLeft, IconHistory, IconMenu2, IconSearch, IconStar,
 } from "@tabler/icons-react";
 import { useState, type ReactNode } from "react";
+import { GraphMenu, type GraphActions } from "./GraphMenu";
 
 interface Props {
-  name: string;
+  root: string;
+  actions: GraphActions;
   favorites: string[];
   recent: string[];
   toggle: () => void;
   search: () => void;
   journals: () => void;
   open: (title: string) => void;
-  choose: (() => void) | null;
 }
 
-export function Sidebar({ name, favorites, recent, toggle, search, journals, open, choose }: Props) {
+export function Sidebar({ root, actions, favorites, recent, toggle, search, journals, open }: Props) {
   return (
     <nav className="sidebar">
       <div className="bar">
@@ -26,11 +26,7 @@ export function Sidebar({ name, favorites, recent, toggle, search, journals, ope
           <IconSearch />
         </button>
       </div>
-      <button className="nav" onClick={choose ?? undefined} title={choose ? "Open another graph" : undefined}>
-        <IconDatabase size={18} />
-        <span>{name}</span>
-        <IconCaretDownFilled size={12} />
-      </button>
+      <GraphMenu root={root} actions={actions} />
       <button className="nav journals" onClick={journals}>
         <IconCalendar size={20} />
         <span>Journals</span>

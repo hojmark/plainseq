@@ -1,5 +1,5 @@
 {
   "identifier": "default",
-  "windows": ["main"],
-  "permissions": ["core:default", "dialog:allow-open", "opener:default"]
+  "windows": ["main", "graph-*"],
+  "permissions": ["core:default", "core:webview:allow-create-webview-window", "dialog:allow-open", "opener:default"]
 }

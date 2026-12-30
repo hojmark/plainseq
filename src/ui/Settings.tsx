@@ -32,7 +32,7 @@ export function Settings({ theme, setTheme, folder, choose, close }: Props) {
         <label>
           <span>Graph folder</span>
           <code>{folder}</code>
-          {choose && <button onClick={choose}>Change…</button>}
+          {choose && <button onClick={choose}>Add graph…</button>}
         </label>
         <label>
           <span>Shortcuts</span>
