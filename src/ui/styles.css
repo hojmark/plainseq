@@ -76,9 +76,12 @@ button.nav:hover { background: var(--bg-3); }
 
 main { max-width: 52rem; margin: 0 auto; padding: 1rem 1.5rem 40vh; }
 .welcome { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding-top: 30vh; }
-section { margin-bottom: 2rem; padding-bottom: 2rem; border-bottom: 1px solid var(--bg-3); }
+/* Journal entries, spaced as in Logseq: short days still get some room. */
+section { box-sizing: border-box; min-height: 250px; margin: 24px 0; padding: 24px 0; border-top: 1px solid var(--bg-3); }
+section:first-of-type { min-height: 500px; margin-top: 0; padding-top: 0; border-top: 0; }
+:root[data-spacing="compact"] section { min-height: 0; margin: 0 0 2rem; padding: 0 0 2rem; border-top: 0; border-bottom: 1px solid var(--bg-3); }
 progress { width: min(20rem, 80vw); accent-color: var(--link); }
-.title { margin-top: 0; font-size: 2rem; font-weight: 500; color: var(--title); }
+.title { margin: 0 0 1rem; font-size: 2rem; font-weight: 500; color: var(--title); }
 section .title { cursor: pointer; }
 .block { display: flex; gap: 0.6rem; }
 .bullet { width: 0.5rem; color: var(--bullet); }

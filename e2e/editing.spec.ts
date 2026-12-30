@@ -151,6 +151,19 @@ test("an accent color changes the palette and is remembered", async ({ page }) =
   expect(await background()).toBe(classic);
 });
 
+test("journal spacing is Logseq's unless compact is chosen, and is remembered", async ({ page }) => {
+  await open(page);
+  await page.getByTitle("Home").click();
+  const height = async () => (await page.locator("section").first().boundingBox())!.height;
+  expect(await height()).toBeGreaterThanOrEqual(500);
+  await page.getByTitle("Settings").click();
+  await page.getByLabel("Journal spacing").selectOption("compact");
+  expect(await height()).toBeLessThan(250);
+  await page.reload();
+  await page.locator(".sidebar").waitFor();
+  expect(await height()).toBeLessThan(250);
+});
+
 test("quotes are shown without their markers, and saved with them", async ({ page }) => {
   await open(page);
   await block(page, "second").click();

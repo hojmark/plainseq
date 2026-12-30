@@ -3,18 +3,21 @@ import { accents, swatch, type Accent } from "./accent";
 import { Version } from "./Version";
 
 export type Theme = "system" | "dark" | "light";
+export type Spacing = "logseq" | "compact";
 
 interface Props {
   theme: Theme;
   setTheme: (theme: Theme) => void;
   accent: Accent;
   setAccent: (accent: Accent) => void;
+  spacing: Spacing;
+  setSpacing: (spacing: Spacing) => void;
   folder: string;
   choose: (() => void) | null;
   close: () => void;
 }
 
-export function Settings({ theme, setTheme, accent, setAccent, folder, choose, close }: Props) {
+export function Settings({ theme, setTheme, accent, setAccent, spacing, setSpacing, folder, choose, close }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
     window.addEventListener("keydown", onKey);
@@ -50,6 +53,13 @@ export function Settings({ theme, setTheme, accent, setAccent, folder, choose, c
             ))}
           </div>
         </div>
+        <label>
+          <span>Journal spacing</span>
+          <select value={spacing} onChange={(e) => setSpacing(e.target.value as Spacing)}>
+            <option value="logseq">Logseq</option>
+            <option value="compact">Compact</option>
+          </select>
+        </label>
         <label>
           <span>Graph folder</span>
           <code>{folder}</code>

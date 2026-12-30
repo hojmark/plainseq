@@ -13,7 +13,7 @@ import { FolderPicker } from "./FolderPicker";
 import { graphName, initialGraph, isAndroid, knownGraphs, newWindow, remember } from "./graphs";
 import { Outline } from "./Outline";
 import { Search } from "./Search";
-import { Settings, type Theme } from "./Settings";
+import { Settings, type Spacing, type Theme } from "./Settings";
 import { Sidebar } from "./Sidebar";
 
 /** Outside Tauri (`npm run dev` in a browser) an in-memory copy of `sample/` is used. */
@@ -35,6 +35,13 @@ export function App() {
   const [theme, setTheme] = useState(() => (localStorage.getItem("theme") ?? "system") as Theme);
 
   const [accent, setAccent] = useState(() => (localStorage.getItem("accent") ?? "logseq") as Accent);
+
+  const [spacing, setSpacing] = useState(() => (localStorage.getItem("spacing") ?? "logseq") as Spacing);
+
+  useEffect(() => {
+    localStorage.setItem("spacing", spacing);
+    document.documentElement.dataset.spacing = spacing;
+  }, [spacing]);
 
   useEffect(() => {
     localStorage.setItem("theme", theme);
@@ -118,6 +125,8 @@ export function App() {
           setTheme={setTheme}
           accent={accent}
           setAccent={setAccent}
+          spacing={spacing}
+          setSpacing={setSpacing}
           failed={setError}
         />
       ) : progress ? (
@@ -157,6 +166,8 @@ interface GraphViewProps {
   setTheme: (theme: Theme) => void;
   accent: Accent;
   setAccent: (accent: Accent) => void;
+  spacing: Spacing;
+  setSpacing: (spacing: Spacing) => void;
   failed: (message: string) => void;
 }
 
@@ -174,7 +185,7 @@ const narrow = () => window.matchMedia("(max-width: 640px)").matches;
 const typing = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 
-function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, accent, setAccent, failed }: GraphViewProps) {
+function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, accent, setAccent, spacing, setSpacing, failed }: GraphViewProps) {
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const [view, setView] = useState<View>({ type: "journals" });
   const [shown, setShown] = useState(7);
@@ -311,6 +322,8 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
           setTheme={setTheme}
           accent={accent}
           setAccent={setAccent}
+          spacing={spacing}
+          setSpacing={setSpacing}
           folder={folder} choose={add} close={closeDialog} />
       )}
       {dialog === "graphs" && add && <AllGraphs root={folder} switchTo={switchTo} add={add} close={closeDialog} />}

@@ -20,6 +20,7 @@ Plainseq is an independent project, not affiliated with or endorsed by Logseq.
 - [x] Favorites and recent pages
 - [x] Multiple graphs and windows
 - [x] Light and dark themes, system sync and accent colors
+- [x] Journal spacing as in Logseq, or compact
 
 ### Phase 2
 
