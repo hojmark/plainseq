@@ -36,10 +36,6 @@ export function Settings({ theme, setTheme, folder, choose, close }: Props) {
           <code>{folder}</code>
           {choose && <button onClick={choose}>Add graph…</button>}
         </label>
-        <label>
-          <span>Shortcuts</span>
-          <span>Ctrl+K search · t l toggle sidebar</span>
-        </label>
       </div>
     </div>
   );
