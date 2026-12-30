@@ -54,10 +54,12 @@ kinds of syntax added to `test/fixtures.ts`.
 
 ## Environment notes
 
-- Never read the user's personal graphs, not even for timing. Use the data in `test-data/`.
-- `node scripts/make-test-graph.mjs` creates the made-up graph in `test-data/`.
+- Never read the user's personal graphs, not even for timing. Use the data in `test-data/`. `node scripts/make-test-graph.mjs` creates the made-up graph in `test-data/`.
 - `npm run build` does not update `src-tauri/target/release/plainseq`. After UI changes, rebuild it in the toolbox: `toolbox run -c plainseq bash -c 'PATH="$HOME/.cargo/bin:$PATH" npm run tauri build -- --no-bundle'`.
-- Building the desktop side needs WebKitGTK development packages; on Fedora use the toolbox in `README.md`.
+- Building the desktop side needs WebKitGTK development packages. On Fedora, use a toolbox, created once with
+  `toolbox create plainseq` and `toolbox run -c plainseq sudo dnf install webkit2gtk4.1-devel openssl-devel
+  librsvg2-devel libxdo-devel gcc gcc-c++ make`. Run `cargo` and `tauri` commands inside it.
+- Use `tauri dev` instead of `tauri build` for live reload.
 - Android needs `JAVA_HOME` (Java 21), `ANDROID_HOME` and `NDK_HOME`.
 - A headless emulator may crash unless started with `-no-window -feature -Vulkan -gpu swangle_indirect`.
 - After renaming the project or app identifier, an Android build can fail copying `tauri-api`. Delete the
@@ -69,7 +71,9 @@ kinds of syntax added to `test/fixtures.ts`.
 `.github/workflows/ci.yaml` runs on pushes to `main`. It builds the Android APK, and runs the emulator test for
 releases and for pushes that touch Android-related files. `release.yaml` is started by
 hand with a version and runs the CI workflow before building. The Android signing key is kept outside the repo and in GitHub secrets. Never commit it
-or `keystore.properties`; a new key would stop installed apps from updating.
+or `keystore.properties`; a new key would stop installed apps from updating. A local APK is only signed if
+`src-tauri/gen/android/keystore.properties` exists, with `storeFile`, `password` and `keyAlias`; the release
+workflow creates it from the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` secrets.
 
 ## Conventions
 
