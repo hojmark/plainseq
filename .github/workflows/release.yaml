@@ -135,6 +135,25 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Write release notes
+        run: |
+          # git-cliff cannot read SHA-256 repositories, so it reads a SHA-1 copy of the history.
+          copy="$RUNNER_TEMP/history.git"
+          git init --quiet --bare --object-format=sha1 "$copy"
+          git fast-export --signed-tags=strip HEAD --tags | git -C "$copy" fast-import --quiet
+          git -C "$copy" update-ref HEAD "$(git -C "$copy" for-each-ref --format='%(refname)' refs/heads | head -1)"
+          npx --yes git-cliff@2.14.2 --config cliff.toml --repository "$copy" --unreleased --tag "v$VERSION" \
+            --output "$RUNNER_TEMP/notes.md"
+          previous="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+          if [[ -n "$previous" ]]; then
+            printf '\n**Full changelog**: %s/%s/compare/%s...v%s\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$previous" "$VERSION" >> "$RUNNER_TEMP/notes.md"
+          fi
+          cat "$RUNNER_TEMP/notes.md"
       - name: Download build artifacts
         uses: actions/download-artifact@v8
         with:
@@ -149,4 +168,4 @@ jobs:
           # A hyphen before any build metadata marks a pre-release.
           [[ "${VERSION%%+*}" == *-* ]] && flags+=(--prerelease)
           gh release create "v$VERSION" files/* "${flags[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "v$VERSION" --generate-notes
+            --title "Plainseq $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
