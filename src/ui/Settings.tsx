@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Version } from "./Version";
 
 export type Theme = "system" | "dark" | "light";
 
@@ -21,6 +22,7 @@ export function Settings({ theme, setTheme, folder, choose, close }: Props) {
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="modal settings" role="dialog" aria-label="Settings">
         <h2>Settings</h2>
+        <Version />
         <label>
           <span>Theme</span>
           <select value={theme} onChange={(e) => setTheme(e.target.value as Theme)}>

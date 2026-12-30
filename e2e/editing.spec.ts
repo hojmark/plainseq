@@ -128,3 +128,9 @@ test("a change from elsewhere wins, and the typed text is shown", async ({ page 
   await expect(page.locator(".error")).toContainText("second mine");
   await saved(page, synced);
 });
+
+test("settings show which build is running", async ({ page }) => {
+  await open(page);
+  await page.getByTitle("Settings").click();
+  await expect(page.getByRole("dialog")).toContainText(/Version\s*dev \([0-9a-f]{7}\)/);
+});

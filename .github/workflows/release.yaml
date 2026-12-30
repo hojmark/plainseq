@@ -15,6 +15,9 @@ concurrency:
 
 env:
   VERSION: ${{ inputs.version }}
+  # Shown in the app's settings.
+  VITE_RELEASE: "true"
+  VITE_REPOSITORY: ${{ github.repository }}
 
 jobs:
   check:
