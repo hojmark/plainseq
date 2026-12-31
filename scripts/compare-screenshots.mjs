@@ -41,7 +41,7 @@ try {
       { before: source(join("docs", name)), after: source(join(folder, name)), tolerance },
     );
     const changed = percent > threshold;
-    const line = `${name}: ${percent.toFixed(2)}% of pixels differ${changed ? ", over the threshold" : ""}`;
+    const line = `${name}: ${percent.toFixed(2)}% of pixels differ (threshold ${threshold}%)${changed ? ", over it" : ""}`;
     console.log(line);
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- ${line}\n`);
     if (changed && update) copyFileSync(join(folder, name), join("docs", name));
