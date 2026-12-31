@@ -1,5 +1,8 @@
 # Plainseq
 
+> 🧪 **Beta**  
+> Keep a backup of your graph.
+
 **A lean Logseq OG (file version) alternative.**
 
 A small outliner for existing Markdown-based Logseq graphs (the format of [Logseq OG](https://github.com/logseq/og)),
