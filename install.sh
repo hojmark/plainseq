@@ -14,6 +14,30 @@ fail() {
   exit 1
 }
 
+require() {
+  local command
+  for command in "$@"; do
+    command -v "$command" > /dev/null || fail "$command is required"
+  done
+}
+
+# Asks the binary itself which libraries it cannot load, before anything is installed.
+check_libraries() {
+  local missing
+  missing=$(ldd "$1" 2>&1 | grep "not found" || true)
+  [[ -z "$missing" ]] && return
+
+  echo "$missing" >&2
+  if command -v dnf > /dev/null; then
+    echo "Install WebKitGTK with: sudo dnf install webkit2gtk4.1" >&2
+  elif command -v apt > /dev/null; then
+    echo "Install WebKitGTK with: sudo apt install libwebkit2gtk-4.1-0" >&2
+  elif command -v pacman > /dev/null; then
+    echo "Install WebKitGTK with: sudo pacman -S webkit2gtk-4.1" >&2
+  fi
+  fail "Plainseq cannot run on this system, so nothing was installed"
+}
+
 latest_tag() {
   local response
   response=$(curl -fsSL "https://api.github.com/repos/$REPO/$1" 2>/dev/null) || return 0
@@ -29,6 +53,8 @@ main() {
 
   [[ "$(uname -sm)" == "Linux x86_64" ]] || fail "only Linux x86_64 is supported"
 
+  require install ldd
+
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
 
@@ -39,7 +65,7 @@ main() {
     icon="$root/src-tauri/icons/128x128@2x.png"
     [[ -x "$binary" ]] || fail "no build found, run: npm run tauri build -- --no-bundle"
   else
-    command -v curl > /dev/null || fail "curl is required"
+    require curl tar gzip sha256sum
     [[ -n "$version" ]] || version=$(latest_tag releases/latest)
     [[ -n "$version" ]] || version=$(latest_tag releases)
     [[ -n "$version" ]] || fail "could not find a release of $REPO"
@@ -59,6 +85,8 @@ main() {
       fail "could not download the icon"
   fi
 
+  check_libraries "$binary"
+
   install -Dm755 "$binary" "$bin"
   install -Dm644 "$icon" "$data/icons/hicolor/256x256/apps/plainseq.png"
   # An existing icon cache hides new icons unless it is older than this directory.
@@ -76,9 +104,6 @@ StartupWMClass=plainseq
 EOF
 
   echo "Installed Plainseq to $bin"
-  if ldd "$bin" 2> /dev/null | grep -q "not found"; then
-    echo "Warning: libraries are missing. Install WebKitGTK 4.1 with your package manager."
-  fi
 }
 
 # Nothing runs until the whole script has arrived when it is piped into bash.
