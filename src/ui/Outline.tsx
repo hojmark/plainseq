@@ -95,11 +95,33 @@ export function Outline({ graph, title, open, saved, failed }: Props) {
     if (state.base.shifted && current.current?.base === state.base) change(null);
   };
 
+  const unsaved = (state: Editing | null) =>
+    !!state && !!doc.blocks[state.index] && state.draft.replace(/\n+$/, "") !== body(doc.blocks[state.index]);
+
   useEffect(() => {
-    if (!editing || !doc.blocks[editing.index] || editing.draft.replace(/\n+$/, "") === body(doc.blocks[editing.index])) return;
-    const timer = setTimeout(autosave, 1000);
+    if (!unsaved(editing)) return;
+    const timer = setTimeout(autosave, 500);
     return () => clearTimeout(timer);
   }, [editing?.draft]);
+
+  // The app may be killed once it is hidden or closed, so this cannot wait for the timer.
+  useEffect(() => {
+    const save = (e?: Event) => {
+      const state = current.current;
+      if (!unsaved(state)) return;
+      const saving = commit(state!);
+      if (e instanceof CustomEvent) e.detail.push(saving);
+    };
+    const hidden = () => document.visibilityState === "hidden" && save();
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("pagehide", save);
+    window.addEventListener("save-now", save);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("pagehide", save);
+      window.removeEventListener("save-now", save);
+    };
+  });
 
   useLayoutEffect(() => {
     const element = textarea.current;

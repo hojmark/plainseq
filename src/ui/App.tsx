@@ -1,4 +1,5 @@
 import { isTauri } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as pickFolder } from "@tauri-apps/plugin-dialog";
 import { IconDots, IconHome, IconMenu2, IconSearch } from "@tabler/icons-react";
 import { useCallback, useEffect, useReducer, useState } from "react";
@@ -244,6 +245,19 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
       window.removeEventListener("focus", check);
     };
   }, [check]);
+
+  // Holds the window open until the text is on disk, and leaves it open if saving fails.
+  useEffect(() => {
+    if (!isTauri() || isAndroid()) return;
+    const listening = getCurrentWindow().onCloseRequested(async (event) => {
+      const saving: Promise<unknown>[] = [];
+      window.dispatchEvent(new CustomEvent("save-now", { detail: saving }));
+      const results = await Promise.all(saving);
+      await graph.settled();
+      if (results.includes(null)) event.preventDefault();
+    });
+    return () => void listening.then((unlisten) => unlisten());
+  }, [graph]);
 
   const today = toDay(new Date());
   const journals = [graph.journal(today), ...graph.journals().filter((p) => p.day! < today)];

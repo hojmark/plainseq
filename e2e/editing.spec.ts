@@ -15,10 +15,19 @@ async function open(page: Page, delay = 0, title = "Test") {
       const state = { files: { ...files } as Record<string, string>, versions: {} as Record<string, number> };
       Object.assign(window, { isTauri: true, state });
       localStorage.setItem("graph-root", "/graph");
+      const callbacks: ((event: unknown) => unknown)[] = [];
+      const listeners: Record<string, number> = {};
+      // What the window manager does when the close button is pressed.
+      const close = () => callbacks[listeners["tauri://close-requested"]]({ event: "tauri://close-requested", id: 0 });
       Object.assign(window, {
+        close,
+        __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => {} },
         __TAURI_INTERNALS__: {
-          transformCallback: () => 1,
-          async invoke(cmd: string, a: { path: string; expected: string | null; content: string }) {
+          metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
+          transformCallback: (callback: (event: unknown) => unknown) => callbacks.push(callback) - 1,
+          async invoke(cmd: string, a: { path: string; expected: string | null; content: string; event: string; handler: number }) {
+            if (cmd === "plugin:event|listen") return (listeners[a.event] = a.handler);
+            if (cmd === "plugin:window|destroy") return Object.assign(state, { closed: { ...state.files } });
             if (cmd === "list_files")
               return Object.keys(state.files).map((path) => ({ path, mtime: state.versions[path] ?? 0 }));
             if (cmd === "read_file") return state.files[a.path];
@@ -70,6 +79,29 @@ for (const delay of [0, 300]) {
       await page.keyboard.type(" edited");
       await editor(page).press("Escape");
       await saved(page, page1.replace("second", "second edited"));
+    });
+
+    test("saves as soon as the app is hidden", async ({ page }) => {
+      await open(page, delay);
+      await block(page, "second").click();
+      await page.keyboard.type(" edited");
+      const started = Date.now();
+      await page.evaluate(() => {
+        Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await saved(page, page1.replace("second", "second edited"));
+      expect(Date.now() - started).toBeLessThan(delay + 400);
+    });
+
+    test("closing the window waits for the text to be saved", async ({ page }) => {
+      await open(page, delay);
+      await block(page, "second").click();
+      await page.keyboard.type(" edited");
+      await page.evaluate(() => (window as any).close());
+      // What was on disk at the moment the window was destroyed.
+      const closed = await page.evaluate(() => (window as any).state.closed);
+      expect(closed["pages/Test.md"]).toBe(page1.replace("second", "second edited"));
     });
 
     test("autosaves while typing, without repeating text", async ({ page }) => {
@@ -191,6 +223,18 @@ for (const delay of [0, 300]) {
     });
   });
 }
+
+test("the window stays open if the text cannot be saved", async ({ page }) => {
+  await open(page);
+  await block(page, "second").click();
+  await page.keyboard.type(" edited");
+  await page.evaluate(() => {
+    (window as any).state.files["pages/Test.md"] = "- changed elsewhere\n";
+    return (window as any).close();
+  });
+  expect(await page.evaluate(() => (window as any).state.closed)).toBeUndefined();
+  await expect(page.locator(".error")).toContainText("second edited");
+});
 
 test("a change from elsewhere wins, and the typed text is shown", async ({ page }) => {
   await open(page);

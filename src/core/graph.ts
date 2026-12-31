@@ -41,6 +41,11 @@ export class Graph {
     return result;
   }
 
+  /** Resolves when the reads and writes asked for so far have finished. */
+  settled(): Promise<unknown> {
+    return this.queue;
+  }
+
   /** Reads files that are new or changed on disk. Returns whether anything changed. */
   refresh(progress?: (done: number, total: number) => void): Promise<boolean> {
     return this.enqueue(async () => {
