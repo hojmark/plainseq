@@ -6,6 +6,10 @@ on:
       version:
         description: Version to release (SemVer), for example 1.0.0 or 1.0.0-beta.1
         required: true
+      skip_ci:
+        description: Skip CI and all tests, only build and publish
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -40,11 +44,13 @@ jobs:
   ci:
     name: CI
     needs: check
+    if: ${{ !inputs.skip_ci }}
     uses: ./.github/workflows/ci.yaml
 
   linux:
     name: Build Linux
-    needs: ci
+    needs: [check, ci]
+    if: ${{ !failure() && !cancelled() }}
     # An older release, so that the executable also runs on older distributions.
     runs-on: ubuntu-22.04
     steps:
@@ -80,7 +86,8 @@ jobs:
 
   android:
     name: Build Android
-    needs: ci
+    needs: [check, ci]
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
       - name: Check out code
@@ -131,6 +138,7 @@ jobs:
   release:
     name: Publish release
     needs: [linux, android]
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write

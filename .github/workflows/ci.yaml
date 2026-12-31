@@ -3,7 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
-  # The release workflow runs these checks first.
+  # The release workflow runs these checks first, unless told to skip them.
   workflow_call:
 
 concurrency:
