@@ -5,8 +5,7 @@
 
 **A lean Logseq OG (file version) alternative.**
 
-A small outliner for existing Markdown-based Logseq graphs (the format of [Logseq OG](https://github.com/logseq/og)),
-for Linux and Android.
+A small outliner for existing Markdown-based Logseq graphs, for Linux and Android.
 It has no database: the Markdown files are the only stored data.
 
 <p align="center">
@@ -44,25 +43,19 @@ Download the APK from the [releases](https://github.com/hojmark/plainseq/release
 - [x] Links, tags and linked mentions
 - [x] Text formatting, quotes and code blocks
 - [x] Outline editing
-- [x] Tasks, as in Logseq OG: checkboxes, markers, priorities, scheduled and deadline dates, repeating tasks and
-  time tracking. Ctrl+Enter cycles the marker.
+- [x] Tasks
 - [x] Search
-- [x] Favorites from the graph's config and recent pages, with page icons (`icon::`)
+- [x] Favorites from the graph's config and recent pages
 - [x] Multiple graphs and windows
 - [x] Light and dark themes, system sync and accent colors
-
 - [ ] Collapsing and moving bullets
+- [ ] Images and other assets
 - [ ] Task queries, and picking scheduled and deadline dates
 - [ ] Block references and embeds
 - [ ] Properties (today only `title::`, `icon::` and `tags::` have an effect)
-- [ ] Images and other assets
 - [ ] Adding and removing favorites
-- [ ] All pages
-- [ ] Graph view
 - [ ] Right sidebar
-- [ ] Back and forward navigation, including the Android Back button
-- [ ] Indenting by touch on Android
-- [ ] Windows, macOS and iOS
+- [ ] ...
 
 Unsupported syntax is shown as text and left as it is. Org files are not supported.
 
