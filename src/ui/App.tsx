@@ -105,15 +105,6 @@ export function App() {
           {error} <small>(click to dismiss)</small>
         </div>
       )}
-      {picking && (
-        <FolderPicker
-          pick={(folder) => {
-            setPicking(false);
-            switchTo(folder);
-          }}
-          close={() => setPicking(false)}
-        />
-      )}
       {loaded ? (
         <GraphView
           key={loaded.source.generation}
@@ -150,6 +141,16 @@ export function App() {
             </>
           )}
         </main>
+      )}
+      {/* Last, to be drawn above the sidebar and the dialogs it is opened from. */}
+      {picking && (
+        <FolderPicker
+          pick={(folder) => {
+            setPicking(false);
+            switchTo(folder);
+          }}
+          close={() => setPicking(false)}
+        />
       )}
     </>
   );

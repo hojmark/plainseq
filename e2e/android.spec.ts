@@ -46,6 +46,20 @@ test("a folder is chosen with the built-in browser", async ({ page }) => {
   await expect(page.locator(".graph-menu")).toContainText("notes");
 });
 
+test("the folder browser is shown above the sidebar and the graph list", async ({ page }) => {
+  await open(page);
+  await addGraph(page);
+  await page.getByTitle("Toggle left sidebar (t l)").click();
+  // Clicking fails if something else covers the button.
+  for (const via of ["Add new graph", "All graphs"]) {
+    await page.locator(".graph-menu > .nav").click();
+    await page.getByRole("menuitem", { name: via }).click();
+    if (via === "All graphs") await page.getByRole("button", { name: "Add new graph" }).click();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.locator(".picker")).toHaveCount(0);
+  }
+});
+
 test("the sidebar starts closed, closes on navigation and offers no new window", async ({ page }) => {
   await open(page);
   await addGraph(page);
