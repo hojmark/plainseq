@@ -34,7 +34,7 @@ main() {
 
   if [[ "$version" == "--local" ]]; then
     local root
-    root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+    root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
     binary="$root/src-tauri/target/release/plainseq"
     icon="$root/src-tauri/icons/128x128@2x.png"
     [[ -x "$binary" ]] || fail "no build found, run: npm run tauri build -- --no-bundle"

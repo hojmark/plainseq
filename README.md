@@ -13,7 +13,7 @@ Plainseq is an independent project, not affiliated with or endorsed by Logseq.
 On Linux (x86_64), without `sudo`:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/hojmark/plainseq/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/hojmark/plainseq/main/install.sh | bash
 ```
 
 This adds Plainseq to your applications menu and needs WebKitGTK 4.1. Run it again to update.
