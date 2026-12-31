@@ -34,3 +34,4 @@ Thumbs.db
 keystore.properties
 test-results/
 playwright-report/
+screenshots/

@@ -8,7 +8,9 @@
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
     "test:e2e": "playwright test",
-    "test:android": "node e2e-android/smoke.mjs"
+    "test:android": "node e2e-android/smoke.mjs",
+    "screenshot:linux": "node scripts/capture-linux.mjs",
+    "screenshot:android": "node scripts/capture-android.mjs"
   },
   "keywords": [],
   "author": "",
