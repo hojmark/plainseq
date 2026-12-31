@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Plugin } from "vite";
+import { check } from "./licenses";
 
 const id = "virtual:third-party-notices";
 const targets = ["x86_64-unknown-linux-gnu", "aarch64-linux-android"];
@@ -74,8 +75,9 @@ function npmNotices(root: string): Notice[] {
     const dir = join(root, "node_modules", name);
     const pkg = read(dir);
     const title = `${name} ${pkg.version}`;
+    check(name, pkg.license);
     if (name === "mldoc") {
-      // Its package.json says ISC, but the repository is AGPL. Its dependencies are only for its command line.
+      // Its dependencies are only for its command line.
       notices.set(name, {
         name: title,
         text: "AGPL-3.0, the same license as Plainseq. Source: https://github.com/logseq/mldoc",
@@ -119,6 +121,7 @@ function crateNotices(root: string): Notice[] {
   const all = new Map<string, any>(targets.flatMap((t) => crates(root, t)).map((p) => [p.id, p]));
   return [...all.values()].map((p) => {
     const name = `${p.name} ${p.version}`;
+    check(p.name, p.license);
     const texts = licenseTexts(dirname(p.manifest_path), p.license ?? "");
     if (texts.length) return { name, text: texts.join("\n\n") };
     const holder = p.authors.join(", ") || `the authors of ${p.name}`;
