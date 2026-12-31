@@ -17,7 +17,7 @@ it in a summary.
 - `src/core/`: no UI and no Tauri. `parse.ts` wraps `mldoc`, `outline.ts` splits files into blocks and edits
   them, `graph.ts` indexes and saves, `names.ts` maps pages and journals to file names.
 - `src/ui/`: React components. `src/tauri.ts` implements the `Storage` interface for the app.
-- `mldoc` only reads task markers and priorities after a bullet, so a block's body is parsed as `- ` + body when
+- `mldoc` only reads task markers and priorities after a bullet, so a block's body is parsed as `- ` + body when <!-- markdownlint-disable-line MD038 -->
   it is a task.
 - `src-tauri/src/files.rs`: all file access.
 - `scripts/third-party-notices.ts`: collects the third-party licenses shown in the settings, at build time. It does
