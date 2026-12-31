@@ -11,14 +11,18 @@ It has no database: the Markdown files are the only stored data.
 
 <!-- markdownlint-disable MD033 -->
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/linux-dark.png">
-    <img src="docs/linux.png" alt="Plainseq on Linux" width="70%">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/android-dark.png">
-    <img src="docs/android.png" alt="Plainseq on Android" width="24%">
-  </picture>
+  <a href="docs/linux.png">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/linux-dark.png">
+      <img src="docs/linux.png" alt="Plainseq on Linux" width="70%">
+    </picture>
+  </a>
+  <a href="docs/android.png">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/android-dark.png">
+      <img src="docs/android.png" alt="Plainseq on Android" width="24%">
+    </picture>
+  </a>
 </p>
 <!-- markdownlint-enable MD033 -->
 
@@ -67,7 +71,6 @@ Unsupported syntax is shown as text and left as it is. Org files are not support
 
 ## License
 
-AGPL-3.0. Page and journal naming, tag names, colors and spacing are ported from
-[Logseq OG](https://github.com/logseq/og), and Markdown parsing uses its `mldoc` parser.
+[AGPL-3.0](LICENSE). Includes work from [Logseq OG](https://github.com/logseq/og).
 
 Plainseq is an independent project, not affiliated with or endorsed by Logseq.
