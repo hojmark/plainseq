@@ -6,6 +6,10 @@ on:
       version:
         description: Version to release (SemVer), for example 1.0.0 or 1.0.0-beta.1
         required: true
+      prerelease:
+        description: Pre-release
+        type: boolean
+        default: true
       skip_ci:
         description: Skip CI and all tests, only build and publish
         type: boolean
@@ -19,6 +23,7 @@ concurrency:
 
 env:
   VERSION: ${{ inputs.version }}
+  PRERELEASE: ${{ inputs.prerelease }}
   # Shown in the app's settings.
   VITE_RELEASE: "true"
   VITE_REPOSITORY: ${{ github.repository }}
@@ -37,6 +42,10 @@ jobs:
           part='(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)'
           semver="^$number\.$number\.$number(-$part(\.$part)*)?(\+[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?\$"
           [[ "$VERSION" =~ $semver ]] || { echo "::error::Not a SemVer version: $VERSION"; exit 1; }
+          plain="^$number\.$number\.$number\$"
+          if [[ "$PRERELEASE" != true && ! "$VERSION" =~ $plain ]]; then
+            echo "::error::A release that is not a pre-release needs a plain version such as 1.0.0, not $VERSION"; exit 1
+          fi
           if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION"; then
             echo "::error::v$VERSION already exists"; exit 1
           fi
@@ -172,8 +181,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           (cd files && sha256sum * > SHA256SUMS)
-          flags=()
-          # A hyphen before any build metadata marks a pre-release.
-          [[ "${VERSION%%+*}" == *-* ]] && flags+=(--prerelease)
-          gh release create "v$VERSION" files/* "${flags[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          flag=--latest
+          [[ "$PRERELEASE" == true ]] && flag=--prerelease
+          gh release create "v$VERSION" files/* "$flag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Plainseq $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
