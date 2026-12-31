@@ -213,7 +213,7 @@ test("settings show the license", async ({ page }) => {
   await open(page);
   await page.getByTitle("Settings").click();
   await page.getByText("License (AGPL-3.0)").click();
-  const license = page.getByRole("dialog").locator("pre");
+  const license = page.getByRole("dialog").locator("pre").first();
   await expect(license).toBeVisible();
   await expect(license).toContainText("GNU AFFERO GENERAL PUBLIC LICENSE");
 });
@@ -259,4 +259,13 @@ test("quotes are shown without their markers, and saved with them", async ({ pag
   await expect(quote.locator("blockquote")).toHaveText("nested");
   await expect(quote).not.toContainText(">");
   await saved(page, page1.replace("- second", "- > quoted [[Other]]\n  > > nested"));
+});
+
+test("settings show the licenses of third parties", async ({ page }) => {
+  await open(page);
+  await page.getByTitle("Settings").click();
+  await page.getByText("Third-party licenses").click();
+  const notices = page.getByRole("dialog").locator("pre").last();
+  await expect(notices).toContainText("SIL OPEN FONT LICENSE");
+  await expect(notices).toContainText("tauri 2.");
 });

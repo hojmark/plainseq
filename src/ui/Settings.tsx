@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 // Part of the frontend, so that every build, including the Android app, comes with a copy.
 import license from "../../LICENSE?raw";
 import { accents, swatch, type Accent } from "./accent";
@@ -18,6 +18,10 @@ interface Props {
 }
 
 export function Settings({ theme, setTheme, accent, setAccent, spacing, setSpacing, close }: Props) {
+  const [notices, setNotices] = useState("");
+  // Loaded when first asked for, as it is large.
+  const loadNotices = () => import("virtual:third-party-notices").then((module) => setNotices(module.default));
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
     window.addEventListener("keydown", onKey);
@@ -63,6 +67,10 @@ export function Settings({ theme, setTheme, accent, setAccent, spacing, setSpaci
         <details>
           <summary>License (AGPL-3.0)</summary>
           <pre>{license}</pre>
+        </details>
+        <details onToggle={(e) => e.currentTarget.open && void loadNotices()}>
+          <summary>Third-party licenses</summary>
+          <pre>{notices}</pre>
         </details>
       </div>
     </div>
