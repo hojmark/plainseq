@@ -1,0 +1,41 @@
+name: Renovate
+
+on:
+  workflow_dispatch:
+    inputs:
+      log_level:
+        description: Renovate log level
+        required: false
+        default: info
+        type: choice
+        options:
+          - info
+          - debug
+  schedule:
+    - cron: '0 6 * * WED' # At 06:00 AM, only on Wednesday
+
+permissions:
+  contents: read
+
+jobs:
+  renovate:
+    name: Run Renovate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Get GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3
+        with:
+          client-id: Iv23liWqEqKI4vhrLE1i # hojmark-renovate Client ID
+          private-key: ${{ secrets.RENOVATE_APP_PK }}
+
+      - name: Run Renovate
+        run: >
+          docker run --rm
+          -e RENOVATE_LOG_LEVEL=${{ inputs.log_level }}
+          -e RENOVATE_PRINT_CONFIG=${{ inputs.log_level == 'debug' }}
+          -e RENOVATE_PLATFORM=github
+          -e RENOVATE_REPOSITORIES=${{ github.repository }}
+          -e RENOVATE_TOKEN=${{ steps.app-token.outputs.token }}
+          renovate/renovate:latest

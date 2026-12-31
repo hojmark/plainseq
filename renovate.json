@@ -1,0 +1,37 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:best-practices"],
+  "timezone": "Europe/Berlin",
+  "addLabels": ["dependencies"],
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
+  "dependencyDashboard": true,
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 0,
+  "vulnerabilityAlerts": {
+    "labels": ["security"],
+    "minimumReleaseAge": "1 day"
+  },
+  "automerge": false,
+  "semanticCommits": "enabled",
+  "packageRules": [
+    {
+      "groupName": "all non-major npm dependencies",
+      "groupSlug": "npm-non-major",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"]
+    },
+    {
+      "groupName": "all non-major Cargo dependencies",
+      "groupSlug": "cargo-non-major",
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["minor", "patch"]
+    },
+    {
+      "description": "The Tauri packages and crates have to be updated together",
+      "groupName": "Tauri",
+      "matchManagers": ["npm", "cargo"],
+      "matchPackageNames": ["@tauri-apps/**", "tauri", "tauri-**"]
+    }
+  ]
+}
