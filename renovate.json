@@ -18,6 +18,13 @@
   "semanticCommits": "enabled",
   "packageRules": [
     {
+      "description": "The Linux release is built on an older Ubuntu, so that it runs on older distributions",
+      "matchDatasources": ["github-runners"],
+      "matchFileNames": [".github/workflows/release.yaml"],
+      "matchCurrentValue": "24.04",
+      "enabled": false
+    },
+    {
       "groupName": "all non-major npm dependencies",
       "groupSlug": "npm-non-major",
       "matchManagers": ["npm"],

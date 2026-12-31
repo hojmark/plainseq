@@ -36,6 +36,7 @@ jobs:
           -e RENOVATE_LOG_LEVEL=${{ inputs.log_level }}
           -e RENOVATE_PRINT_CONFIG=${{ inputs.log_level == 'debug' }}
           -e RENOVATE_PLATFORM=github
+          -e 'RENOVATE_ALLOWED_UNSAFE_EXECUTIONS=["gradleWrapper"]'
           -e RENOVATE_REPOSITORIES=${{ github.repository }}
           -e RENOVATE_TOKEN=${{ steps.app-token.outputs.token }}
           renovate/renovate:latest
