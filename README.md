@@ -34,8 +34,7 @@ It has no database: the Markdown files are the only stored data.
 curl -fsSL https://raw.githubusercontent.com/hojmark/plainseq/main/install.sh | bash
 ```
 
-This adds Plainseq to your applications menu and needs WebKitGTK 4.1.
-If Plainseq is already installed, it will be updated to the latest version.
+This adds Plainseq to your applications menu. Run again to update.
 
 ### Android 🤖
 
