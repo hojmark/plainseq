@@ -9,7 +9,7 @@ It has no database: the Markdown files are the only stored data.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/linux-dark.png">
-    <img src="docs/linux.png" alt="Plainseq on Linux" width="72%">
+    <img src="docs/linux.png" alt="Plainseq on Linux" width="70%">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/android-dark.png">
