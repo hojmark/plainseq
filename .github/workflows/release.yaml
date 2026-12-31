@@ -4,14 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version to release (SemVer), for example 1.0.0 or 1.0.0-beta.1
-        required: true
+        description: Version (leave empty for the next beta)
+        required: false
       prerelease:
-        description: Pre-release
+        description: Publish as pre-release, not as latest
         type: boolean
-        default: true
+        default: false
       skip_ci:
-        description: Skip CI and all tests, only build and publish
+        description: Skip tests
         type: boolean
         default: false
 
@@ -22,7 +22,6 @@ concurrency:
   group: release
 
 env:
-  VERSION: ${{ inputs.version }}
   PRERELEASE: ${{ inputs.prerelease }}
   # Shown in the app's settings.
   VITE_RELEASE: "true"
@@ -30,25 +29,34 @@ env:
 
 jobs:
   check:
-    name: Validate version
+    name: Choose version
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
-      - name: Check out code
+      - name: Check out code with history
         uses: actions/checkout@v7
-      - name: Check that the version is valid and unused
+        with:
+          fetch-depth: 0
+      - name: Choose a version and check that it is valid and unused
+        id: version
+        env:
+          REQUESTED: ${{ inputs.version }}
         run: |
+          VERSION="${REQUESTED:-$(scripts/next-version.sh)}"
           # SemVer 2.0.0, see https://semver.org
           number='(0|[1-9][0-9]*)'
           part='(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)'
           semver="^$number\.$number\.$number(-$part(\.$part)*)?(\+[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?\$"
           [[ "$VERSION" =~ $semver ]] || { echo "::error::Not a SemVer version: $VERSION"; exit 1; }
-          plain="^$number\.$number\.$number\$"
-          if [[ "$PRERELEASE" != true && ! "$VERSION" =~ $plain ]]; then
-            echo "::error::A release that is not a pre-release needs a plain version such as 1.0.0, not $VERSION"; exit 1
+          if [[ "${VERSION%%+*}" != *-* ]]; then
+            echo "::error::The version needs a suffix such as -beta.1, not $VERSION"; exit 1
           fi
           if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION"; then
             echo "::error::v$VERSION already exists"; exit 1
           fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "::notice::Releasing $VERSION"
 
   ci:
     name: CI
@@ -59,6 +67,8 @@ jobs:
   linux:
     name: Build Linux
     needs: [check, ci]
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
     if: ${{ !failure() && !cancelled() }}
     # An older release, so that the executable also runs on older distributions.
     runs-on: ubuntu-22.04
@@ -96,6 +106,8 @@ jobs:
   android:
     name: Build Android
     needs: [check, ci]
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
     if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
@@ -146,7 +158,9 @@ jobs:
 
   release:
     name: Publish release
-    needs: [linux, android]
+    needs: [check, linux, android]
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
     if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-24.04
     permissions:
@@ -182,6 +196,7 @@ jobs:
         run: |
           (cd files && sha256sum * > SHA256SUMS)
           flag=--latest
-          [[ "$PRERELEASE" == true ]] && flag=--prerelease
+          beta='^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$'
+          [[ "$PRERELEASE" == true || ! "$VERSION" =~ $beta ]] && flag=--prerelease
           gh release create "v$VERSION" files/* "$flag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Plainseq $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

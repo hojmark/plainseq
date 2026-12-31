@@ -77,11 +77,17 @@ kinds of syntax added to `test/fixtures.ts`.
 
 `.github/workflows/ci.yaml` runs on pushes to `main`. It builds the Android APK, and runs the emulator test for
 releases and for pushes that touch Android-related files. `release.yaml` is started by
-hand with a version and runs the CI workflow before building, unless `skip_ci` is ticked. The Android signing
+hand, optionally with a version, and runs the CI workflow before building, unless `skip_ci` is ticked. The Android signing
 key is kept outside the repo and in GitHub secrets. Never commit it
 or `keystore.properties`; a new key would stop installed apps from updating. A local APK is only signed if
 `src-tauri/gen/android/keystore.properties` exists, with `storeFile`, `password` and `keyAlias`; the release
 workflow creates it from the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` secrets.
+
+Releases are marked as latest, not pre-release, while versions still say beta. There is no leaving beta: the
+workflow rejects a version without a suffix. Left empty, the version is the next beta, from
+`scripts/next-version.sh`. A typed version can be any such SemVer version, such as `1.1.0-beta.1` or
+`1.0.0-test.123`; only beta tags count towards the next one. Only a beta can become the latest release; other
+versions are always published as pre-releases.
 
 ## Conventions
 
