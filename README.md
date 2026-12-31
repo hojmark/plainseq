@@ -16,6 +16,8 @@ Plainseq is an independent project, not affiliated with or endorsed by Logseq.
 - [x] Links, tags and linked mentions
 - [x] Text formatting, quotes and code blocks
 - [x] Outline editing
+- [x] Tasks, as in Logseq OG: checkboxes, markers, priorities, scheduled and deadline dates, repeating tasks and
+  time tracking. Ctrl+Enter cycles the marker.
 - [x] Search
 - [x] Favorites from the graph's config and recent pages, with page icons (`icon::`)
 - [x] Multiple graphs and windows
@@ -24,7 +26,7 @@ Plainseq is an independent project, not affiliated with or endorsed by Logseq.
 ### Planned
 
 - [ ] Collapsing and moving bullets
-- [ ] Tasks (today `TODO` and `DONE` are shown as text)
+- [ ] Task queries, and picking scheduled and deadline dates
 - [ ] Block references and embeds
 - [ ] Properties (today only `title::`, `icon::` and `tags::` have an effect)
 - [ ] Images and other assets

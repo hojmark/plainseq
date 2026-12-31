@@ -2,8 +2,10 @@ import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Fragment, useMemo, type ReactNode } from "react";
 import { parse, tagName, type Item, type Node } from "../core/parse";
+import { isTask, openMarkers, switches, timeSpent, type TaskChange } from "../core/tasks";
 
 type Open = (title: string) => void;
+type Change = (change: TaskChange) => void;
 
 const hidden = new Set(["id", "collapsed"]);
 
@@ -20,6 +22,81 @@ function PageLink({ title, label, open, bracketed }: { title: string; label: Rea
     >
       {label}
     </a>
+  );
+}
+
+const two = (n: number) => String(n).padStart(2, "0");
+const repeaters: Record<string, string> = { Plus: "+", Dotted: ".+", DoublePlus: "++" };
+
+function when({ date, wday, time, repetition, active }: any): string {
+  const parts = [`${date.year}-${two(date.month)}-${two(date.day)}`, wday];
+  if (time) parts.push(`${two(time.hour)}:${two(time.min)}`);
+  if (repetition) {
+    const [[kind], [unit], count] = repetition;
+    parts.push(`${repeaters[kind]}${count}${unit[0].toLowerCase()}`);
+  }
+  return active ? `<${parts.join(" ")}>` : `[${parts.join(" ")}]`;
+}
+
+function timestamp([kind, data]: [string, any], key: number) {
+  const value = kind === "Clock" ? data[1] : data;
+  return (
+    <span key={key} className="timestamp">
+      {kind !== "Date" && kind !== "Range" && <span>{kind.toUpperCase()}: </span>}
+      {value.start ? `${when(value.start)}--${when(value.stop)}` : when(value)}
+    </span>
+  );
+}
+
+interface Logbook {
+  spent: string;
+  clocks: string;
+}
+
+function TaskTitle({ heading, logbook, open, change }: { heading: any; logbook?: Logbook; open: Open; change?: Change }) {
+  const { marker, priority, size, title } = heading;
+  const Tag = size ? (`h${Math.min(size, 6)}` as "h1") : "p";
+  const done = marker === "DONE";
+  // Keeps the focus, and with it the editor, where it is.
+  const press = (e: React.MouseEvent) => e.preventDefault();
+  return (
+    <Tag className={marker ? `task ${marker.toLowerCase()}` : "task"}>
+      {(done || openMarkers.has(marker)) && (
+        <input
+          type="checkbox"
+          checked={done}
+          disabled={!change}
+          aria-label={done ? "Mark as not done" : "Mark as done"}
+          onMouseDown={press}
+          onClick={(e) => e.stopPropagation()}
+          onChange={() => change?.(done ? "uncheck" : "check")}
+        />
+      )}
+      {switches[marker] ? (
+        <button
+          className="marker"
+          title={`Change from ${marker} to ${switches[marker]}`}
+          onMouseDown={press}
+          onClick={(e) => {
+            e.stopPropagation();
+            change?.("switch");
+          }}
+        >
+          {marker}
+        </button>
+      ) : (
+        marker && !["DONE", "CANCELED", "CANCELLED"].includes(marker) && <span className="marker">{marker}</span>
+      )}
+      <span className="task-title">
+        {priority && <span className="priority">[#{priority}]</span>}
+        {inline(title, open)}
+      </span>
+      {logbook?.spent && ["DONE", "TODO", "LATER"].includes(marker) && (
+        <span className="spent" title={logbook.clocks}>
+          {logbook.spent}
+        </span>
+      )}
+    </Tag>
   );
 }
 
@@ -75,6 +152,8 @@ function inline(nodes: any[], open: Open): ReactNode[] {
         }
         return value.full_text;
       }
+      case "Timestamp":
+        return timestamp(value, i);
       default:
         return typeof value === "string" ? value : null;
     }
@@ -104,7 +183,10 @@ function quote(nodes: Node[], open: Open): ReactNode {
   );
 }
 
-function blocks(items: Item[], source: Uint8Array, open: Open): ReactNode[] {
+function blocks(items: Item[], source: Uint8Array, open: Open, change?: Change): ReactNode[] {
+  const drawer = items.find(([[type, name]]) => type === "Drawer" && name === "logbook")?.[0][2] as string[] | undefined;
+  const clocks = drawer?.map((line) => line.trim()).filter((line) => line.startsWith("CLOCK:"));
+  const logbook = clocks && { spent: timeSpent(clocks), clocks: clocks.join("\n") };
   return items.map(([[type, value], { start_pos, end_pos }], i) => {
     const raw = () => new TextDecoder().decode(source.subarray(start_pos, end_pos));
     switch (type) {
@@ -112,15 +194,20 @@ function blocks(items: Item[], source: Uint8Array, open: Open): ReactNode[] {
         if (value.every((n: Node) => n[0] === "Break_Line")) return null;
         return <p key={i}>{inline(value, open)}</p>;
       case "Heading": {
+        if (value.marker || value.priority) {
+          return <TaskTitle key={i} heading={value} logbook={logbook} open={open} change={change} />;
+        }
         const Tag = value.size ? (`h${Math.min(value.size, 6)}` as "h1") : "p";
-        return (
-          <Tag key={i}>
-            {value.marker && <span className="marker">{value.marker} </span>}
-            {value.priority && `[#${value.priority}] `}
-            {inline(value.title, open)}
-          </Tag>
-        );
+        return <Tag key={i}>{inline(value.title, open)}</Tag>;
       }
+      case "Drawer":
+        // The logbook is summed up next to the task instead.
+        if (value === "logbook") return null;
+        return (
+          <pre key={i} className="unsupported">
+            {raw().trimEnd()}
+          </pre>
+        );
       case "Property_Drawer": {
         const shown = value.filter(([name]: [string]) => !hidden.has(name));
         return shown.map(([name, text]: [string, string]) => (
@@ -152,7 +239,10 @@ function blocks(items: Item[], source: Uint8Array, open: Open): ReactNode[] {
   });
 }
 
-export function Markdown({ text, open }: { text: string; open: Open }) {
-  const items = useMemo(() => parse(text), [text]);
-  return <>{blocks(items, new TextEncoder().encode(text), open)}</>;
+/** With `task`, the text is that of a block, which can be a task. */
+export function Markdown({ text, open, task }: { text: string; open: Open; task?: Change }) {
+  // `mldoc` only reads markers and priorities after a bullet.
+  const source = task && isTask(text) ? `- ${text}` : text;
+  const items = useMemo(() => parse(source), [source]);
+  return <>{blocks(items, new TextEncoder().encode(source), open, task)}</>;
 }

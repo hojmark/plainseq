@@ -1,6 +1,6 @@
 import mldoc from "mldoc";
 
-export type Node = [string, any?];
+export type Node = [string, any?, any?];
 export type Item = [Node, { start_pos: number; end_pos: number }];
 
 const config = JSON.stringify({

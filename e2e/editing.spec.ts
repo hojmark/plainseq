@@ -4,11 +4,12 @@ const original: Record<string, string> = {
   "journals/2026_01_01.md": "- old day\n",
   "pages/Test.md": "title:: Test\n\n- first\n  id:: 1\n- second\n\t- child\n- ```\n  code\n  ```\n- last\n",
   "pages/Other.md": "- untouched [[Test]]\n",
+  "pages/Chores.md": "- TODO water\n- LATER weed\n- TODO stretch\n  SCHEDULED: <2026-12-31 Thu .+1d>\n- notes\n",
 };
 const page1 = original["pages/Test.md"];
 
 /** Runs the app against a stand-in for the desktop side, holding the files in the page. */
-async function open(page: Page, delay = 0) {
+async function open(page: Page, delay = 0, title = "Test") {
   await page.addInitScript(
     ({ files, delay }) => {
       const state = { files: { ...files } as Record<string, string>, versions: {} as Record<string, number> };
@@ -37,7 +38,7 @@ async function open(page: Page, delay = 0) {
   await page.goto("/");
   await page.locator(".sidebar").waitFor();
   await page.keyboard.press("Control+k");
-  await page.keyboard.type("Test");
+  await page.keyboard.type(title);
   await page.keyboard.press("Enter");
 }
 
@@ -114,6 +115,79 @@ for (const delay of [0, 300]) {
       await page.keyboard.type("B");
       await editor(page).press("Escape");
       await saved(page, page1.replace("second", "secondA").replace("last", "lastB"));
+    });
+  });
+}
+
+for (const delay of [0, 300]) {
+  test.describe(`tasks with ${delay} ms writes`, () => {
+    const chores = original["pages/Chores.md"];
+    const box = (page: Page, text: string) => block(page, text).getByRole("checkbox");
+    const savedChores = (page: Page, expected: string) =>
+      expect.poll(async () => (await files(page))["pages/Chores.md"]).toBe(expected);
+
+    test.beforeEach(async ({ page }) => {
+      await page.clock.setFixedTime(new Date(2026, 11, 31, 12));
+      await open(page, delay, "Chores");
+    });
+
+    test("checking off, unchecking and switching markers", async ({ page }) => {
+      await box(page, "water").click();
+      await savedChores(page, chores.replace("TODO water", "DONE water"));
+      await expect(box(page, "water")).toBeChecked();
+      await box(page, "water").click();
+      await savedChores(page, chores.replace("TODO water", "LATER water"));
+      await block(page, "weed").getByRole("button", { name: "LATER" }).click();
+      const started = "NOW weed\n  :LOGBOOK:\n  CLOCK: [2026-12-31 Thu 12:00:00]\n  :END:";
+      await savedChores(page, chores.replace("TODO water", "LATER water").replace("LATER weed", started));
+      await expect(editor(page)).toHaveCount(0);
+      await expect(page.locator(".content", { hasText: "LOGBOOK" })).toHaveCount(0);
+    });
+
+    test("checking off a repeating task moves it on", async ({ page }) => {
+      await box(page, "stretch").click();
+      const moved =
+        'SCHEDULED: <2027-01-01 Fri .+1d>\n  :LOGBOOK:\n  * State "DONE" from "TODO" [2026-12-31 Thu 12:00]\n  :END:';
+      await savedChores(page, chores.replace("SCHEDULED: <2026-12-31 Thu .+1d>", moved));
+      await expect(box(page, "stretch")).not.toBeChecked();
+      await expect(block(page, "stretch")).toContainText("SCHEDULED: <2027-01-01 Fri .+1d>");
+    });
+
+    test("a checkbox leaves the block being edited open, and saves it", async ({ page }) => {
+      await block(page, "notes").click();
+      await page.keyboard.type(" kept");
+      await box(page, "water").click();
+      await savedChores(page, chores.replace("TODO water", "DONE water").replace("notes", "notes kept"));
+      await expect(editor(page)).toHaveValue("notes kept");
+      await expect(page.locator(".error")).toHaveCount(0);
+    });
+
+    test("Ctrl+Enter cycles the marker, and time is recorded on leaving", async ({ page }) => {
+      await block(page, "notes").click();
+      await page.keyboard.press("Control+Enter");
+      await expect(editor(page)).toHaveValue("LATER notes");
+      await page.keyboard.press("Control+Enter");
+      await expect(editor(page)).toHaveValue("NOW notes");
+      // Also after an autosave.
+      await savedChores(page, chores.replace("notes", "NOW notes"));
+      await editor(page).press("Escape");
+      const clocked = "NOW notes\n  :LOGBOOK:\n  CLOCK: [2026-12-31 Thu 12:00:00]\n  :END:";
+      await savedChores(page, chores.replace("notes", clocked));
+      await expect(page.locator(".error")).toHaveCount(0);
+    });
+
+    test("a new task keeps its clock when Enter and Tab follow at once", async ({ page }) => {
+      await block(page, "notes").click();
+      await page.keyboard.press("Enter");
+      await expect(editor(page)).toHaveValue("");
+      await page.keyboard.type("DOING x");
+      await page.keyboard.press("Tab");
+      const clocked = "- notes\n\t- DOING x\n\t  :LOGBOOK:\n\t  CLOCK: [2026-12-31 Thu 12:00:00]\n\t  :END:\n";
+      await savedChores(page, chores.replace("- notes\n", clocked));
+      await page.keyboard.press("Enter");
+      await expect(editor(page)).toHaveValue("");
+      await savedChores(page, chores.replace("- notes\n", `${clocked}\t-\n`));
+      await expect(page.locator(".error")).toHaveCount(0);
     });
   });
 }

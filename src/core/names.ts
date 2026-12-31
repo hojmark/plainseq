@@ -8,13 +8,21 @@ export interface Config {
   fileFormat: string;
   favorites: string[];
   showBrackets: boolean;
+  /** Whether new tasks are LATER and NOW, or TODO and DOING. */
+  workflow: "now" | "todo";
+  timeTracking: boolean;
+  clockSeconds: boolean;
 }
 
 export function readConfig(edn: string): Config {
   const active = edn.replace(/^\s*;.*$/gm, "");
   const string = (key: string) => new RegExp(`${key}\\s+"([^"]*)"`).exec(active)?.[1];
   const favorites = /:favorites\s+\[((?:\s|"(?:[^"\\]|\\.)*")*)\]/.exec(active)?.[1] ?? "";
+  const workflow = /:preferred-workflow\s+[:"]?([\w-]+)/.exec(active)?.[1];
   return {
+    workflow: workflow && !/now/i.test(workflow) ? "todo" : "now",
+    timeTracking: !/:feature\/enable-timetracking\?\s+false/.test(active),
+    clockSeconds: !/:with-second-support\?\s+false/.test(active),
     favorites: [...favorites.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1].replace(/\\(.)/g, "$1")),
     showBrackets: !/:ui\/show-brackets\?\s+false/.test(active),
     nameFormat: /:file\/name-format\s+:triple-lowbar/.test(active) ? "triple-lowbar" : "legacy",

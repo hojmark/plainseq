@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Graph } from "../src/core/graph";
-import { append, body, depths, indent, outdent, parseDoc, remove, serialize, setBody, split, type Doc } from "../src/core/outline";
+import { readConfig } from "../src/core/names";
+import { append, body, changeTask, depths, indent, outdent, parseDoc, remove, serialize, setBody, split, type Doc } from "../src/core/outline";
 import { MemoryStorage } from "../src/core/storage";
 import { fixtures } from "./fixtures";
 
@@ -86,6 +87,29 @@ describe.each(Object.entries(fixtures))("%s", (_, text) => {
     }
   });
 
+  it.each(each)("clicking the task on block %i only adds to it, apart from its marker and dates", (i) => {
+    // Without what a click may rewrite: the marker, a repeating date and the end of a clock.
+    const kept = (s: string) =>
+      s
+        .replace(/\b(NOW|LATER|TODO|DOING|DONE|WAITING) ?/, "")
+        .replace(/<\d{4}-[^>]*>/g, "<>")
+        .replace(/--\[[^\]]*\] => +[\d:]+/g, "");
+    for (const change of ["check", "uncheck", "switch"] as const) {
+      const next = changeTask(doc, i, change, readConfig(""), new Date(2026, 11, 31, 12));
+      if (next === doc) continue;
+      const middle = replaced(doc, next, i);
+      const added = kept(middle).split(/\r?\n/);
+      for (const line of kept(doc.blocks[i].raw).split(/\r?\n/)) {
+        expect(added).toContain(line);
+        added.splice(added.indexOf(line), 1);
+      }
+      for (const line of added) expect(line).toMatch(/^\s*(:LOGBOOK:|:END:|CLOCK: .*|\* State .*)?$/);
+      if (text.includes("\r\n")) expect(middle).not.toMatch(/[^\r]\n/);
+      expect(next.blocks.length).toBe(doc.blocks.length);
+      expect(raws(parseDoc(serialize(next)))).toEqual(raws(next));
+    }
+  });
+
   it("appending only adds to the end", () => {
     const next = serialize(append(doc, "new"));
     expect(next.startsWith(text)).toBe(true);
@@ -112,7 +136,7 @@ describe("random operation sequences", () => {
     for (let step = 0; step < 25; step++) {
       const i = next(doc.blocks.length || 1);
       const block = doc.blocks[i];
-      const operation = block ? next(6) : 5;
+      const operation = block ? next(7) : 5;
       const history = `step ${step}, operation ${operation} on block ${i} of ${JSON.stringify(serialize(doc))}`;
       const previous = doc;
       const word = `w${step}x`;
@@ -131,6 +155,10 @@ describe("random operation sequences", () => {
       } else if (operation === 3 || operation === 4) {
         doc = (operation === 3 ? indent : outdent)(doc, i);
         expect(content(serialize(doc)), history).toEqual(content(serialize(previous)));
+      } else if (operation === 6) {
+        const change = (["check", "uncheck", "switch"] as const)[next(3)];
+        doc = changeTask(doc, i, change, readConfig(""), new Date(2026, 11, 31, 12, 0, step));
+        replaced(previous, doc, i);
       } else {
         doc = append(doc, word);
         expected.push(word);

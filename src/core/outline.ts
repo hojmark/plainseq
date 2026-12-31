@@ -1,4 +1,5 @@
 import { parse, refs } from "./parse";
+import { clickTask, metadata, splice, type TaskChange, type TaskConfig } from "./tasks";
 
 export interface Block {
   /** Exact source slice, including line endings. */
@@ -127,6 +128,19 @@ export function setBody(doc: Doc, i: number, text: string): Doc {
   return rebuild(doc.preamble, blocks);
 }
 
+/** A click on the checkbox or marker of block `i`. Everything else in the block stays as it is. */
+export function changeTask(doc: Doc, i: number, change: TaskChange, config: TaskConfig, now?: Date): Doc {
+  const block = doc.blocks[i];
+  const prefix = block.bullet ? /^[ \t]*-[ \t]?/.exec(block.raw)![0] : block.indent;
+  const text = block.raw.slice(prefix.length, block.raw.length - trailing(block.raw).length);
+  const layout = { pad: block.indent + (block.bullet ? "  " : ""), eol: doc.eol };
+  const splices = clickTask(text, change, config, layout, now);
+  if (!splices.length) return doc;
+  const blocks = [...doc.blocks];
+  blocks[i] = withRaw(block, prefix + splice(text, splices) + trailing(block.raw));
+  return rebuild(doc.preamble, blocks);
+}
+
 function insert(doc: Doc, at: number, indent: string, text: string): Doc {
   const blocks = [...doc.blocks];
   let preamble = doc.preamble;
@@ -151,10 +165,11 @@ export function split(doc: Doc, i: number, text: string, cursor: number): { doc:
     return { doc: insert(setBody(doc, i, text), i, block.indent, ""), index: i + 1 };
   }
 
-  const isProperty = (line: string) => /^[^\s:]+:: /.test(line);
+  // Properties, dates and the logbook stay with the block they describe.
+  const stays = metadata(text).slice(text.slice(0, cursor).split("\n").length - 1);
   const rest = text.slice(cursor).split("\n");
-  const moved = rest.filter((line, n) => n === 0 || !isProperty(line)).join("\n").replace(/^\n+|\n+$/g, "");
-  const kept = [text.slice(0, cursor).replace(/\n+$/, ""), ...rest.slice(1).filter(isProperty)].join("\n");
+  const moved = rest.filter((_, n) => n === 0 || !stays[n]).join("\n").replace(/^\n+|\n+$/g, "");
+  const kept = [text.slice(0, cursor).replace(/\n+$/, ""), ...rest.filter((_, n) => n > 0 && stays[n])].join("\n");
 
   const depth = depths(doc.blocks);
   const hasChildren = subtreeEnd(depth, i) > i + 1;
