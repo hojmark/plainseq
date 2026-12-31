@@ -29,7 +29,8 @@ try {
     }
   }
 
-  browser = await chromium.launch({ channel: "chrome" });
+  // Subpixel antialiasing, the default on some systems, gives text colored edges in an image.
+  browser = await chromium.launch({ channel: "chrome", args: ["--disable-lcd-text"] });
   mkdirSync(dirname(output), { recursive: true });
   for (const [theme, path] of [["light", output], ["dark", dark]]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 1 });
