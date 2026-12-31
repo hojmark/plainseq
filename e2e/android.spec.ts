@@ -60,6 +60,18 @@ test("the folder browser is shown above the sidebar and the graph list", async (
   }
 });
 
+test("tapping beside the sidebar closes it and does nothing else", async ({ page }) => {
+  await open(page);
+  await addGraph(page);
+  const title = (await page.locator("h1.title").first().boundingBox())!;
+  await page.getByTitle("Toggle left sidebar (t l)").click();
+  await page.touchscreen.tap(page.viewportSize()!.width - 10, title.y + title.height / 2);
+  await expect(page.locator(".sidebar")).toHaveCount(0);
+  // Tapping the title itself would have opened the page, which has no journal sections.
+  await expect(page.getByTitle("Home")).toBeVisible();
+  await expect(page.locator("main section")).not.toHaveCount(0);
+});
+
 test("the sidebar starts closed, closes on navigation and offers no new window", async ({ page }) => {
   await open(page);
   await addGraph(page);

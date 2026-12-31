@@ -269,6 +269,8 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
 
   return (
     <div className="layout" data-brackets={graph.config.showBrackets}>
+      {/* Only shown on phones, to take the tap that closes the sidebar. Before it, to be drawn beneath. */}
+      {sidebar && <div className="backdrop" onClick={toggleSidebar} />}
       {sidebar && (
         <Sidebar
           root={folder}

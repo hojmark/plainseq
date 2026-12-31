@@ -178,7 +178,10 @@ button.marker:hover { color: var(--link); opacity: 1; }
 
 .error { position: fixed; bottom: 0; left: 0; right: 0; z-index: 3; padding: 0.75rem; background: #a33; color: white; white-space: pre-wrap; cursor: pointer; user-select: text; }
 
+.backdrop { display: none; }
+
 @media (max-width: 640px) {
+  .backdrop { display: block; position: fixed; inset: 0; z-index: 2; }
   .sidebar { position: fixed; z-index: 2; box-shadow: 0 0 20px #0008; }
   main { padding-inline: 1rem; }
   button.nav { padding-block: 8px; }
