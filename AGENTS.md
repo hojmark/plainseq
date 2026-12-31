@@ -7,6 +7,7 @@ There is no database; the Markdown files are the only stored data. See `README.m
 
 When you learn something that a later session would need, such as a pitfall, a fix that was not obvious or a
 preference of the user, **ask the user whether to add it to this file**. Never add it without asking.
+Do not suggest notes that only apply to one development machine.
 
 Make the question impossible to miss: ask it with the question tool if you have one, otherwise as a separate
 final paragraph starting with **"Add to AGENTS.md?"**. Quote the exact text you propose to add. Do not bury
