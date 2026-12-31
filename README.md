@@ -9,7 +9,6 @@ A small outliner for existing Markdown-based Logseq graphs (the format of [Logse
 for Linux and Android.
 It has no database: the Markdown files are the only stored data.
 
-<!-- markdownlint-disable MD033 -->
 <p align="center">
   <a href="docs/linux.png">
     <picture>
@@ -24,7 +23,6 @@ It has no database: the Markdown files are the only stored data.
     </picture>
   </a>
 </p>
-<!-- markdownlint-enable MD033 -->
 
 ## Install
 
