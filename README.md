@@ -8,6 +8,18 @@ It has no database: the Markdown files are the only stored data.
 
 Plainseq is an independent project, not affiliated with or endorsed by Logseq.
 
+## Install
+
+On Linux (x86_64), without `sudo`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/hojmark/plainseq/main/scripts/install.sh | bash
+```
+
+This adds Plainseq to your applications menu and needs WebKitGTK 4.1. Run it again to update.
+
+For Android, download the APK from the [releases](https://github.com/hojmark/plainseq/releases).
+
 ## Features
 
 ### Supported

@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Installs Plainseq for the current user, without sudo.
+#
+#   install.sh            the latest release (a pre-release if there is nothing else)
+#   install.sh v1.0.0     a specific release
+#   install.sh --local    your own build, from a checkout
+
+set -euo pipefail
+
+REPO="hojmark/plainseq"
+
+fail() {
+  echo "Error: $1" >&2
+  exit 1
+}
+
+latest_tag() {
+  local response
+  response=$(curl -fsSL "https://api.github.com/repos/$REPO/$1" 2>/dev/null) || return 0
+  # Reads all input, so that no command in the pipe is cut off.
+  grep -o '"tag_name": *"[^"]*"' <<< "$response" | sed -n '1s/.*"\([^"]*\)"$/\1/p'
+}
+
+main() {
+  local version="${1:-}"
+  local data="${XDG_DATA_HOME:-$HOME/.local/share}"
+  local bin="$HOME/.local/bin/plainseq"
+  local binary icon
+
+  [[ "$(uname -sm)" == "Linux x86_64" ]] || fail "only Linux x86_64 is supported"
+
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+
+  if [[ "$version" == "--local" ]]; then
+    local root
+    root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+    binary="$root/src-tauri/target/release/plainseq"
+    icon="$root/src-tauri/icons/128x128@2x.png"
+    [[ -x "$binary" ]] || fail "no build found, run: npm run tauri build -- --no-bundle"
+  else
+    command -v curl > /dev/null || fail "curl is required"
+    [[ -n "$version" ]] || version=$(latest_tag releases/latest)
+    [[ -n "$version" ]] || version=$(latest_tag releases)
+    [[ -n "$version" ]] || fail "could not find a release of $REPO"
+    version="v${version#v}"
+
+    local archive="plainseq-${version#v}-linux-x86_64.tar.gz"
+    local release="https://github.com/$REPO/releases/download/$version"
+    echo "Downloading Plainseq ${version#v}..."
+    curl -fsSL -o "$tmp/$archive" "$release/$archive" || fail "could not download $archive"
+    curl -fsSL -o "$tmp/SHA256SUMS" "$release/SHA256SUMS" || fail "could not download SHA256SUMS"
+    (cd "$tmp" && sha256sum --check --quiet --ignore-missing SHA256SUMS) || fail "checksum mismatch"
+    tar -xzf "$tmp/$archive" -C "$tmp" plainseq
+
+    binary="$tmp/plainseq"
+    icon="$tmp/plainseq.png"
+    curl -fsSL -o "$icon" "https://raw.githubusercontent.com/$REPO/$version/src-tauri/icons/128x128@2x.png" ||
+      fail "could not download the icon"
+  fi
+
+  install -Dm755 "$binary" "$bin"
+  install -Dm644 "$icon" "$data/icons/hicolor/256x256/apps/plainseq.png"
+  # An existing icon cache hides new icons unless it is older than this directory.
+  touch "$data/icons/hicolor"
+  mkdir -p "$data/applications"
+  cat > "$data/applications/plainseq.desktop" << EOF
+[Desktop Entry]
+Type=Application
+Name=Plainseq
+Comment=Outliner for Markdown graphs
+Exec="$bin"
+Icon=plainseq
+Categories=Office;
+StartupWMClass=plainseq
+EOF
+
+  echo "Installed Plainseq to $bin"
+  if ldd "$bin" 2> /dev/null | grep -q "not found"; then
+    echo "Warning: libraries are missing. Install WebKitGTK 4.1 with your package manager."
+  fi
+}
+
+# Nothing runs until the whole script has arrived when it is piped into bash.
+main "$@"
