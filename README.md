@@ -1,7 +1,7 @@
 # Plainseq
 
 > 🧪 **Beta**  
-> Keep a backup of your graph.
+> Keep a backup of your graphs.
 
 **A lean Logseq OG (file version) alternative.**
 
