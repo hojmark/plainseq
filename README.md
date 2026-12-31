@@ -10,13 +10,13 @@ for Linux and Android.
 It has no database: the Markdown files are the only stored data.
 
 <p align="center">
-  <a href="docs/linux.png">
+  <a href="docs/linux-dark.png">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/linux-dark.png">
       <img src="docs/linux.png" alt="Plainseq on Linux" width="70%">
     </picture>
   </a>
-  <a href="docs/android.png">
+  <a href="docs/android-dark.png">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/android-dark.png">
       <img src="docs/android.png" alt="Plainseq on Android" width="24%">
