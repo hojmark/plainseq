@@ -17,8 +17,6 @@ It has no database: the Markdown files are the only stored data.
   </picture>
 </p>
 
-Plainseq is an independent project, not affiliated with or endorsed by Logseq.
-
 ## Install
 
 ### Linux 🐧
@@ -27,7 +25,7 @@ Plainseq is an independent project, not affiliated with or endorsed by Logseq.
 curl -fsSL https://raw.githubusercontent.com/hojmark/plainseq/main/install.sh | bash
 ```
 
-This adds Plainseq to your applications menu and needs WebKitGTK 4.
+This adds Plainseq to your applications menu and needs WebKitGTK 4.1.
 If Plainseq is already installed, it will be updated to the latest version.
 
 ### Android 🤖
