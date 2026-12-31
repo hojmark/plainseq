@@ -1,6 +1,6 @@
 # Plainseq
 
-**A lean Logseq alternative. Your notes stay plain files.**
+**A lean Logseq OG (file version) alternative.**
 
 A small outliner for existing Markdown-based Logseq graphs (the format of [Logseq OG](https://github.com/logseq/og)),
 for Linux and Android.
@@ -10,19 +10,20 @@ Plainseq is an independent project, not affiliated with or endorsed by Logseq.
 
 ## Install
 
-On Linux (x86_64), without `sudo`:
+### Linux 🐧
 
-```sh
+```bash
 curl -fsSL https://raw.githubusercontent.com/hojmark/plainseq/main/install.sh | bash
 ```
 
-This adds Plainseq to your applications menu and needs WebKitGTK 4.1. Run it again to update.
+This adds Plainseq to your applications menu and needs WebKitGTK 4.
+If Plainseq is already installed, it will be updated to the latest version.
 
-For Android, download the APK from the [releases](https://github.com/hojmark/plainseq/releases).
+### Android 🤖
 
-## Features
+Download the APK from the [releases](https://github.com/hojmark/plainseq/releases).
 
-### Supported
+## 🌟 Features
 
 - [x] Journals and pages
 - [x] Links, tags and linked mentions
@@ -34,8 +35,6 @@ For Android, download the APK from the [releases](https://github.com/hojmark/pla
 - [x] Favorites from the graph's config and recent pages, with page icons (`icon::`)
 - [x] Multiple graphs and windows
 - [x] Light and dark themes, system sync and accent colors
-
-### Planned
 
 - [ ] Collapsing and moving bullets
 - [ ] Task queries, and picking scheduled and deadline dates
@@ -56,3 +55,5 @@ Unsupported syntax is shown as text and left as it is. Org files are not support
 
 AGPL-3.0. Page and journal naming, tag names, colors and spacing are ported from
 [Logseq OG](https://github.com/logseq/og), and Markdown parsing uses its `mldoc` parser.
+
+Plainseq is an independent project, not affiliated with or endorsed by Logseq.
