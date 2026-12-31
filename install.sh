@@ -35,7 +35,13 @@ check_libraries() {
   elif command -v pacman > /dev/null; then
     echo "Install WebKitGTK with: sudo pacman -S webkit2gtk-4.1" >&2
   fi
-  fail "Plainseq cannot run on this system, so nothing was installed"
+  echo "Warning: Plainseq will not start until the libraries above are installed." >&2
+
+  # The script itself is on stdin when piped into bash, so the answer is read from the terminal.
+  local answer=""
+  printf "Install anyway? [y/N] " >&2
+  { read -r answer < /dev/tty; } 2> /dev/null || echo >&2
+  [[ "$answer" =~ ^[Yy]$ ]] || fail "nothing was installed"
 }
 
 latest_tag() {
