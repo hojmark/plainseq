@@ -56,9 +56,9 @@ button.icon { display: flex; padding: 0.3rem; border: 0; background: none; opaci
   button.marker:hover { color: var(--link); opacity: 1; }
   .results button:hover { background: var(--bg-3); }
 
-  /* The shortcut of a button, after a delay as in Logseq. */
+  /* The shortcut of a button, after a short delay. */
   [data-keys] { position: relative; }
-  [data-keys]:hover::after { content: attr(data-keys); position: absolute; z-index: 3; padding: 4px 8px; background: var(--bg); color: var(--title); border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 4px 10px #0004; font-family: "Fira Code", Monaco, Menlo, Consolas, "Courier New", monospace; font-size: 0.875rem; font-weight: 500; line-height: 20px; white-space: nowrap; pointer-events: none; animation: tip-delay 1s step-end backwards; }
+  [data-keys]:hover::after { content: attr(data-keys); position: absolute; z-index: 3; padding: 4px 8px; background: var(--bg); color: var(--title); border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 4px 10px #0004; font-family: "Fira Code", Monaco, Menlo, Consolas, "Courier New", monospace; font-size: 0.875rem; font-weight: 500; line-height: 20px; white-space: nowrap; pointer-events: none; animation: tip-delay 0.65s step-end backwards; }
   [data-side="bottom"]:hover::after { top: calc(100% + 4px); left: 0; }
   [data-side="right"]:hover::after { left: calc(100% + 4px); }
   [data-side="left"]:hover::after { right: calc(100% + 4px); }
