@@ -294,7 +294,7 @@ kbd { font: inherit; opacity: 0.6; }
 .settings h3 { margin: 0; font-weight: 500; color: var(--title); }
 .settings button.switch { flex: none; position: relative; width: 2.5rem; height: 1.25rem; padding: 0; border: 0; border-radius: 1rem; background: var(--bullet); }
 .settings button.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 1rem; height: 1rem; border-radius: 50%; background: white; }
-.settings button.switch[aria-checked="true"] { background: #0a7cc4; }
+.settings button.switch[aria-checked="true"] { background: var(--switch, #0a7cc4); }
 .settings button.switch[aria-checked="true"]::after { left: calc(100% - 1rem - 2px); }
 .settings .panel input.text { flex: 1; min-width: 0; padding: 0.3rem 0.5rem; background: var(--bg-2); border: 1px solid var(--border); border-radius: 6px; }
 .settings summary { cursor: pointer; }
