@@ -221,7 +221,31 @@ const closingFence = /(?:^|\r?\n)[ \t]*(?:```|~~~|#\+END_SRC)\s*$/i;
 
 /** The parts of a quote have no source positions, so any unknown part makes the whole quote plain text. */
 const renderable = (nodes: Node[]): boolean =>
-  nodes.every(([type, value]) => ["Paragraph", "Src", "Table"].includes(type) || (type === "Quote" && renderable(value)));
+  nodes.every(([type, value]) => {
+    if (type === "Quote") return renderable(value);
+    if (type === "List") return renderableList(value);
+    return ["Paragraph", "Src", "Table"].includes(type);
+  });
+
+const renderableList = (items: any[]): boolean =>
+  items.every((item) => renderable(item.content) && renderableList(item.items));
+
+/** A list written with `*`, `+` or numbers inside a block, or a term and its definition. */
+function list(items: any[], open: Open): ReactNode {
+  const Tag = items[0].ordered ? "ol" : "ul";
+  return (
+    <Tag start={items[0].number}>
+      {items.map((item, i) => (
+        <li key={i} value={item.number} className={item.checkbox === undefined ? undefined : "checkbox"}>
+          {item.checkbox !== undefined && <input type="checkbox" checked={item.checkbox} disabled />}
+          {item.name.length > 0 && <strong>{inline(item.name, open)}</strong>}
+          {nested(item.content, open)}
+          {item.items.length > 0 && list(item.items, open)}
+        </li>
+      ))}
+    </Tag>
+  );
+}
 
 function table({ header, groups }: any, open: Open): ReactNode {
   const row = (cells: any[], Cell: "th" | "td", key: number) => (
@@ -249,6 +273,7 @@ function nested(nodes: Node[], open: Open): ReactNode {
     if (type === "Src") return <CodeBlock key={i} code={value.lines.join("").trimEnd()} language={value.language} />;
     if (type === "Quote") return <blockquote key={i}>{nested(value, open)}</blockquote>;
     if (type === "Table") return <Fragment key={i}>{table(value, open)}</Fragment>;
+    if (type === "List") return <Fragment key={i}>{list(value, open)}</Fragment>;
     const end = value.findLastIndex((n: Node) => n[0] !== "Break_Line");
     return <p key={i}>{inline(value.slice(0, end + 1), open)}</p>;
   });
@@ -296,6 +321,13 @@ function blocks(items: Item[], source: Uint8Array, open: Open, change?: Change):
         );
       case "Table":
         return <Fragment key={i}>{table(value, open)}</Fragment>;
+      case "List":
+        if (renderableList(value)) return <Fragment key={i}>{list(value, open)}</Fragment>;
+        return (
+          <pre key={i} className="unsupported">
+            {raw().trimEnd()}
+          </pre>
+        );
       case "Src":
         return (
           <CodeBlock key={i} code={raw().replace(openingFence, "").replace(closingFence, "")} language={value.language} />

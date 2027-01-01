@@ -679,3 +679,12 @@ test("tables are shown as tables", async ({ page }) => {
   await expect(page.getByRole("columnheader")).toHaveText(["Bed", "Crop"]);
   await expect(page.getByRole("cell")).toHaveText(["North", "beans"]);
 });
+
+test("lists inside a block are shown as lists", async ({ page }) => {
+  await open(page);
+  await block(page, "last").click();
+  await editor(page).fill("Shopping\n* compost\n* seeds\n  1. beans");
+  await editor(page).press("Escape");
+  await expect(page.locator(".content ul > li")).toHaveCount(2);
+  await expect(page.locator(".content ul ol > li")).toHaveText("beans");
+});

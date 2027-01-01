@@ -188,6 +188,11 @@ button.marker { padding: 0; border: 0; background: none; }
 table { border-collapse: collapse; }
 th, td { padding: 4px 12px; border: 1px solid var(--border); text-align: left; }
 th { background: var(--bg-2); color: var(--title); }
+ul, ol { margin: 0; padding-left: 1.5rem; }
+li > p { margin: 0; }
+li > p:first-of-type { display: inline; }
+li.checkbox { list-style: none; }
+li.checkbox > input { margin: 0 6px 0 0; }
 .spent { float: right; margin-left: 8px; font-size: 0.875rem; font-weight: 400; opacity: 0.5; }
 .property { font-size: 0.9em; opacity: 0.7; }
 .preamble { margin-bottom: 1rem; }
