@@ -301,12 +301,14 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
 
   const renamePage = async (from: string, to: string) => {
     try {
-      const { title, stale } = await graph.rename(from, to);
+      const { title, stale, kept } = await graph.rename(from, to);
       remember(recent.map((t) => graph.page(t === from ? title : t).title));
       go({ type: "page", title });
-      if (stale.length) {
-        failed(`Renamed, but not in ${stale.join(", ")}. To finish, open “${from}” and rename it to “${title}” again`);
-      }
+      const left = [
+        stale.length && `not in ${stale.join(", ")}. To finish, open “${from}” and rename it to “${title}” again`,
+        kept,
+      ].filter(Boolean);
+      if (left.length) failed(`Renamed, but ${left.join(". Also, ")}`);
     } catch (error) {
       rerender();
       const reason = error instanceof Error ? error.message : String(error);

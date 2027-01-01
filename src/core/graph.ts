@@ -1,7 +1,7 @@
 import { pdfOf } from "./assets";
 import { ednGet, ednSet } from "./edn";
 import { pageProperties, shownText, parseDoc, serialize, type Doc } from "./outline";
-import { editFavorites, renameRefs, setTitle, type Renames } from "./rename";
+import { editFavorites, propertyRename, renameProperty, renameRefs, setTitle, type Renames } from "./rename";
 import { fileFromTitle, formatDay, parseDay, readConfig, titleFromFile, type Config } from "./names";
 import { ConflictError, type AssetInfo, type Storage } from "./storage";
 
@@ -359,8 +359,9 @@ export class Graph {
    * Renames a page, the pages in its namespace, and what points at them. Returns the files that could
    * not be written and so still have the old name. Renaming again finishes the job, which is why a page
    * without a file can take the name of one that exists: only the links to it change.
+   * `kept` says where a property named after the page still has the old name, and why.
    */
-  rename(from: string, to: string): Promise<{ title: string; stale: string[] }> {
+  rename(from: string, to: string): Promise<{ title: string; stale: string[]; kept?: string }> {
     return this.enqueue(async () => {
       await this.load();
       if (this.unread.length) {
@@ -398,9 +399,16 @@ export class Graph {
       }
 
       const texts = new Map<string, string>();
+      const property = propertyRename(page.title, title, this.files.get("logseq/config.edn")?.text ?? "");
+      const keeping: string[] = [];
       for (const [path, file] of this.files) {
         if (!/^(journals|pages)\/.*\.md$/.test(path)) continue;
         let text = renameRefs(file.text, renames);
+        if (property) {
+          const renamed = renameProperty(text, property.from, property.to);
+          text = renamed.text;
+          if (renamed.clash) keeping.push(path);
+        }
         const next = titles.get(path);
         if (next !== undefined) {
           const named = /^title:: *\S/m.test(pageProperties(file.doc));
@@ -455,7 +463,9 @@ export class Graph {
       this.index();
       // The rename is done, whether or not this works.
       await this.load().catch((error) => console.warn("Could not read the graph again", error));
-      return { title, stale };
+      if (!keeping.length) return { title, stale };
+      const why = property!.to ? `the block already has ${property!.to}::` : `“${title}” cannot be a property name`;
+      return { title, stale, kept: `${property!.from}:: is unchanged in ${keeping.join(", ")}, as ${why}` };
     });
   }
 

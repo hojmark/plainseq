@@ -1,6 +1,7 @@
 // How references are rewritten follows replace-old-page! in Logseq OG (github.com/logseq/og, AGPL-3.0):
 // src/main/frontend/handler/page.cljs. Modified in 2027.
 
+import { ednGet } from "./edn";
 import { key } from "./graph";
 import { parseDoc } from "./outline";
 import { parse } from "./parse";
@@ -61,6 +62,79 @@ export function renameRefs(text: string, renames: Renames): string {
   const inCode = code(parse(marked)).join();
   let i = 0;
   return eachRef(text, renames, (to, write, original) => (inCode.includes(`qz${i++}zq`) ? original : write(to)));
+}
+
+// The built-in properties are those of Logseq OG, in deps/graph-parser/src/logseq/graph_parser/property.cljs
+// and src/main/frontend/extensions/srs.cljs.
+const builtIn = new Set(
+  `title icon template template-including-parent public filters exclude-from-graph-view logseq.query/nlp-date
+  macro filetags alias aliases tags logseq.color logseq.table.version logseq.table.compact logseq.table.headers
+  logseq.table.hover logseq.table.borders logseq.table.stripes logseq.table.max-width id custom-id
+  background-color heading collapsed created-at updated-at last-modified-at query-table
+  query-properties query-sort-by query-sort-desc ls-type hl-type hl-page hl-stamp hl-color logseq.macro-name
+  logseq.macro-arguments logseq.order-list-type logseq.tldraw.page logseq.tldraw.shape todo doing now later done
+  card-last-interval card-repeats card-last-reviewed card-next-schedule card-ease-factor card-last-score`.split(/\s+/),
+);
+
+/** A property's name as Logseq reads it. */
+const propertyName = (text: string) => key(text).replace(/[ _]/g, "-");
+
+/**
+ * How the property named after a page is renamed with it, or null if there is none to rename: Logseq
+ * links a property to the page of its name, unless it is built in or `config.edn` says otherwise. `to`
+ * is null if the new name cannot be that of a property.
+ */
+export function propertyRename(from: string, to: string, config: string): { from: string; to: string | null } | null {
+  const old = key(from);
+  if (builtIn.has(old) || /[\s_]/.test(old) || ednGet(config, ":property-pages/enabled?") === "false") return null;
+  const excluded = ednGet(config, ":property-pages/excludelist")?.match(/(?<=:)[^\s,#{}:]+/g) ?? [];
+  if (excluded.map(propertyName).includes(old)) return null;
+  const next = key(to).replace(/\s+/g, "-").replace(/_/g, "-");
+  if (next === old) return null;
+  const valid = /^[^\s:"^(){}[\],;#\\/`]+$/.test(next) && !builtIn.has(next);
+  return { from: old, to: valid ? next : null };
+}
+
+const propertyLine = /^([ \t]*(?:- )?)([^\s:]+)(?=::(?: |\r?$))/;
+
+/**
+ * The text with the property `from` renamed to `to`, wherever `mldoc` reads it as one. A block that has
+ * `to` already is left as it is, and reported by `clash`, as is everything with a null `to`.
+ */
+export function renameProperty(text: string, from: string, to: string | null): { text: string; clash: boolean } {
+  // Marked first, as for links, to leave code and the like alone.
+  let n = 0;
+  const mark = (line: string) =>
+    line.replace(propertyLine, (whole, start, name) => (propertyName(name) === from ? `${start}qz${n++}zq` : whole));
+  const marked = text.split("\n").map(mark).join("\n");
+  if (!n) return { text, clash: false };
+  const properties = JSON.stringify(drawers(parse(marked)));
+
+  const { preamble, blocks } = parseDoc(text);
+  let i = 0;
+  let clash = false;
+  const parts = [preamble, ...blocks.map((b) => b.raw)].map((part) => {
+    const lines = part.split("\n");
+    const taken = !!to && lines.some((line) => propertyName(propertyLine.exec(line)?.[2] ?? "") === to);
+    return lines
+      .map((line) => {
+        const name = propertyLine.exec(line)?.[2];
+        if (name === undefined || propertyName(name) !== from || !properties.includes(`qz${i++}zq`)) return line;
+        if (!to || taken) {
+          clash = true;
+          return line;
+        }
+        return line.replace(propertyLine, (_, start) => start + to);
+      })
+      .join("\n");
+  });
+  return { text: parts.join(""), clash };
+}
+
+function drawers(node: unknown, out: unknown[] = []): unknown[] {
+  if (Array.isArray(node) && node[0] === "Property_Drawer") out.push(node[1].map(([name]: [string]) => name));
+  else if (node && typeof node === "object") Object.values(node).forEach((child) => drawers(child, out));
+  return out;
 }
 
 /** Sets the `title::` of a page's file, or adds one. */

@@ -5,7 +5,7 @@ import { readConfig } from "../src/core/names";
 import { append, body, changeTask, depths, indent, outdent, parseDoc, paste, pastedBlocks, remove, removeLink, serialize, setBody, split, hasChildren, isCollapsed, setAllCollapsed, setCollapsed, type Doc, outlineText, removeRange, subtreeEnd, join, setDraft, shownText, fullText, indentRange, outdentRange, moveRange } from "../src/core/outline";
 import { ConflictError, MemoryStorage } from "../src/core/storage";
 import { parse, refs } from "../src/core/parse";
-import { renameRefs, setTitle } from "../src/core/rename";
+import { propertyRename, renameProperty, renameRefs, setTitle } from "../src/core/rename";
 import { fixtures } from "./fixtures";
 
 const raws = (doc: Doc) => doc.blocks.map((b) => b.raw);
@@ -913,4 +913,74 @@ describe("failing halfway through several files", () => {
     expect(storage.recycled.has("pages_Old.md")).toBe(true);
     expect(await storage.read("logseq/config.edn")).toBe(files["logseq/config.edn"]);
   });
+});
+
+describe("renaming a property with its page", () => {
+  const rename = (text: string) => renameProperty(text, "author", "writer");
+
+  it.each([
+    ["- author:: Anna\n", "- writer:: Anna\n"],
+    ["- a\n  Author:: x\n\t- author:: y", "- a\n  writer:: x\n\t- writer:: y"],
+    ["author:: Page\r\ntags:: author\r\n\r\n- b\r\n  author::\r\n", "writer:: Page\r\ntags:: author\r\n\r\n- b\r\n  writer::\r\n"],
+    ["- TODO a\n  SCHEDULED: <2027-01-01 Fri>\n  author:: x\n  id:: 1\n", "- TODO a\n  SCHEDULED: <2027-01-01 Fri>\n  writer:: x\n  id:: 1\n"],
+  ])("renames the key in %j", (before, after) => {
+    expect(rename(before)).toEqual({ text: after, clash: false });
+  });
+
+  it.each([
+    "- author\n- the author:: of it\n- co-author:: x\n- authors:: x\n- key:: author\n",
+    "- ```\n  author:: x\n  ```\n",
+    "- `author:: x`\n",
+    "- #+BEGIN_SRC\n  author:: x\n  #+END_SRC\n",
+  ])("leaves %j alone", (text) => {
+    expect(rename(text)).toEqual({ text, clash: false });
+  });
+
+  it("overwrites no property, and says where it could not rename", () => {
+    const text = "- author:: a\n  writer:: b\n- author:: c\n";
+    expect(rename(text)).toEqual({ text: "- author:: a\n  writer:: b\n- writer:: c\n", clash: true });
+    expect(renameProperty(text, "author", null)).toEqual({ text, clash: true });
+  });
+
+  it("follows what Logseq counts as a link", () => {
+    expect(propertyRename("Author", "Main Writer", "")).toEqual({ from: "author", to: "main-writer" });
+    expect(propertyRename("author", "a/b", "")).toEqual({ from: "author", to: null });
+    expect(propertyRename("author", "Title", "")).toEqual({ from: "author", to: null });
+    for (const builtIn of ["title", "id", "tags", "alias", "collapsed", "icon"]) expect(propertyRename(builtIn, "x", "")).toBeNull();
+    expect(propertyRename("two words", "x", "")).toBeNull();
+    expect(propertyRename("Author", "author", "")).toBeNull();
+    expect(propertyRename("author", "x", "{:property-pages/enabled? false}")).toBeNull();
+    expect(propertyRename("author", "x", "{:property-pages/excludelist #{:duration :author}}")).toBeNull();
+    expect(propertyRename("author", "x", ";; {:property-pages/enabled? false}\n{}")).not.toBeNull();
+  });
+
+  it("is part of renaming the page, and is reported where it is not possible", async () => {
+    const storage = new MemoryStorage({
+      "pages/author.md": "- a\n",
+      "pages/x.md": "- author:: Anna\n  id:: 1\n- [[author]]\n",
+      "pages/y.md": "- author:: a\n  writer:: b\n",
+    });
+    const graph = new Graph(storage);
+    await graph.refresh();
+    const result = await graph.rename("author", "Writer");
+    expect(result.kept).toBe("author:: is unchanged in pages/y.md, as the block already has writer::");
+    expect(await storage.read("pages/x.md")).toBe("- writer:: Anna\n  id:: 1\n- [[Writer]]\n");
+    expect(await storage.read("pages/y.md")).toBe("- author:: a\n  writer:: b\n");
+  });
+
+  it("changes nothing but keys, and no code, in thousands of random pages", () => {
+    const pieces = ["author:: ", "Author:: v", "x", " ", "\n", "\n", "\n  ", "- ", "`", "```", "~~~", "> ", "\t", "#+BEGIN_SRC\n", "#+END_SRC\n", "| ", "id:: 1"];
+    let seed = 1;
+    const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    const failures: string[] = [];
+    for (let run = 0; run < 20000 && failures.length < 5; run++) {
+      const page = `- ${Array.from({ length: 1 + random(20) }, () => pieces[random(pieces.length)]).join("")}\n`;
+      const { text } = renameProperty(page, "author", "zzzzzz");
+      const was = page.split("\n");
+      const now = text.split("\n");
+      const onlyKeys = was.length === now.length && now.every((line, i) => line === was[i] || line === was[i].replace(/author(?=::)/i, "zzzzzz"));
+      if (!onlyKeys) failures.push(JSON.stringify(page));
+    }
+    expect(failures).toEqual([]);
+  }, 60_000);
 });
