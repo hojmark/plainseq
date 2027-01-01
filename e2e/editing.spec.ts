@@ -932,3 +932,52 @@ for (const delay of [0, 300]) {
     await expect(selected(page)).toHaveText(["second", "child"]);
   });
 }
+
+test.describe("on a touch screen", () => {
+  test.use({ userAgent: "Mozilla/5.0 (Linux; Android 16)", hasTouch: true });
+
+  /** Holds a finger on a block. */
+  const hold = async (page: Page, text: string) => {
+    const box = (await block(page, text).boundingBox())!;
+    const touch = await page.context().newCDPSession(page);
+    const point = { x: box.x + 5, y: box.y + box.height / 2 };
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await page.waitForTimeout(700);
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+
+  test("a long press on a picture is left to the picture", async ({ page }) => {
+    await open(page);
+    await page.evaluate(() => {
+      (window as any).state.files["assets/a.svg"] = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"/>';
+    });
+    await block(page, "last").tap();
+    await editor(page).fill("![pic](../assets/a.svg)");
+    await press(page, "Escape", "Escape");
+    const box = (await page.getByRole("img", { name: "pic" }).boundingBox())!;
+    const touch = await page.context().newCDPSession(page);
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + 20, y: box.y + 20 }] });
+    await page.waitForTimeout(700);
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(page.locator(".block.selected")).toHaveCount(0);
+  });
+
+  test("a long press selects a block, a tap more, and the buttons act on them", async ({ page }) => {
+    await open(page);
+    await hold(page, "first");
+    await expect(selected(page)).toHaveText(["first"]);
+    await block(page, "second").tap();
+    await expect(selected(page)).toHaveText(["first", "second", "child"]);
+    await expect(editor(page)).toHaveCount(0);
+    await block(page, "first").tap();
+    await page.getByRole("button", { name: "Move down" }).tap();
+    const moved = page1.replace("- first\n  id:: 1\n- second\n\t- child\n", "- second\n\t- child\n- first\n  id:: 1\n");
+    await saved(page, moved);
+    await page.getByRole("button", { name: "Delete" }).tap();
+    await saved(page, page1.replace("- first\n  id:: 1\n", ""));
+    await page.getByRole("button", { name: "Done" }).tap();
+    await expect(page.locator(".block.selected")).toHaveCount(0);
+    await block(page, "last").tap();
+    await expect(editor(page)).toHaveValue("last");
+  });
+});

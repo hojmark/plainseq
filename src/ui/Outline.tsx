@@ -1,6 +1,17 @@
 import { IconCirclePlus } from "@tabler/icons-react";
 import { isTauri } from "@tauri-apps/api/core";
-import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
+import {
+  IconArrowDown,
+  IconArrowUp,
+  IconChevronDown,
+  IconChevronRight,
+  IconCopy,
+  IconIndentDecrease,
+  IconIndentIncrease,
+  IconPhoto,
+  IconTrash,
+  IconX,
+} from "@tabler/icons-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -726,12 +737,31 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
       )}
       {editing && isAndroid() && (
         <Toolbar
-          indent={() => textarea.current && shift(textarea.current, false)}
-          outdent={() => textarea.current && shift(textarea.current, true)}
-          image={() => {
-            picking.current = current.current;
-            picker.current?.click();
-          }}
+          tools={[
+            { label: "Outdent", icon: <IconIndentDecrease />, run: () => textarea.current && shift(textarea.current, true) },
+            { label: "Indent", icon: <IconIndentIncrease />, run: () => textarea.current && shift(textarea.current, false) },
+            {
+              label: "Add image",
+              icon: <IconPhoto />,
+              run: () => {
+                picking.current = current.current;
+                picker.current?.click();
+              },
+            },
+          ]}
+        />
+      )}
+      {picked.selection && isAndroid() && (
+        <Toolbar
+          tools={[
+            { label: "Outdent", icon: <IconIndentDecrease />, run: () => picked.shift(true) },
+            { label: "Indent", icon: <IconIndentIncrease />, run: () => picked.shift(false) },
+            { label: "Move up", icon: <IconArrowUp />, run: () => picked.move(-1) },
+            { label: "Move down", icon: <IconArrowDown />, run: () => picked.move(1) },
+            { label: "Copy", icon: <IconCopy />, run: picked.copy },
+            { label: "Delete", icon: <IconTrash />, run: picked.remove },
+            { label: "Done", icon: <IconX />, run: () => picked.select(null) },
+          ]}
         />
       )}
       {/* Outside the toolbar, which is gone if the editor closes while a file is being chosen. */}

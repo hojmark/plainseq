@@ -27,6 +27,14 @@ export function useSelection({ container, shortcuts, hidden, edit, write, remove
   current.current = selection;
   /** The block the mouse button went down on, and whether that has become a drag. */
   const drag = useRef<{ from: number | null; moved: boolean }>({ from: null, moved: false });
+  /** A finger that is held down, to select by a long press. */
+  const touch = useRef<{ used: boolean; x: number; y: number; timer?: ReturnType<typeof setTimeout>; held: boolean }>({
+    used: false,
+    x: 0,
+    y: 0,
+    held: false,
+  });
+  const release = () => clearTimeout(touch.current.timer);
 
   const select = (next: Selection | null) => {
     current.current = next;
@@ -121,8 +129,39 @@ export function useSelection({ container, shortcuts, hidden, edit, write, remove
 
   /** For the block at `index`. `editing` is the block that has the editor. */
   const mouse = (index: number, editing: number | null, start: (anchor: number, head: number) => void) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      release();
+      const used = e.pointerType === "touch";
+      touch.current = { used, x: e.clientX, y: e.clientY, held: false };
+      // In the editor a long press selects text, and on an image it shows its buttons. Dialogs that a
+      // block opens are not inside it on the page, although their events come through it.
+      const target = e.target as Element;
+      if (!used || !e.currentTarget.contains(target) || target.closest("textarea, .image-box")) return;
+      touch.current.timer = setTimeout(() => {
+        touch.current.held = true;
+        start(index, index);
+      }, 500);
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      // A finger that scrolls is not pressing.
+      if (Math.hypot(e.clientX - touch.current.x, e.clientY - touch.current.y) > 10) release();
+    },
+    onPointerUp: release,
+    onPointerCancel: release,
+    onContextMenu: (e: React.MouseEvent) => {
+      if (touch.current.used && !(e.target instanceof HTMLTextAreaElement)) e.preventDefault();
+    },
+    /** With blocks selected, a tap selects up to the tapped one instead of doing anything in it. */
+    onClickCapture: (e: React.MouseEvent) => {
+      if (!touch.current.used || !(touch.current.held || current.current)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      // Not the click that may end the long press itself.
+      if (!touch.current.held && current.current) start(current.current.anchor, index);
+    },
     onMouseDown: (e: React.MouseEvent) => {
-      if (e.button) return;
+      // A touch also sends mouse events, and must not start a drag.
+      if (e.button || touch.current.used) return;
       const anchor = current.current?.anchor ?? editing;
       if (e.shiftKey && anchor !== null && anchor !== index) {
         e.preventDefault();
@@ -148,7 +187,6 @@ export function useSelection({ container, shortcuts, hidden, edit, write, remove
     shift: (back: boolean) => void shift(back),
     move: (by: -1 | 1) => void moveBlocks(by),
     copy: () => current.current && void copy(current.current),
-    cut: () => void cut(),
     remove: () => void remove(),
     /** Whether the click that follows belongs to selecting, and must not open a block. */
     dragged: () => drag.current.moved,

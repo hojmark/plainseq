@@ -1,25 +1,21 @@
-import { IconIndentDecrease, IconIndentIncrease, IconPhoto } from "@tabler/icons-react";
+import type { ReactNode } from "react";
 
-interface Props {
-  indent: () => void;
-  outdent: () => void;
-  image: () => void;
+export interface Tool {
+  label: string;
+  icon: ReactNode;
+  run: () => void;
 }
 
-/** Buttons for what a phone keyboard cannot do, shown above it while editing. */
-export function Toolbar({ indent, outdent, image }: Props) {
+/** Buttons for what a phone has no keys for, shown while editing or selecting blocks. */
+export function Toolbar({ tools }: { tools: Tool[] }) {
   return (
     // Keeps the focus, and with it the editor and the keyboard, where it is.
     <div className="toolbar" onMouseDown={(e) => e.preventDefault()}>
-      <button className="icon" aria-label="Outdent" onClick={outdent}>
-        <IconIndentDecrease />
-      </button>
-      <button className="icon" aria-label="Indent" onClick={indent}>
-        <IconIndentIncrease />
-      </button>
-      <button className="icon" aria-label="Add image" onClick={image}>
-        <IconPhoto />
-      </button>
+      {tools.map(({ label, icon, run }) => (
+        <button key={label} className="icon" aria-label={label} onClick={run}>
+          {icon}
+        </button>
+      ))}
     </div>
   );
 }

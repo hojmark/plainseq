@@ -128,6 +128,8 @@ section .title { cursor: pointer; }
 .dot::before { content: ""; position: absolute; top: 9px; left: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--bullet); opacity: 0.8; }
 .outline:focus { outline: none; }
 .outline.selecting { user-select: none; }
+/* A long press selects blocks, not text. */
+@media (hover: none) { .content { user-select: none; -webkit-touch-callout: none; } }
 .block.selected { background: var(--highlight); border-radius: 0; }
 .fold { position: absolute; top: 3px; left: -13px; display: flex; padding: 0; border: 0; background: none; opacity: 0; }
 .fold svg { width: 18px; height: 18px; }
@@ -275,6 +277,7 @@ kbd { font: inherit; opacity: 0.6; }
 @keyframes spin { to { rotate: 1turn; } }
 .update { position: fixed; bottom: 0; left: 0; right: 0; z-index: 1; display: flex; justify-content: center; align-items: center; gap: 0.75rem; padding: 0.75rem; background: var(--bg-2); border-top: 1px solid var(--border); }
 .removed { z-index: 3; }
+.layout:has(.toolbar) .removed { bottom: 3.75rem; }
 .removed button { padding: 0.2rem 0.8rem; }
 .picker { padding: 1rem; gap: 0.75rem; max-height: 75vh; }
 .picker code { overflow-wrap: anywhere; }
