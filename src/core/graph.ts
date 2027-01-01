@@ -70,6 +70,12 @@ export interface Parser {
 const parallelFrom = 100;
 const batchSize = 25;
 
+function withHomePage(edn: string, title: string): string {
+  const home = ednGet(edn, ":default-home");
+  const quoted = `"${title.replace(/["\\]/g, "\\$&")}"`;
+  return ednSet(edn, ":default-home", ednSet(home?.startsWith("{") ? home : "{}", ":page", quoted).replace(/\r?\n/g, " "));
+}
+
 export class Graph {
   config: Config = readConfig("");
   private files = new Map<string, File>();
@@ -92,9 +98,7 @@ export class Graph {
   setHomePage(title: string): Promise<void> {
     return this.setting("logseq/config.edn", (edn) => {
       if (!title && !this.config.homePage) return edn;
-      const home = ednGet(edn, ":default-home");
-      const quoted = `"${title.replace(/["\\]/g, "\\$&")}"`;
-      return ednSet(edn, ":default-home", ednSet(home?.startsWith("{") ? home : "{}", ":page", quoted).replace(/\r?\n/g, " "));
+      return withHomePage(edn, title);
     });
   }
 
@@ -395,7 +399,9 @@ export class Graph {
       }
       const config = this.files.get("logseq/config.edn");
       if (config) {
-        const text = editFavorites(config.text, (name) => renames.get(key(name)) ?? name);
+        let text = editFavorites(config.text, (name) => renames.get(key(name)) ?? name);
+        const home = this.config.homePage && renames.get(key(this.config.homePage));
+        if (home) text = withHomePage(text, home);
         if (text !== config.text) texts.set("logseq/config.edn", text);
       }
 

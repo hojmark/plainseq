@@ -528,6 +528,14 @@ describe("renaming and deleting pages", () => {
     await expect(storage.read("pages/Old.md")).rejects.toThrow();
   });
 
+  it("keeps the home page pointing at a renamed page", async () => {
+    const storage = new MemoryStorage({ "pages/Old.md": "- a\n", "logseq/config.edn": '{:default-home {:page "old"} :x 1}\n' });
+    const graph = new Graph(storage);
+    await graph.refresh();
+    await graph.rename("Old", "New");
+    expect(await storage.read("logseq/config.edn")).toBe('{:default-home {:page "New"} :x 1}\n');
+  });
+
   it("writes nothing over another page", async () => {
     for (const name of ["Taken", "taken", "", "a]]b", "Jan 1st, 2027"]) {
       const { storage, graph } = await setup();
