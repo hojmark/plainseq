@@ -342,14 +342,14 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
     void commit(settle(state).state);
   };
 
-  /** Starts editing at the end of the page, in the last block if that is empty. */
   const add = async () => {
-    const next = await run((d) => {
-      const last = d.blocks[d.blocks.length - 1];
-      return last?.bullet && !body(last) ? d : append(d);
-    });
+    const next = await run((d) => append(d));
     if (next) edit(next, next.blocks.length - 1);
   };
+
+  const last = doc.blocks[doc.blocks.length - 1];
+  // Not needed when there is an empty block to click on already.
+  const addable = !editing && !(last?.bullet && !body(last));
 
   return (
     <div ref={outline} className="outline">
@@ -385,7 +385,7 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
         </div>
       ))}
       {doc.blocks.length > 0 && (
-        <button className="add-block" aria-label="Add block" title="Add block" style={{ visibility: editing ? "hidden" : undefined }} onClick={add}>
+        <button className="add-block" aria-label="Add block" title="Add block" style={{ visibility: addable ? undefined : "hidden" }} onClick={add}>
           <IconCirclePlus size={18} stroke={1.5} />
         </button>
       )}

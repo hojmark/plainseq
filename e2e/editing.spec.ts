@@ -490,18 +490,21 @@ test("pictures are shown at their size, enlarged on click, and missing ones are 
   await expect(editor(page)).toHaveCount(0);
 });
 
-test("the add button appends one empty block and reuses it", async ({ page }) => {
+test("the add button appends a block, and is hidden while the last one is empty", async ({ page }) => {
   await open(page);
   const add = page.getByRole("button", { name: "Add block" });
-  await add.click();
+  const row = (await add.boundingBox())!;
+  await add.click({ position: { x: row.width - 5, y: row.height / 2 } });
   await expect(editor(page)).toBeFocused();
   await expect(editor(page)).toHaveValue("");
   await expect(add).toBeHidden();
   await saved(page, `${page1}-\n`);
   await editor(page).press("Escape");
-  await add.click();
-  await expect(editor(page)).toBeFocused();
+  await expect(editor(page)).toBeHidden();
+  await expect(add).toBeHidden();
+  await page.locator(".block .content").last().click();
   await page.keyboard.type("new");
   await editor(page).press("Escape");
+  await expect(add).toBeVisible();
   await saved(page, `${page1}- new\n`);
 });

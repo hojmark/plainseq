@@ -127,7 +127,9 @@ section .title { cursor: pointer; }
 .dot::before { content: ""; position: absolute; top: 9px; left: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--bullet); opacity: 0.8; }
 .content { flex: 1; min-width: 0; min-height: 1.5em; overflow-wrap: anywhere; cursor: text; }
 .content > *, .preamble > * { margin: 0; }
-button.add-block { display: flex; margin: 4px 0 0; padding: 1px; border: 0; border-radius: 50%; background: none; opacity: 0.4; }
+button.add-block { display: flex; width: 100%; margin: 4px 0 0; padding: 1px; border: 0; border-radius: 4px; background: none; opacity: 0.4; }
+/* Touch screens cannot hover, so the button stays faintly visible there. */
+@media (hover: hover) { button.add-block { opacity: 0; } }
 button.add-block:hover, button.add-block:focus-visible { opacity: 0.8; }
 textarea {
   flex: 1;
