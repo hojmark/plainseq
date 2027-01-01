@@ -149,6 +149,14 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     failed,
   });
   const marked = picked.selection && range(picked.selection.doc.blocks, picked.selection);
+  // How far left each selected block's highlight has to reach to fill the box of its selected parent.
+  const outdents: number[] = [];
+  if (marked) {
+    for (let i = marked[0], top = Infinity; i < marked[1]; i++) {
+      top = Math.min(top, depth[i]);
+      outdents[i] = depth[i] - top;
+    }
+  }
 
   useEffect(() => {
     if (focus) setRevealed(new Set(ancestors(doc.blocks, focus.block)));
@@ -707,7 +715,7 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
             key={i}
             data-index={i}
             className={marked && i >= marked[0] && i < marked[1] ? "block selected" : "block"}
-            style={{ "--depth": depth[i] } as React.CSSProperties}
+            style={{ "--depth": depth[i], "--outdent": outdents[i] } as React.CSSProperties}
             {...picked.mouse(i, editing?.index ?? null, selectBlocks)}
           >
             {hasChildren(depth, i) && (

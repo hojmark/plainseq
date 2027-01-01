@@ -1132,3 +1132,12 @@ for (const delay of [0, 300]) {
     await saved(page, joined.replace("- first+second\n  id:: 1\n\t- child\n", "- first+secondchild\n  id:: 1\n"));
   });
 }
+
+test("the highlight of a selected parent covers the room left of its children", async ({ page }) => {
+  await open(page);
+  await block(page, "second").click();
+  await press(page, "Escape");
+  const child = page.locator(".block.selected", { hasText: "child" });
+  await expect(child).toHaveCSS("--outdent", "1");
+  await expect(page.locator(".block.selected", { hasText: "second" })).toHaveCSS("--outdent", "0");
+});
