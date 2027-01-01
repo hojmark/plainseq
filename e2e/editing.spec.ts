@@ -1286,3 +1286,17 @@ test.describe("at midnight", () => {
     await expect(editor(page)).toHaveValue("old day");
   });
 });
+
+test("a file that cannot be read is named", async ({ page }) => {
+  await open(page);
+  await expect(page.locator(".unreadable")).toHaveCount(0);
+  await page.evaluate(() => {
+    const { state } = window as any;
+    const invoke = (window as any).__TAURI_INTERNALS__.invoke;
+    (window as any).__TAURI_INTERNALS__.invoke = (cmd: string, args: any) =>
+      cmd === "read_file" && args.path === "pages/Other.md" ? Promise.reject("denied") : invoke(cmd, args);
+    state.versions["pages/Other.md"] = 5;
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(page.locator(".unreadable")).toContainText("Could not read pages/Other.md");
+});

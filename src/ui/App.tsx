@@ -339,6 +339,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
   };
 
   const { shortcuts } = graph.config;
+  const unreadable = graph.unreadable();
 
   /** Expands everything shown if anything is collapsed, and otherwise collapses it all. */
   const toggleOpenBlocks = () => {
@@ -454,6 +455,13 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
               </button>
             </header>
             <main>
+              {unreadable.length > 0 && (
+                <div className="unreadable" role="status">
+                  Could not read {unreadable.slice(0, 3).join(", ")}
+                  {unreadable.length > 3 && ` and ${unreadable.length - 3} more`}. What is in {unreadable.length > 1 ? "them" : "it"} is missing
+                  from pages, search and linked mentions.
+                </div>
+              )}
               {removal && <RemovedNotice removal={removal} undo={() => void undoRemoval(removal)} close={() => setRemoval(null)} />}
               {shownView.type === "journals" ? (
                 <>

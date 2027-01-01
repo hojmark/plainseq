@@ -984,3 +984,22 @@ describe("renaming a property with its page", () => {
     expect(failures).toEqual([]);
   }, 60_000);
 });
+
+it("says which files it could not read, until it can", async () => {
+  class Unreadable extends MemoryStorage {
+    broken = true;
+    async read(path: string) {
+      if (this.broken && path === "pages/x.md") throw new Error("unreadable");
+      return super.read(path);
+    }
+  }
+  const storage = new Unreadable({ "pages/x.md": "- word\n", "pages/y.md": "- a\n" });
+  const graph = new Graph(storage);
+  await graph.refresh();
+  expect(graph.unreadable()).toEqual(["pages/x.md"]);
+  expect(await graph.refresh()).toBe(false);
+  storage.broken = false;
+  expect(await graph.refresh()).toBe(true);
+  expect(graph.unreadable()).toEqual([]);
+  expect(graph.search("word").blocks).toHaveLength(1);
+});

@@ -188,6 +188,11 @@ export class Graph {
     });
   }
 
+  /** Files that the last read could not get, and so are missing from what is shown and searched. */
+  unreadable(): readonly string[] {
+    return this.unread;
+  }
+
   /** Resolves when the reads and writes asked for so far have finished. */
   settled(): Promise<unknown> {
     return this.queue;
@@ -257,6 +262,7 @@ export class Graph {
       pool?.close();
     }
 
+    if (unread.join() !== this.unread.join()) changed = true;
     this.unread = unread;
     // In listed order, which decides between files that claim the same title.
     for (const { path, mtime, text, doc } of read) {
