@@ -986,6 +986,12 @@ test("the collapse arrow only shows while hovering, left of the bullet", async (
   await open(page);
   const arrow = page.getByRole("button", { name: "Collapse" });
   await expect(arrow).toHaveCSS("opacity", "0");
+  // Left of the arrow is enough.
+  const row = (await page.locator(".block[data-index='1']").boundingBox())!;
+  await page.mouse.move(row.x - 25, row.y + row.height / 2);
+  await expect(arrow).toHaveCSS("opacity", "0.4");
+  await page.mouse.move(0, 0);
+  await expect(arrow).toHaveCSS("opacity", "0");
   await block(page, "second").hover();
   await expect(arrow).toHaveCSS("opacity", "0.4");
   await arrow.click();
