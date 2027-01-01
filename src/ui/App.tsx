@@ -207,6 +207,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
   const [removal, setRemoval] = useState<Removal | null>(null);
   const [assets] = useState(() => assetCache((path) => graph.readAsset(path)));
   const [shown, setShown] = useState(7);
+  const [today, setToday] = useState(() => toDay(new Date()));
   const [sidebar, setSidebar] = useState(() => !narrow() && localStorage.getItem("sidebar") !== "false");
   const [dialog, setDialog] = useState<"search" | "settings" | "graphs" | null>(null);
   const recentKey = `recent:${folder}`;
@@ -236,15 +237,24 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
     [graph, failed],
   );
 
-  // Picks up changes made outside the app, for example by Syncthing.
+  // Picks up a new day, and changes made outside the app, for example by Syncthing.
   useEffect(() => {
-    const timer = setInterval(check, 5000);
-    window.addEventListener("focus", check);
+    const tick = () => {
+      const now = toDay(new Date());
+      if (now !== today) {
+        setToday(now);
+        // So that the last entry shown, which may be being edited, is not pushed off.
+        setShown((n) => n + 1);
+      }
+      check();
+    };
+    const timer = setInterval(tick, 5000);
+    window.addEventListener("focus", tick);
     return () => {
       clearInterval(timer);
-      window.removeEventListener("focus", check);
+      window.removeEventListener("focus", tick);
     };
-  }, [check]);
+  }, [check, today]);
 
   // Holds the window open until the text is on disk, and leaves it open if saving fails.
   useEffect(() => {
@@ -270,7 +280,6 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
     };
   }, []);
 
-  const today = toDay(new Date());
   const journals = [graph.journal(today), ...graph.journals().filter((p) => p.day! < today)];
 
   const undoRemoval = async ({ title, before, after }: Removal) => {

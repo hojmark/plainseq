@@ -1247,3 +1247,42 @@ test("a rename that could not update a file says how to finish it", async ({ pag
   await page.getByRole("button", { name: "Rename", exact: true }).click();
   await expect.poll(async () => (await files(page))["pages/Other.md"]).toBe("- changed [[Renamed]]\n");
 });
+
+test.describe("at midnight", () => {
+  const entries = (page: Page) => page.locator("section h1");
+
+  async function journals(page: Page) {
+    await page.clock.install({ time: new Date(2027, 0, 1, 23, 59, 50) });
+    await open(page);
+    await page.getByRole("button", { name: "Home" }).click();
+    await expect(entries(page)).toHaveText(["Jan 1st, 2027", "Jan 1st, 2026"]);
+  }
+
+  test("the new day appears, without creating a file", async ({ page }) => {
+    await journals(page);
+    await page.clock.runFor("00:20");
+    await expect(entries(page)).toHaveText(["Jan 2nd, 2027", "Jan 1st, 2026"]);
+    expect(await files(page)).toEqual(original);
+  });
+
+  test("typing in the old day's new entry carries on across midnight", async ({ page }) => {
+    await journals(page);
+    await page.locator("section").first().locator(".block").click();
+    await expect(editor(page)).toBeFocused();
+    await page.keyboard.type("late");
+    await page.clock.runFor("00:20");
+    await expect(entries(page)).toHaveText(["Jan 2nd, 2027", "Jan 1st, 2027", "Jan 1st, 2026"]);
+    await page.keyboard.type(" night");
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => (await files(page))["journals/2027_01_01.md"]).toContain("late night");
+    expect((await files(page))["journals/2027_01_02.md"]).toBeUndefined();
+  });
+
+  test("an editor in an older entry stays open", async ({ page }) => {
+    await journals(page);
+    await block(page, "old day").click();
+    await page.clock.runFor("00:20");
+    await expect(entries(page)).toHaveText(["Jan 2nd, 2027", "Jan 1st, 2026"]);
+    await expect(editor(page)).toHaveValue("old day");
+  });
+});
