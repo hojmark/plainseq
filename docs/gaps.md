@@ -84,7 +84,6 @@ in part. The Markdown files are left as they are unless you edit them.
 - Audio, video and PDF embeds
 - Pictures on the web over plain `http://`, or outside the graph's `assets/` folder
 - Numbered block lists (`logseq.order-list-type::`)
-- Horizontal rules
 - Math (LaTeX), inline and display (shown as source)
 - Superscript and subscript (shown as source)
 - Admonitions, such as `#+BEGIN_NOTE` and `#+BEGIN_TIP`

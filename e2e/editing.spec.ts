@@ -688,3 +688,11 @@ test("lists inside a block are shown as lists", async ({ page }) => {
   await expect(page.locator(".content ul > li")).toHaveCount(2);
   await expect(page.locator(".content ul ol > li")).toHaveText("beans");
 });
+
+test("horizontal rules are drawn", async ({ page }) => {
+  await open(page);
+  await block(page, "last").click();
+  await editor(page).fill("above\n***\nbelow");
+  await editor(page).press("Escape");
+  await expect(page.locator(".content hr")).toHaveCount(1);
+});

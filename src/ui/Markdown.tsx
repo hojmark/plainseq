@@ -224,7 +224,7 @@ const renderable = (nodes: Node[]): boolean =>
   nodes.every(([type, value]) => {
     if (type === "Quote") return renderable(value);
     if (type === "List") return renderableList(value);
-    return ["Paragraph", "Src", "Table"].includes(type);
+    return ["Paragraph", "Src", "Table", "Horizontal_Rule"].includes(type);
   });
 
 const renderableList = (items: any[]): boolean =>
@@ -274,6 +274,7 @@ function nested(nodes: Node[], open: Open): ReactNode {
     if (type === "Quote") return <blockquote key={i}>{nested(value, open)}</blockquote>;
     if (type === "Table") return <Fragment key={i}>{table(value, open)}</Fragment>;
     if (type === "List") return <Fragment key={i}>{list(value, open)}</Fragment>;
+    if (type === "Horizontal_Rule") return <hr key={i} />;
     const end = value.findLastIndex((n: Node) => n[0] !== "Break_Line");
     return <p key={i}>{inline(value.slice(0, end + 1), open)}</p>;
   });
@@ -328,6 +329,8 @@ function blocks(items: Item[], source: Uint8Array, open: Open, change?: Change):
             {raw().trimEnd()}
           </pre>
         );
+      case "Horizontal_Rule":
+        return <hr key={i} />;
       case "Src":
         return (
           <CodeBlock key={i} code={raw().replace(openingFence, "").replace(closingFence, "")} language={value.language} />
