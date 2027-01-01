@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { extend, range, step, widen, type Span } from "../core/selection";
-import type { Doc } from "../core/outline";
+import { outlineText, removeRange, type Doc } from "../core/outline";
 import { matches, type Overrides, type ShortcutId } from "./shortcuts";
 
 export interface Selection extends Span {
@@ -14,10 +14,14 @@ interface Options {
   hidden: (doc: Doc) => boolean[];
   /** Starts editing a block. */
   edit: (doc: Doc, index: number) => void;
+  /** Saves `next`, unless the page is no longer `before`. Returns whether it did. */
+  write: (before: Doc, next: Doc) => Promise<boolean>;
+  removed: (before: Doc, after: Doc, count: number) => void;
+  failed: (message: string) => void;
 }
 
 /** Selecting whole blocks, with the keyboard or the mouse. */
-export function useSelection({ container, shortcuts, hidden, edit }: Options) {
+export function useSelection({ container, shortcuts, hidden, edit, write, removed, failed }: Options) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const current = useRef(selection);
   current.current = selection;
@@ -30,6 +34,35 @@ export function useSelection({ container, shortcuts, hidden, edit }: Options) {
     if (!next) return;
     container.current?.focus({ preventScroll: true });
     container.current?.querySelector(`[data-index="${next.head}"]`)?.scrollIntoView({ block: "nearest" });
+  };
+
+  /** Puts the selected blocks on the clipboard. */
+  const copy = async ({ doc, ...span }: Selection) => {
+    try {
+      await navigator.clipboard.writeText(outlineText(doc, ...range(doc.blocks, span)));
+      return true;
+    } catch (error) {
+      failed(`Could not copy: ${error instanceof Error ? error.message : String(error)}`);
+      return false;
+    }
+  };
+
+  const remove = async () => {
+    const selected = current.current;
+    if (!selected) return;
+    const { doc } = selected;
+    const [from, end] = range(doc.blocks, selected);
+    const next = removeRange(doc, from, end);
+    const left = step(hidden(doc), from, -1) ?? 0;
+    select(next.blocks.length ? { anchor: left, head: left, doc: next } : null);
+    if (await write(doc, next)) removed(doc, next, end - from);
+    else select(null);
+  };
+
+  /** Only deletes what has reached the clipboard. */
+  const cut = async () => {
+    const selected = current.current;
+    if (selected && (await copy(selected)) && current.current === selected) await remove();
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -53,7 +86,10 @@ export function useSelection({ container, shortcuts, hidden, edit }: Options) {
     else if (is("editor/open-edit")) {
       select(null);
       edit(doc, selected.head);
-    } else if (e.key === "Escape") select(null);
+    } else if (is("editor/delete-selection")) void remove();
+    else if (is("editor/copy")) void copy(selected);
+    else if (is("editor/cut")) void cut();
+    else if (e.key === "Escape") select(null);
     else return;
     e.preventDefault();
   };
@@ -84,6 +120,9 @@ export function useSelection({ container, shortcuts, hidden, edit }: Options) {
     select,
     onKeyDown,
     mouse,
+    copy: () => current.current && void copy(current.current),
+    cut: () => void cut(),
+    remove: () => void remove(),
     /** Whether the click that follows belongs to selecting, and must not open a block. */
     dragged: () => drag.current.moved,
     onBlur: (e: React.FocusEvent) => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Graph } from "../src/core/graph";
 import { readConfig } from "../src/core/names";
-import { append, body, changeTask, depths, indent, outdent, parseDoc, paste, pastedBlocks, remove, removeLink, serialize, setBody, split, hasChildren, isCollapsed, setAllCollapsed, setCollapsed, type Doc } from "../src/core/outline";
+import { append, body, changeTask, depths, indent, outdent, parseDoc, paste, pastedBlocks, remove, removeLink, serialize, setBody, split, hasChildren, isCollapsed, setAllCollapsed, setCollapsed, type Doc, outlineText, removeRange, subtreeEnd } from "../src/core/outline";
 import { MemoryStorage } from "../src/core/storage";
 import { fixtures } from "./fixtures";
 
@@ -67,6 +67,12 @@ describe.each(Object.entries(fixtures))("%s", (_, text) => {
     const original = replaced ? before(doc, i) + after(doc, i) : text;
     expect(out.replace(inserted, "").replace(/[\r\n]+$/, "")).toBe(original.replace(/[\r\n]+$/, ""));
     expect(result.doc.blocks.length).toBe(doc.blocks.length + (replaced ? 1 : 2));
+  });
+
+  it.each(each)("deleting block %i with its children removes exactly their lines", (i) => {
+    const end = subtreeEnd(depth, i);
+    expect(serialize(removeRange(doc, i, end))).toBe(before(doc, i) + raws(doc).slice(end).join(""));
+    expect(outlineText(doc, i, end)).not.toContain("id:: ");
   });
 
   it.each(each)("deleting block %i removes exactly its lines", (i) => {

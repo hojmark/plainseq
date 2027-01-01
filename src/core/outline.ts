@@ -377,6 +377,25 @@ export function split(doc: Doc, i: number, text: string, cursor: number): { doc:
   return { doc: rebuild(doc.preamble, blocks), index: i + 1 };
 }
 
+export const removeRange = (doc: Doc, from: number, end: number): Doc =>
+  rebuild(doc.preamble, [...doc.blocks.slice(0, from), ...doc.blocks.slice(end)]);
+
+/** The blocks as a Markdown outline for the clipboard. As in Logseq, their ids stay behind. */
+export function outlineText(doc: Doc, from: number, end: number): string {
+  const depth = depths(doc.blocks);
+  const top = Math.min(...depth.slice(from, end));
+  return doc.blocks
+    .slice(from, end)
+    .map((block, i) => {
+      const text = body(block)
+        .split("\n")
+        .filter((line) => !/^id:: /.test(line))
+        .join("\n");
+      return format(text, "\t".repeat(depth[from + i] - top), true, "\n");
+    })
+    .join("\n");
+}
+
 export function remove(doc: Doc, i: number): Doc {
   return rebuild(doc.preamble, doc.blocks.filter((_, n) => n !== i));
 }

@@ -862,3 +862,45 @@ test("blocks are selected with Escape, the arrows and the mouse", async ({ page 
   await expect(page.locator(".block.selected")).toHaveCount(0);
   expect(await files(page)).toEqual(original);
 });
+
+for (const delay of [0, 300]) {
+  test(`selected blocks are deleted together, and can be brought back with ${delay} ms writes`, async ({ page }) => {
+    await open(page, delay);
+    await block(page, "second").click();
+    await page.keyboard.type("!");
+    await press(page, "Escape", "Delete");
+    await saved(page, page1.replace("- second\n\t- child\n", ""));
+    await expect(page.getByRole("status")).toContainText("Deleted 2 blocks");
+    await expect(selected(page)).toHaveText(["first"]);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await saved(page, page1.replace("second", "second!"));
+  });
+}
+
+test("undo leaves a page alone that has changed since", async ({ page }) => {
+  await open(page);
+  await block(page, "last").click();
+  await press(page, "Escape", "Backspace");
+  await saved(page, page1.replace("- last\n", ""));
+  await block(page, "first").click();
+  await page.keyboard.type("!");
+  await press(page, "Escape");
+  await expect.poll(async () => (await files(page))["pages/Test.md"]).toContain("first!");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator(".error")).toContainText("changed since");
+  expect((await files(page))["pages/Test.md"]).not.toContain("last");
+});
+
+test.describe("with the clipboard", () => {
+  test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+
+  test("selected blocks are copied and cut as an outline", async ({ page }) => {
+    await open(page);
+    await block(page, "second").click();
+    await press(page, "Escape", "Control+c");
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("- second\n\t- child");
+    await press(page, "ArrowUp", "Control+x");
+    await saved(page, page1.replace("- first\n  id:: 1\n", ""));
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("- first");
+  });
+});

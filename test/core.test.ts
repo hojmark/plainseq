@@ -4,7 +4,7 @@ import { assetPath, imageType, newAsset } from "../src/core/assets";
 import { describe, expect, it } from "vitest";
 import { Graph } from "../src/core/graph";
 import { fileFromTitle, formatDay, parseDay, readConfig, titleFromFile } from "../src/core/names";
-import { append, body, depths, indent, outdent, parseDoc, serialize, setBody, split } from "../src/core/outline";
+import { append, body, depths, outlineText, indent, outdent, parseDoc, serialize, setBody, split } from "../src/core/outline";
 import { ConflictError, MemoryStorage } from "../src/core/storage";
 
 const tricky = [
@@ -236,4 +236,9 @@ it("selects blocks with their children, and climbs to the parents as Logseq does
   expect(range(blocks, down)).toEqual([1, 4]);
   expect(range(blocks, extend(blocks, hidden, down, -1))).toEqual([1, 3]);
   expect(range(blocks, extend(blocks, hidden, { anchor: 3, head: 3 }, -1))).toEqual([2, 4]);
+});
+
+it("copies blocks as an outline without their ids", () => {
+  const doc = parseDoc("- a\n\t- b\n\t  id:: 1\n\t  more\n\t\t- c\n\t- d\n");
+  expect(outlineText(doc, 1, 3)).toBe("- b\n  more\n\t- c");
 });

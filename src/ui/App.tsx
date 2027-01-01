@@ -5,7 +5,7 @@ import { IconDots, IconHome, IconMenu2, IconSearch } from "@tabler/icons-react";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { Graph, type Page } from "../core/graph";
 import { toDay } from "../core/names";
-import { depths, hasChildren, isCollapsed, setAllCollapsed } from "../core/outline";
+import { depths, hasChildren, isCollapsed, serialize, setAllCollapsed } from "../core/outline";
 import { MemoryStorage } from "../core/storage";
 import { TauriStorage } from "../tauri";
 import { applyAccent, type Accent } from "./accent";
@@ -16,6 +16,7 @@ import { graphName, initialGraph, isAndroid, knownGraphs, newWindow, remember } 
 import { Outline } from "./Outline";
 import { assetCache, AssetsContext, FolderContext } from "./GraphImage";
 import { parsePool } from "./parsePool";
+import { RemovedNotice, type Removal } from "./Removed";
 import { Search } from "./Search";
 import { Settings, type Spacing, type Theme } from "./Settings";
 import { label, sequenceReader, type ShortcutId } from "./shortcuts";
@@ -199,6 +200,7 @@ const typing = (target: EventTarget | null) =>
 function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, accent, setAccent, spacing, setSpacing, failed }: GraphViewProps) {
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const [view, setView] = useState<View>({ type: "journals" });
+  const [removal, setRemoval] = useState<Removal | null>(null);
   const [assets] = useState(() => assetCache((path) => graph.readAsset(path)));
   const [shown, setShown] = useState(7);
   const [sidebar, setSidebar] = useState(() => !narrow() && localStorage.getItem("sidebar") !== "false");
@@ -267,8 +269,20 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
   const today = toDay(new Date());
   const journals = [graph.journal(today), ...graph.journals().filter((p) => p.day! < today)];
 
+  const undoRemoval = async ({ title, before, after }: Removal) => {
+    setRemoval(null);
+    try {
+      const expected = serialize(after);
+      const result = await graph.update(title, (d) => (serialize(d) === expected ? before : d));
+      if (serialize(result) !== serialize(before)) failed("Not restored, as the page has changed since");
+      rerender();
+    } catch (error) {
+      failed(error instanceof Error ? error.message : String(error));
+    }
+  };
+
   const outline = (page: Page, focus?: { block: number }) => (
-    <Outline key={page.title} graph={graph} title={page.title} open={openPage} saved={rerender} failed={failed} focus={focus} />
+    <Outline key={page.title} graph={graph} title={page.title} open={openPage} saved={rerender} failed={failed} focus={focus} removed={setRemoval} />
   );
 
   // Titles as the pages spell them; favorites in the config are often lower case.
@@ -381,6 +395,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
               </button>
             </header>
             <main>
+              {removal && <RemovedNotice removal={removal} undo={() => void undoRemoval(removal)} close={() => setRemoval(null)} />}
               {view.type === "journals" ? (
                 <>
                   {journals.slice(0, shown).map((page) => (

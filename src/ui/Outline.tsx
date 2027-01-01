@@ -24,6 +24,7 @@ import {
   pastedBlocks,
   remove,
   removeLink,
+  serialize,
   setBody,
   setCollapsed,
   split,
@@ -34,6 +35,7 @@ import { cycleMarker, follow, markerOf, splice, trackTime, type Splice, type Tas
 import { isAndroid } from "./graphs";
 import { Markdown } from "./Markdown";
 import { ImageContext } from "./GraphImage";
+import type { Removal } from "./Removed";
 import { matches, type ShortcutId } from "./shortcuts";
 import { Suggestions, type Suggestion } from "./Suggestions";
 import { Toolbar } from "./Toolbar";
@@ -91,9 +93,11 @@ interface Props {
   failed: (message: string) => void;
   /** A block to scroll to and highlight briefly. A new object asks again. */
   focus?: { block: number };
+  /** Blocks were deleted together. */
+  removed: (removal: Removal) => void;
 }
 
-export function Outline({ graph, title, open, saved, failed, focus }: Props) {
+export function Outline({ graph, title, open, saved, failed, focus, removed }: Props) {
   const doc = graph.doc(graph.page(title));
   const depth = depths(doc.blocks);
   // Opened to show a search result, without changing the file.
@@ -119,6 +123,14 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
     shortcuts: graph.config.shortcuts,
     hidden: (d) => hiddenBlocks(d.blocks, revealed),
     edit: (d, i) => edit(d, i),
+    write: async (before, next) => {
+      const expected = serialize(before);
+      const result = await run((d) => (serialize(d) === expected ? next : d));
+      if (result && serialize(result) !== serialize(next)) failed("The page changed, so nothing was done");
+      return !!result && serialize(result) === serialize(next);
+    },
+    removed: (before, after, count) => removed({ title, before, after, count }),
+    failed,
   });
   const marked = picked.selection && range(picked.selection.doc.blocks, picked.selection);
 
