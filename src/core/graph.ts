@@ -67,6 +67,10 @@ export class Graph {
     return result;
   }
 
+  readAsset(path: string): Promise<Uint8Array> {
+    return this.storage.readAsset(path);
+  }
+
   /** Resolves when the reads and writes asked for so far have finished. */
   settled(): Promise<unknown> {
     return this.queue;

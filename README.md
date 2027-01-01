@@ -49,12 +49,13 @@ install apps.
 - [x] Outline editing
 - [x] Tasks
 - [x] Search
+- [x] Pictures
 - [x] Logseq's keyboard shortcuts, including your own from the graph's config
 - [x] Favorites from the graph's config and recent pages
 - [x] Multiple graphs and windows
 - [x] Light and dark themes, system sync and accent colors
 - [ ] Collapsing and moving bullets
-- [ ] Images and other assets
+- [ ] Other assets, such as PDFs and videos
 - [ ] Task queries, and picking scheduled and deadline dates
 - [ ] Block references and embeds
 - [ ] Properties (only `title::`, `icon::` and `tags::` so far)

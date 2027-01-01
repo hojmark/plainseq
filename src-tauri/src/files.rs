@@ -25,6 +25,18 @@ fn resolve(root: &str, path: &str) -> Result<PathBuf, String> {
     }
 }
 
+/// Pictures and other attachments, which are not text.
+fn resolve_asset(root: &str, path: &str) -> Result<PathBuf, String> {
+    let plain = Path::new(path)
+        .components()
+        .all(|c| matches!(c, Component::Normal(_)));
+    if plain && path.starts_with("assets/") {
+        Ok(Path::new(root).join(path))
+    } else {
+        Err(format!("Path not allowed: {path}"))
+    }
+}
+
 fn mtime(path: &Path) -> Result<u64, String> {
     let modified = fs::metadata(path)
         .and_then(|m| m.modified())
@@ -95,6 +107,12 @@ pub async fn list_dirs(path: String) -> Result<Vec<String>, String> {
 #[tauri::command]
 pub async fn read_file(root: String, path: String) -> Result<String, String> {
     fs::read_to_string(resolve(&root, &path)?).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn read_asset(root: String, path: String) -> Result<tauri::ipc::Response, String> {
+    let bytes = fs::read(resolve_asset(&root, &path)?).map_err(|e| e.to_string())?;
+    Ok(tauri::ipc::Response::new(bytes))
 }
 
 #[tauri::command]
@@ -179,6 +197,14 @@ mod tests {
         let listed = tauri::async_runtime::block_on(list_dirs(dir.to_string_lossy().into_owned()));
         assert_eq!(listed.unwrap(), ["Alpha", "beta"]);
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn reaches_only_assets_as_attachments() {
+        assert!(resolve_asset("/g", "assets/a.png").is_ok());
+        assert!(resolve_asset("/g", "assets/../pages/a.md").is_err());
+        assert!(resolve_asset("/g", "pages/a.md").is_err());
+        assert!(resolve_asset("/g", "/etc/passwd").is_err());
     }
 
     #[test]

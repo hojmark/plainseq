@@ -1,3 +1,4 @@
+import { assetPath, imageType } from "../src/core/assets";
 import { describe, expect, it } from "vitest";
 import { Graph } from "../src/core/graph";
 import { fileFromTitle, formatDay, parseDay, readConfig, titleFromFile } from "../src/core/names";
@@ -178,4 +179,14 @@ describe("graph", () => {
     expect(await storage.read("pages/Anna.md")).toBe("- synced\n");
     expect(serialize(graph.doc(graph.page("Anna")))).toBe("- synced\n");
   });
+});
+
+it("only files in assets are pictures of the graph", () => {
+  expect(assetPath("../assets/a%20b.png")).toBe("assets/a b.png");
+  expect(assetPath("assets/100%.png")).toBe("assets/100%.png");
+  for (const url of ["../pages/a.md", "../assets/../a.png", "../assets/%2e%2e/a.png", "/home/a.png", "assets/"]) {
+    expect(assetPath(url)).toBeNull();
+  }
+  expect(imageType("a.JPG")).toBe("image/jpeg");
+  expect(imageType("a.pdf")).toBeUndefined();
 });

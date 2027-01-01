@@ -31,6 +31,10 @@ async function open(page: Page, delay = 0, title = "Test") {
             if (cmd === "list_files")
               return Object.keys(state.files).map((path) => ({ path, mtime: state.versions[path] ?? 0 }));
             if (cmd === "read_file") return state.files[a.path];
+            if (cmd === "read_asset") {
+              if (!(a.path in state.files)) throw "No such file";
+              return new TextEncoder().encode(state.files[a.path]).buffer;
+            }
             if (cmd === "write_file") {
               await new Promise((resolve) => setTimeout(resolve, delay));
               if ((state.files[a.path] ?? null) !== a.expected) throw "conflict";
@@ -465,4 +469,23 @@ test("syntax that is not rendered is shown as written", async ({ page }) => {
   await editor(page).fill(text);
   await editor(page).press("Escape");
   await expect(block(page, "end")).toHaveText(text);
+});
+
+test("pictures are shown at their size, enlarged on click, and missing ones are named", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    (window as any).state.files["assets/a b.svg"] = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"/>';
+  });
+  await block(page, "last").click();
+  await editor(page).fill("![one](../assets/a%20b.svg){:height 30, :width 60} ![two](../assets/none.png)");
+  await editor(page).press("Escape");
+  const picture = page.getByRole("img", { name: "one" });
+  await expect(picture).toHaveJSProperty("naturalWidth", 40);
+  await expect(picture).toHaveCSS("width", "60px");
+  await expect(page.getByText("Picture not found: assets/none.png")).toBeVisible();
+  await picture.click();
+  await expect(page.locator(".lightbox img")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".lightbox")).toHaveCount(0);
+  await expect(editor(page)).toHaveCount(0);
 });

@@ -83,8 +83,8 @@ in part. The Markdown files are left as they are unless you edit them.
 
 ## Markdown and rendering
 
-- Images
 - Audio, video and PDF embeds
+- Pictures on the web over plain `http://`, or outside the graph's `assets/` folder
 - Tables
 - Lists inside a block (`*`, `+` and numbered)
 - Numbered block lists (`logseq.order-list-type::`)

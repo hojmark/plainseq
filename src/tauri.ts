@@ -12,6 +12,10 @@ export class TauriStorage implements Storage {
     return invoke<string>("read_file", { root: this.root, path });
   }
 
+  async readAsset(path: string) {
+    return new Uint8Array(await invoke<ArrayBuffer>("read_asset", { root: this.root, path }));
+  }
+
   async write(path: string, expected: string | null, content: string) {
     try {
       return await invoke<number>("write_file", { root: this.root, path, expected, content });

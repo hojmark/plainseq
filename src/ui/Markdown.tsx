@@ -2,8 +2,11 @@ import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import hljs from "highlight.js";
 import { Fragment, useMemo, type ReactNode } from "react";
+import { assetPath, imageType } from "../core/assets";
 import { parse, tagName, type Item, type Node } from "../core/parse";
 import { isTask, openMarkers, switches, timeSpent, type TaskChange } from "../core/tasks";
+
+import { Picture } from "./Picture";
 
 type Open = (title: string) => void;
 type Change = (change: TaskChange) => void;
@@ -128,6 +131,19 @@ function inline(nodes: any[], open: Open): ReactNode[] {
       case "Link": {
         const [kind, target] = value.url;
         const label = value.label.length && value.label.some((n: Node) => n[1]) ? inline(value.label, open) : null;
+        if (value.full_text.startsWith("!")) {
+          const path = kind === "Search" ? assetPath(target) : null;
+          const source =
+            path && imageType(path)
+              ? { path }
+              : kind === "Complex" && target.protocol === "https"
+                ? { url: `https://${target.link.replace(/^\/\//, "")}` }
+                : null;
+          if (source) {
+            const alt = value.label.map((n: Node) => n[1]).join("");
+            return <Picture key={i} source={source} alt={alt} metadata={value.metadata} />;
+          }
+        }
         if (kind === "Page_ref") return <PageLink key={i} title={target} label={label ?? target} open={open} bracketed={!label} />;
         if (kind === "Complex" && /^(https?|mailto)$/.test(target.protocol) && !value.full_text.startsWith("!")) {
           const href = /^[a-z]+:/i.exec(value.full_text)

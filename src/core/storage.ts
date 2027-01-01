@@ -13,6 +13,8 @@ export class ConflictError extends Error {
 export interface Storage {
   list(): Promise<FileInfo[]>;
   read(path: string): Promise<string>;
+  /** A file in `assets/`. */
+  readAsset(path: string): Promise<Uint8Array>;
   /** Fails with ConflictError unless the file still contains `expected` (null: does not exist). */
   write(path: string, expected: string | null, content: string): Promise<number>;
 }
@@ -31,13 +33,17 @@ export class MemoryStorage implements Storage {
   }
 
   async list() {
-    return [...this.files].map(([path, { mtime }]) => ({ path, mtime }));
+    return [...this.files].filter(([path]) => !path.startsWith("assets/")).map(([path, { mtime }]) => ({ path, mtime }));
   }
 
   async read(path: string) {
     const file = this.files.get(path);
     if (!file) throw new Error(`No such file: ${path}`);
     return file.content;
+  }
+
+  async readAsset(path: string) {
+    return new TextEncoder().encode(await this.read(path));
   }
 
   async write(path: string, expected: string | null, content: string) {
