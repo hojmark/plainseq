@@ -1,12 +1,11 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { IconCheck, IconCopy, IconExternalLink, IconFile, IconFolderArrowRight, IconMusic, IconPlayerPlay, IconTrash } from "@tabler/icons-react";
+import { IconExternalLink, IconFile, IconFolderArrowRight, IconMusic, IconPlayerPlay, IconTrash } from "@tabler/icons-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { assetType } from "../core/assets";
+import { assetType, pdfOf } from "../core/assets";
 import type { Graph } from "../core/graph";
 import type { AssetInfo } from "../core/storage";
-import { png } from "./GraphImage";
 import { isAndroid } from "./graphs";
 
 const pageSize = 60;
@@ -54,7 +53,7 @@ function useSeen() {
   return { ref, seen };
 }
 
-function Preview({ graph, asset, image }: { graph: Graph; asset: AssetInfo; image: React.RefObject<HTMLImageElement | null> }) {
+function Preview({ graph, asset }: { graph: Graph; asset: AssetInfo }) {
   const { kind } = assetType(asset.path);
   const { ref, seen } = useSeen();
   // Audio and video can be large, so they wait to be asked for.
@@ -80,7 +79,7 @@ function Preview({ graph, asset, image }: { graph: Graph; asset: AssetInfo; imag
   }, [large]);
 
   const content = () => {
-    if (kind === "image" && url) return <img ref={image} src={url} alt={asset.path} onClick={() => setLarge(true)} />;
+    if (kind === "image" && url) return <img src={url} alt={asset.path} onClick={() => setLarge(true)} />;
     if (kind === "audio" && url) return <audio src={url} controls autoPlay />;
     if (kind === "video" && url) return <video src={url} controls autoPlay />;
     if (kind === "audio" || kind === "video") {
@@ -114,35 +113,20 @@ interface CardProps {
   folder: string;
   asset: AssetInfo;
   uses: { path: string; title: string | null }[];
+  /** The PDF that this is a highlighted area of. */
+  pdf: string | null;
   open: (title: string) => void;
   recycle: () => void;
   failed: Failed;
 }
 
-function Card({ graph, folder, asset, uses, open, recycle, failed }: CardProps) {
+function Card({ graph, folder, asset, uses, pdf, open, recycle, failed }: CardProps) {
   const name = asset.path.slice("assets/".length);
-  const { kind } = assetType(asset.path);
-  const image = useRef<HTMLImageElement>(null);
-  const [copied, setCopied] = useState(false);
   const desktop = isTauri() && !isAndroid();
-
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(timer);
-  }, [copied]);
-
-  const copy = () => {
-    if (!image.current) return;
-    navigator.clipboard.write([new ClipboardItem({ "image/png": png(image.current) })]).then(
-      () => setCopied(true),
-      (error) => failed(`Could not copy the image: ${error.message}`),
-    );
-  };
 
   return (
     <li className="asset" aria-label={name}>
-      <Preview graph={graph} asset={asset} image={image} />
+      <Preview graph={graph} asset={asset} />
       <div className="name" title={name}>
         {name}
       </div>
@@ -165,10 +149,10 @@ function Card({ graph, folder, asset, uses, open, recycle, failed }: CardProps) 
                 <span key={path}>{path}</span>
               ),
             )
-          : "Unused"}
+          : pdf ? `Highlight of ${pdf.slice("assets/".length)}` : "Unused"}
       </small>
       <div className="actions">
-        {desktop && kind !== "image" && (
+        {desktop && (
           <button
             className="icon"
             aria-label="Open in default app"
@@ -188,16 +172,11 @@ function Card({ graph, folder, asset, uses, open, recycle, failed }: CardProps) 
             <IconFolderArrowRight size={18} />
           </button>
         )}
-        {kind === "image" && (
-          <button className="icon" aria-label="Copy image" title={copied ? "Copied" : "Copy image"} onClick={copy}>
-            {copied ? <IconCheck size={18} /> : <IconCopy size={18} />}
-          </button>
-        )}
         <button
           className="icon"
           aria-label="Delete file"
-          title={uses.length ? "Used files cannot be deleted" : "Move to logseq/.recycle"}
-          disabled={uses.length > 0}
+          title={pdf ? "Deleted along with its PDF" : uses.length ? "Used files cannot be deleted" : "Move to logseq/.recycle"}
+          disabled={!!pdf || uses.length > 0}
           onClick={recycle}
         >
           <IconTrash size={18} />
@@ -243,7 +222,15 @@ export function Assets({ graph, folder, open, failed }: Props) {
   if (!assets) return null;
   const uses = graph.assetUses(assets.map((a) => a.path));
   const needle = query.trim().normalize("NFC").toLowerCase();
-  const found = assets.filter((a) => a.path.slice(7).normalize("NFC").toLowerCase().includes(needle) && !(unused && uses.get(a.path)!.length));
+  const paths = assets.map((a) => a.path);
+  const pdfs = new Map(paths.map((path) => [path, pdfOf(path, paths)]));
+  const found = assets.filter(
+    (a) =>
+      // A PDF's highlights are part of it, not a file to look at.
+      !(pdfs.get(a.path) && a.path.endsWith(".edn")) &&
+      a.path.slice(7).normalize("NFC").toLowerCase().includes(needle) &&
+      !(unused && (uses.get(a.path)!.length || pdfs.get(a.path))),
+  );
 
   const recycle = async (path: string) => {
     setDeleting(null);
@@ -260,11 +247,12 @@ export function Assets({ graph, folder, open, failed }: Props) {
     <div className="assets">
       <div className="filters">
         <input type="search" aria-label="Search assets" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
+        {/* Before the checkbox, which would otherwise move as the number changes. */}
+        <small>{found.length === 1 ? "1 file" : `${found.length} files`}</small>
         <label>
           <input type="checkbox" checked={unused} onChange={(e) => setUnused(e.target.checked)} />
           Unused
         </label>
-        <small>{found.length === 1 ? "1 file" : `${found.length} files`}</small>
       </div>
       <ul>
         {found.slice(0, shown).map((asset) => (
@@ -274,6 +262,7 @@ export function Assets({ graph, folder, open, failed }: Props) {
             folder={folder}
             asset={asset}
             uses={uses.get(asset.path)!}
+            pdf={pdfs.get(asset.path)!}
             open={open}
             recycle={() => setDeleting(asset.path)}
             failed={failed}
@@ -284,7 +273,10 @@ export function Assets({ graph, folder, open, failed }: Props) {
       {deleting && (
         <div className="overlay" onClick={() => setDeleting(null)}>
           <div className="modal confirm" role="dialog" aria-label="Delete file" onClick={(e) => e.stopPropagation()}>
-            <p>Move {deleting.slice(7)} to logseq/.recycle?</p>
+            <p>
+              Move {deleting.slice(7)}
+              {paths.some((path) => pdfs.get(path) === deleting) && " and its highlights"} to logseq/.recycle?
+            </p>
             <div className="actions">
               <button onClick={() => setDeleting(null)}>Cancel</button>
               <button autoFocus onClick={() => void recycle(deleting)}>

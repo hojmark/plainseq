@@ -41,6 +41,8 @@ These protect the user's notes. Keep them true and tested.
 - A page without a file never writes into a file that belongs to another page.
 - Editor saves go through `Graph.update`'s queue. Overlapping autosave, Enter and Tab are a known source of
   bugs, so test them with slow writes.
+- Text inserted before `![` must not touch the word before it: `mldoc` then reads the `!` as text, and the image
+  shows as a link.
 
 ## Commands
 
@@ -105,6 +107,9 @@ made with the release workflow's `VITE_RELEASE` and `VITE_REPOSITORY` variables;
   name as part of the product's name, or its logo.
 - The license is AGPL-3.0; keep `LICENSE` as it is.
 - Comment only what is not obvious from the code.
+- Never use the engine's own checkbox look, as it can draw the check mark off centre in the app. One rule in
+  `styles.css` styles all checkboxes; do not override its size or mark. Browser tests and screenshots in Chrome do
+  not show this, so check in the built app.
 - The journal in `sample/` always shows all currently supported functionality. Update it when adding functionality.
 - When adding a feature, also add the relevant Logseq OG keyboard shortcuts, with the same ids and bindings. Look
   them up in `src/main/frontend/modules/shortcut/config.cljs` in [Logseq OG](https://github.com/logseq/og). All

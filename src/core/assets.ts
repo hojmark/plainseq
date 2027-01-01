@@ -31,6 +31,15 @@ export function assetType(path: string): { kind: "image" | "audio" | "video" | "
   return { kind: textTypes.test(path) ? "text" : "other" };
 }
 
+/**
+ * For what Logseq keeps for a PDF, the PDF's path: its highlights in `name.edn`, and pictures of
+ * highlighted areas in `name/`. Null for other files.
+ */
+export function pdfOf(path: string, all: string[]): string | null {
+  const stem = /^(.*)\.edn$/.exec(path)?.[1] ?? /^(assets\/.+)\/[^/]+\.(png|jpe?g)$/i.exec(path)?.[1];
+  return (stem && all.find((other) => other.slice(0, -4) === stem && /\.pdf$/i.test(other))) || null;
+}
+
 /** The file in `assets/` that a link in a page or journal points to, or null if it points elsewhere. */
 export function assetPath(url: string): string | null {
   let decoded = url;

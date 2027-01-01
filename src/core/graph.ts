@@ -1,3 +1,4 @@
+import { pdfOf } from "./assets";
 import { ednGet, ednSet } from "./edn";
 import { pageProperties, shownText, parseDoc, serialize, type Doc } from "./outline";
 import { fileFromTitle, formatDay, parseDay, readConfig, titleFromFile, type Config } from "./names";
@@ -155,18 +156,24 @@ export class Graph {
 
   /**
    * Moves a file in `assets/` to the recycle folder, unless a page or journal still names it. Returns
-   * the path of one that does, or null once the file is moved.
+   * the path of one that does, or null once the file is moved. A PDF's highlights go with it.
    */
   recycleAsset(path: string): Promise<string | null> {
     return this.enqueue(async () => {
-      const name = fileName(path);
       // Read again where changed on disk. Failing to read a file keeps the attachment.
+      const texts: { path: string; text: string }[] = [];
       for (const file of await this.storage.list()) {
         const known = this.files.get(file.path);
         const text = known?.mtime === file.mtime ? known.text : await this.storage.read(file.path);
-        if (plain(text).includes(name)) return file.path;
+        texts.push({ path: file.path, text: plain(text) });
       }
-      await this.storage.recycleAsset(path);
+      const user = (asset: string) => texts.find(({ text }) => text.includes(fileName(asset)))?.path;
+      const used = user(path);
+      if (used) return used;
+      const all = (await this.storage.listAssets()).map((asset) => asset.path);
+      const kept = all.filter((other) => pdfOf(other, all) === path && !user(other));
+      // The PDF first, so that a failure never leaves it without its highlights.
+      for (const file of [path, ...kept]) await this.storage.recycleAsset(file);
       return null;
     });
   }

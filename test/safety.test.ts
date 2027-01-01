@@ -430,6 +430,19 @@ describe("recycling an attachment", () => {
     expect(await graph.recycleAsset("assets/a b.png")).toBe("journals/2026_01_01.md");
   });
 
+  it("moves a PDF's highlights along with it, and nothing else", async () => {
+    const files = { "assets/b.pdf": "pdf", "assets/b.edn": "{}", "assets/b/1_x.png": "area", "assets/b/used.png": "area", "assets/c.edn": "{}" };
+    const { storage, graph } = await open({ ...files, "pages/x.md": "- ![](../assets/b/used.png)\n" });
+    expect(await graph.recycleAsset("assets/b.pdf")).toBeNull();
+    expect([...storage.recycled.keys()].sort()).toEqual(["assets_b.edn", "assets_b.pdf", "assets_b_1_x.png"]);
+  });
+
+  it("keeps the highlights of a PDF that is in use", async () => {
+    const { storage, graph } = await open({ "assets/b.pdf": "pdf", "assets/b.edn": "{}", "pages/hls__b.md": "file-path:: ../assets/b.pdf\n" });
+    expect(await graph.recycleAsset("assets/b.pdf")).toBe("pages/hls__b.md");
+    expect(storage.recycled.size).toBe(0);
+  });
+
   it("moves an unused one aside", async () => {
     const { storage, graph } = await open({ "pages/x.md": "- a\n" });
     expect(await graph.recycleAsset("assets/a b.png")).toBeNull();
