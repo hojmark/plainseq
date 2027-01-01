@@ -34,12 +34,6 @@ class MainActivity : TauriActivity() {
     fun canUpdate() = updater.available()
 
     @JavascriptInterface
-    fun canInstall() = updater.allowed()
-
-    @JavascriptInterface
-    fun allowInstall() = runOnUiThread { updater.openPermissionSettings() }
-
-    @JavascriptInterface
     fun checkForUpdate() {
       updater.check()
     }

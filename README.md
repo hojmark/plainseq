@@ -37,9 +37,9 @@ This adds Plainseq to your applications menu. Run it again to update.
 
 Download the APK from the [latest release](https://github.com/hojmark/plainseq/releases/latest).
 
-To update from within the app, turn on **In-app updates** in the settings and allow Plainseq to install apps.
-It then looks for a new release on GitHub at most once a day, and asks before installing it. This is off by
-default.
+To update from within the app, turn on **Check for updates** in the settings. It then looks for a new release on
+GitHub at most once a day. This is off by default. When you install an update, Android asks you to allow Plainseq to
+install apps.
 
 ## 🌟 Features
 

@@ -1,23 +1,53 @@
-import { useEffect, useState } from "react";
+import { IconCheck, IconCircleFilled, IconLoader2, IconX } from "@tabler/icons-react";
+import { useState } from "react";
 import { checkForUpdate, downloadUpdate, installUpdate, setUpdates, updatesOn, useUpdate } from "./update";
+
+const icons = {
+  current: <IconCheck className="status current" role="img" aria-label="Up to date" />,
+  waiting: <IconCircleFilled className="status waiting" role="img" aria-label="Update available" />,
+  busy: <IconLoader2 className="status busy" role="img" aria-label="Working" />,
+  failed: <IconX className="status failed" role="img" aria-label="Failed" />,
+};
 
 function Action() {
   const status = useUpdate();
   switch (status.state) {
     case "available":
-      return <button onClick={() => void downloadUpdate(status.version)}>Update to {status.version}</button>;
-    case "downloading":
-      return <span>Downloading {status.version}…</span>;
     case "ready":
-      return <button onClick={() => void installUpdate()}>Install {status.version}</button>;
+      return (
+        <>
+          {icons.waiting}
+          {status.state === "available" ? (
+            <button onClick={() => void downloadUpdate(status.version)}>Update to {status.version}</button>
+          ) : (
+            <button onClick={() => void installUpdate()}>Install {status.version}</button>
+          )}
+        </>
+      );
+    case "downloading":
     case "checking":
-      return <span>Checking…</span>;
+      return (
+        <>
+          {icons.busy}
+          <span>{"version" in status ? `Downloading ${status.version}…` : "Checking…"}</span>
+        </>
+      );
     default:
       return (
         <>
           <button onClick={() => void checkForUpdate()}>Check now</button>
-          {status.state === "current" && <span>Up to date</span>}
-          {status.state === "failed" && <span>Update failed: {status.message}</span>}
+          {status.state === "current" && (
+            <>
+              {icons.current}
+              <span>Up to date</span>
+            </>
+          )}
+          {status.state === "failed" && (
+            <>
+              {icons.failed}
+              <span>Update failed: {status.message}</span>
+            </>
+          )}
         </>
       );
   }
@@ -26,30 +56,19 @@ function Action() {
 export function UpdateSettings() {
   const [on, setOn] = useState(updatesOn);
 
-  // The permission is given or taken away in Android's settings.
-  useEffect(() => {
-    const read = () => setOn(updatesOn());
-    window.addEventListener("focus", read);
-    document.addEventListener("visibilitychange", read);
-    return () => {
-      window.removeEventListener("focus", read);
-      document.removeEventListener("visibilitychange", read);
-    };
-  }, []);
-
   return (
     <>
       <label>
-        <span>In-app updates</span>
+        <span>Check for updates</span>
         <input
           type="checkbox"
           checked={on}
           onChange={(e) => {
             setUpdates(e.target.checked);
-            setOn(updatesOn());
+            setOn(e.target.checked);
           }}
         />
-        <small>Checks GitHub daily. Needs permission to install apps.</small>
+        <small>Looks for a new release on GitHub daily.</small>
       </label>
       {on && (
         <div className="row">
@@ -65,11 +84,12 @@ export function UpdateSettings() {
 export function UpdateNotice() {
   const status = useUpdate();
   const [dismissed, setDismissed] = useState("");
-  if (!("version" in status) || status.version === dismissed) return null;
+  const version = "version" in status ? status.version : undefined;
+  if (!version || version === dismissed) return null;
   return (
     <div className="update" role="status">
       <Action />
-      <button onClick={() => setDismissed(status.version)}>Later</button>
+      <button onClick={() => setDismissed(version)}>Later</button>
     </div>
   );
 }

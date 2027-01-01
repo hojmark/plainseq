@@ -3,11 +3,11 @@ import { devices, expect, test, type Page } from "@playwright/test";
 // In-app updates, with a stand-in for the Android side.
 test.use({ ...devices["Pixel 7"], channel: "chrome" });
 
-async function open(page: Page, { allowed = false, on = false } = {}) {
+async function open(page: Page, { on = false, latest = "1.0.0-beta.2", error = "" } = {}) {
   await page.addInitScript(
-    ({ allowed, on }) => {
+    ({ on, latest, error }) => {
       const calls: string[] = [];
-      const device = { allowed, calls };
+      const device = { calls };
       const answer = (step: string, detail: object) =>
         setTimeout(() => window.dispatchEvent(new CustomEvent(`update:${step}`, { detail })));
       if (on) localStorage.setItem("updates", "true");
@@ -24,15 +24,13 @@ async function open(page: Page, { allowed = false, on = false } = {}) {
         PlainseqAndroid: {
           setBarColor() {},
           canUpdate: () => true,
-          canInstall: () => device.allowed,
-          allowInstall: () => calls.push("allow"),
-          checkForUpdate: () => (calls.push("check"), answer("check", { version: "1.0.0-beta.2" })),
+          checkForUpdate: () => (calls.push("check"), answer("check", error ? { error } : { version: latest })),
           downloadUpdate: (version: string) => (calls.push(`download ${version}`), answer("download", {})),
           installUpdate: () => calls.push("install"),
         },
       });
     },
-    { allowed, on },
+    { on, latest, error },
   );
   await page.goto("/");
   await page.getByRole("button", { name: "Add graph folder" }).click();
@@ -41,24 +39,28 @@ async function open(page: Page, { allowed = false, on = false } = {}) {
 
 const calls = (page: Page) => page.evaluate(() => (window as never as { device: { calls: string[] } }).device.calls);
 
-test("updates are off until turned on and allowed", async ({ page }) => {
-  await open(page);
+test("nothing is checked until turned on", async ({ page }) => {
+  await open(page, { latest: "1.0.0-beta.1" });
   await page.getByTitle("Settings").click();
-  const toggle = page.getByRole("checkbox", { name: /In-app updates/ });
+  const toggle = page.getByRole("checkbox", { name: /Check for updates/ });
   await expect(toggle).not.toBeChecked();
   expect(await calls(page)).toEqual([]);
-  await toggle.click();
-  await expect(toggle).not.toBeChecked();
-  expect(await calls(page)).toEqual(["allow"]);
-  await page.evaluate(() => {
-    (window as never as { device: { allowed: boolean } }).device.allowed = true;
-    window.dispatchEvent(new Event("focus"));
-  });
-  await expect(toggle).toBeChecked();
+  await toggle.check();
+  await page.getByRole("button", { name: "Check now" }).click();
+  await expect(page.getByRole("img", { name: "Working" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Up to date" })).toBeVisible();
+  expect(await calls(page)).toEqual(["check"]);
+});
+
+test("a failed check is marked", async ({ page }) => {
+  await open(page, { on: true, error: "GitHub answered 500" });
+  await page.getByTitle("Settings").click();
+  await expect(page.getByRole("img", { name: "Failed" })).toBeVisible();
+  await expect(page.getByText("GitHub answered 500")).toBeVisible();
 });
 
 test("a newer version is offered at start, downloaded and installed", async ({ page }) => {
-  await open(page, { allowed: true, on: true });
+  await open(page, { on: true });
   await page.getByRole("button", { name: "Update to 1.0.0-beta.2" }).click();
   await expect(page.getByRole("button", { name: "Install 1.0.0-beta.2" })).toBeVisible();
   expect(await calls(page)).toEqual(["check", "download 1.0.0-beta.2", "install"]);
@@ -68,16 +70,10 @@ test("a newer version is offered at start, downloaded and installed", async ({ p
 
 test("an app that stays open checks again after a day", async ({ page }) => {
   await page.clock.install();
-  await open(page, { allowed: true, on: true });
+  await open(page, { on: true });
   await page.clock.runFor("01:00");
   expect(await calls(page)).toEqual(["check"]);
   await page.clock.fastForward("23:00:00");
   await page.clock.runFor("02:00:00");
   expect(await calls(page)).toEqual(["check", "check"]);
-});
-
-test("nothing is checked without the permission", async ({ page }) => {
-  await open(page, { on: true });
-  await expect(page.getByTitle("Home")).toBeVisible();
-  expect(await calls(page)).toEqual([]);
 });

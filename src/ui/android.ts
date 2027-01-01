@@ -4,8 +4,6 @@ declare global {
     PlainseqAndroid?: {
       setBarColor(color: string, dark: boolean): void;
       canUpdate(): boolean;
-      canInstall(): boolean;
-      allowInstall(): void;
       checkForUpdate(): void;
       downloadUpdate(version: string): void;
       installUpdate(): void;

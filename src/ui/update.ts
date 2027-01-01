@@ -2,11 +2,11 @@ import { getVersion } from "@tauri-apps/api/app";
 import { useEffect, useSyncExternalStore } from "react";
 import { isNewer } from "../core/version";
 
-/** In-app updates on Android. Nothing is asked of the network unless they are turned on. */
+/** In-app updates on Android. Nothing is asked of the network unless checking for them is turned on. */
 export type Status =
   | { state: "idle" | "checking" | "current" }
   | { state: "available" | "downloading" | "ready"; version: string }
-  | { state: "failed"; message: string };
+  | { state: "failed"; message: string; version?: string };
 
 const day = 24 * 60 * 60 * 1000;
 const listeners = new Set<() => void>();
@@ -26,14 +26,11 @@ export const useUpdate = () => useSyncExternalStore(subscribe, () => status);
 
 export const canUpdate = () => window.PlainseqAndroid?.canUpdate?.() === true;
 
-/** Turned on here, and allowed in Android's settings. */
-export const updatesOn = () =>
-  canUpdate() && localStorage.getItem("updates") === "true" && window.PlainseqAndroid!.canInstall();
+export const updatesOn = () => canUpdate() && localStorage.getItem("updates") === "true";
 
 export function setUpdates(on: boolean) {
   localStorage.setItem("updates", String(on));
   if (!on) set({ state: "idle" });
-  else if (!window.PlainseqAndroid!.canInstall()) window.PlainseqAndroid!.allowInstall();
 }
 
 function request(step: "check" | "download", start: () => void) {
@@ -48,13 +45,24 @@ function request(step: "check" | "download", start: () => void) {
   });
 }
 
-const fail = (error: unknown) => set({ state: "failed", message: error instanceof Error ? error.message : String(error) });
+/** Keeps a quick answer from only flashing by. */
+async function atLeast<T>(promise: Promise<T>) {
+  const shown = new Promise((resolve) => setTimeout(resolve, 500));
+  try {
+    return await promise;
+  } finally {
+    await shown;
+  }
+}
+
+const fail = (error: unknown, version?: string) =>
+  set({ state: "failed", message: error instanceof Error ? error.message : String(error), version });
 
 export async function checkForUpdate() {
   if (["checking", "downloading", "ready"].includes(status.state)) return;
   set({ state: "checking" });
   try {
-    const { version } = await request("check", () => window.PlainseqAndroid!.checkForUpdate());
+    const { version } = await atLeast(request("check", () => window.PlainseqAndroid!.checkForUpdate()));
     localStorage.setItem("updateChecked", String(Date.now()));
     set(isNewer(version, await getVersion()) ? { state: "available", version } : { state: "current" });
   } catch (error) {
@@ -65,12 +73,12 @@ export async function checkForUpdate() {
 export async function downloadUpdate(version: string) {
   set({ state: "downloading", version });
   try {
-    await request("download", () => window.PlainseqAndroid!.downloadUpdate(version));
+    await atLeast(request("download", () => window.PlainseqAndroid!.downloadUpdate(version)));
     set({ state: "ready", version });
     // Android does not let an app in the background open the installer.
     if (document.visibilityState === "visible") await installUpdate();
   } catch (error) {
-    fail(error);
+    fail(error, version);
   }
 }
 

@@ -3,8 +3,6 @@ package me.hojmark.plainseq
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
-import android.provider.Settings
 import android.webkit.WebView
 import androidx.core.content.FileProvider
 import org.json.JSONObject
@@ -24,16 +22,6 @@ class Updater(private val activity: Activity, private val webView: WebView) {
 
   /** Only release builds, as no other build is signed with the key of the releases. */
   fun available() = repository.isNotEmpty()
-
-  /** Before Android 8 there is no permission per app, and the installer asks by itself. */
-  fun allowed() = Build.VERSION.SDK_INT < Build.VERSION_CODES.O || activity.packageManager.canRequestPackageInstalls()
-
-  fun openPermissionSettings() {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-    activity.startActivity(
-      Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}"))
-    )
-  }
 
   fun check() = run("check") {
     val release = fetch("https://api.github.com/repos/$repository/releases/latest") { it.reader().readText() }
@@ -65,7 +53,10 @@ class Updater(private val activity: Activity, private val webView: WebView) {
     JSONObject()
   }
 
-  /** Android asks the user to confirm, and checks that the signature matches the installed app. */
+  /**
+   * Android asks for permission to install if the app does not have it, asks the user to confirm, and checks that the
+   * signature matches the installed app.
+   */
   fun install() {
     val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", apk)
     activity.startActivity(
