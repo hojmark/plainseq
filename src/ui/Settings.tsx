@@ -49,8 +49,8 @@ export function Settings({ theme, setTheme, accent, setAccent, spacing, setSpaci
                 key={name}
                 role="radio"
                 aria-checked={name === accent}
-                aria-label={name}
-                title={name === "logseq" ? "Logseq classic" : name}
+                aria-label={name === "logseq" ? "Classic" : name}
+                title={name === "logseq" ? "Classic" : name}
                 style={{ background: swatch(name) }}
                 onClick={() => setAccent(name)}
               />
@@ -60,7 +60,7 @@ export function Settings({ theme, setTheme, accent, setAccent, spacing, setSpaci
         <label>
           <span>Journal spacing</span>
           <select value={spacing} onChange={(e) => setSpacing(e.target.value as Spacing)}>
-            <option value="logseq">Logseq</option>
+            <option value="logseq">Classic</option>
             <option value="compact">Compact</option>
           </select>
         </label>

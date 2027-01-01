@@ -274,11 +274,11 @@ test("an accent color changes the palette and is remembered", async ({ page }) =
   await page.locator(".sidebar").waitFor();
   expect(await background()).toBe(chosen);
   await page.getByTitle("Settings").click();
-  await page.getByRole("radio", { name: "logseq" }).click();
+  await page.getByRole("radio", { name: "Classic" }).click();
   expect(await background()).toBe(classic);
 });
 
-test("journal spacing is Logseq's unless compact is chosen, and is remembered", async ({ page }) => {
+test("journal spacing is classic unless compact is chosen, and is remembered", async ({ page }) => {
   await open(page);
   await page.getByTitle("Home").click();
   const height = async () => (await page.locator("section").first().boundingBox())!.height;
