@@ -46,7 +46,7 @@ install apps.
 - [x] Journals and pages
 - [x] Links, tags and linked mentions
 - [x] Text formatting, tables, lists, rules, quotes and code blocks with syntax highlighting
-- [x] Outline editing, selecting, copying, indenting and deleting blocks, pasting outlines, collapsing, with indent and outdent buttons on Android
+- [x] Outline editing, moving blocks, selecting, copying, indenting and deleting blocks, pasting outlines, collapsing, with indent and outdent buttons on Android
 - [x] Tasks
 - [x] Search
 - [x] Autocomplete for links and tags
@@ -55,7 +55,7 @@ install apps.
 - [x] Favorites from the graph's config and recent pages
 - [x] Multiple graphs and windows
 - [x] Light and dark themes, system sync and accent colors
-- [ ] Moving bullets
+- [ ] Dragging bullets
 - [ ] Other assets, such as PDFs and videos
 - [ ] Task queries, and picking scheduled and deadline dates
 - [ ] Block references and embeds

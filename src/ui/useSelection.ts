@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { extend, range, step, widen, type Span } from "../core/selection";
-import { indentRange, outdentRange, outlineText, removeRange, type Doc } from "../core/outline";
+import { indentRange, moveRange, outdentRange, outlineText, removeRange, type Doc } from "../core/outline";
 import { matches, type Overrides, type ShortcutId } from "./shortcuts";
 
 export interface Selection extends Span {
@@ -75,6 +75,18 @@ export function useSelection({ container, shortcuts, hidden, edit, write, remove
     if (!(await write(doc, next))) select(null);
   };
 
+  const moveBlocks = async (by: -1 | 1) => {
+    const selected = current.current;
+    if (!selected) return;
+    const { doc, anchor, head } = selected;
+    const [from, end] = range(doc.blocks, selected);
+    const moved = moveRange(doc, from, end, by);
+    if (!moved) return;
+    const offset = moved.from - from;
+    select({ doc: moved.doc, anchor: anchor + offset, head: head + offset });
+    if (!(await write(doc, moved.doc))) select(null);
+  };
+
   const onKeyDown = (e: React.KeyboardEvent) => {
     const selected = current.current;
     if (!selected || e.target !== container.current) return;
@@ -87,7 +99,9 @@ export function useSelection({ container, shortcuts, hidden, edit, write, remove
       move({ anchor: to, head: to });
     };
 
-    if (is("editor/select-up") || is("editor/select-block-up")) move(extend(doc.blocks, hidden(doc), selected, -1));
+    if (is("editor/move-block-up")) void moveBlocks(-1);
+    else if (is("editor/move-block-down")) void moveBlocks(1);
+    else if (is("editor/select-up") || is("editor/select-block-up")) move(extend(doc.blocks, hidden(doc), selected, -1));
     else if (is("editor/select-down") || is("editor/select-block-down")) move(extend(doc.blocks, hidden(doc), selected, 1));
     else if (is("editor/up")) single(-1);
     else if (is("editor/down")) single(1);
@@ -132,6 +146,7 @@ export function useSelection({ container, shortcuts, hidden, edit, write, remove
     onKeyDown,
     mouse,
     shift: (back: boolean) => void shift(back),
+    move: (by: -1 | 1) => void moveBlocks(by),
     copy: () => current.current && void copy(current.current),
     cut: () => void cut(),
     remove: () => void remove(),

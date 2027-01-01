@@ -8,7 +8,6 @@ in part. The Markdown files are left as they are unless you edit them.
 ## Outline and blocks
 
 - Zooming into a block, with breadcrumbs
-- Moving blocks up and down
 - Drag and drop of blocks
 - Undo and redo across blocks
 - Joining a block with the previous one using Backspace or Delete

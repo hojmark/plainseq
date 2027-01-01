@@ -23,6 +23,8 @@ const defaults = {
   "editor/select-block-down": "alt+down",
   "editor/select-parent": "mod+a",
   "editor/select-all-blocks": "mod+shift+a",
+  "editor/move-block-up": "alt+shift+up",
+  "editor/move-block-down": "alt+shift+down",
   "editor/open-edit": "enter",
   "editor/delete-selection": ["backspace", "delete"],
   "editor/copy": "mod+c",

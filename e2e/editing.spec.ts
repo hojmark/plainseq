@@ -916,3 +916,19 @@ for (const delay of [0, 300]) {
     await saved(page, page1);
   });
 }
+
+for (const delay of [0, 300]) {
+  test(`blocks move up and down, edited or selected, with ${delay} ms writes`, async ({ page }) => {
+    await open(page, delay);
+    const first = "- first\n  id:: 1\n";
+    const second = "- second\n\t- child\n";
+    await block(page, "second").click();
+    await press(page, "Alt+Shift+ArrowUp");
+    await saved(page, page1.replace(first + second, second + first));
+    await expect(editor(page)).toHaveValue("second");
+    await expect(editor(page)).toBeFocused();
+    await press(page, "Escape", "Alt+Shift+ArrowDown");
+    await saved(page, page1);
+    await expect(selected(page)).toHaveText(["second", "child"]);
+  });
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Graph } from "../src/core/graph";
 import { readConfig } from "../src/core/names";
-import { append, body, changeTask, depths, indent, outdent, parseDoc, paste, pastedBlocks, remove, removeLink, serialize, setBody, split, hasChildren, isCollapsed, setAllCollapsed, setCollapsed, type Doc, outlineText, removeRange, subtreeEnd, indentRange, outdentRange } from "../src/core/outline";
+import { append, body, changeTask, depths, indent, outdent, parseDoc, paste, pastedBlocks, remove, removeLink, serialize, setBody, split, hasChildren, isCollapsed, setAllCollapsed, setCollapsed, type Doc, outlineText, removeRange, subtreeEnd, indentRange, outdentRange, moveRange } from "../src/core/outline";
 import { MemoryStorage } from "../src/core/storage";
 import { fixtures } from "./fixtures";
 
@@ -79,6 +79,23 @@ describe.each(Object.entries(fixtures))("%s", (_, text) => {
       expect(next.blocks.length).toBe(doc.blocks.length);
       expect(before(next, i)).toBe(before(open, i));
       expect(raws(next).slice(end)).toEqual(raws(open).slice(end));
+    }
+  });
+
+  it.each(each)("moving block %i keeps every line, and moving it back restores the file", (i) => {
+    const open = setAllCollapsed(doc, false);
+    const end = subtreeEnd(depth, i);
+    // Apart from indentation and which block ends the file without a newline.
+    const sorted = (d: Doc) => serialize(d).split(/\r?\n/).map((line) => line.trimStart()).sort();
+    for (const by of [-1, 1] as const) {
+      const moved = moveRange(open, i, end, by);
+      if (!moved) continue;
+      expect(sorted(moved.doc).filter(Boolean)).toEqual(sorted(open).filter(Boolean));
+      expect(moved.doc.preamble).toBe(open.preamble);
+      expect(moved.doc.blocks.length).toBe(open.blocks.length);
+      const back = moveRange(moved.doc, moved.from, moved.from + (end - i), by < 0 ? 1 : -1)!;
+      expect(back.from).toBe(i);
+      expect(content(serialize(back.doc))).toEqual(content(serialize(open)));
     }
   });
 

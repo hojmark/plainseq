@@ -19,6 +19,7 @@ import {
   hiddenBlocks,
   indent,
   isCollapsed,
+  moveRange,
   outdent,
   paste,
   pastedBlocks,
@@ -28,6 +29,7 @@ import {
   setBody,
   setCollapsed,
   split,
+  subtreeEnd,
   type Doc,
 } from "../core/outline";
 import { ConflictError } from "../core/storage";
@@ -292,6 +294,23 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     else move(back ? outdent : indent);
   };
 
+  /** Moves the edited block past a neighbour, keeping the editor on it. */
+  const reorder = (by: -1 | 1) => {
+    if (!current.current) return;
+    const { state, cursor } = settle(current.current, textarea.current?.selectionStart);
+    let index = state.index;
+    void structural(
+      state,
+      (d) => {
+        const moved = moveRange(d, state.index, subtreeEnd(depths(d.blocks), state.index), by);
+        if (!moved) return d;
+        index = moved.from;
+        return moved.doc;
+      },
+      () => [index, cursor],
+    );
+  };
+
   const enter = (at: number) => {
     const { state, cursor } = settle(current.current!, at);
     let index = state.index;
@@ -549,6 +568,11 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
       if (wholeBlock) selectBlocks(state.index, state.index);
       else selectBlocks(0, doc.blocks.length - 1);
       return;
+    }
+
+    if (is("editor/move-block-up") || is("editor/move-block-down")) {
+      e.preventDefault();
+      return reorder(is("editor/move-block-up") ? -1 : 1);
     }
 
     const command = commands.find(([id]) => is(id))?.[1];

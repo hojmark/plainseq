@@ -475,3 +475,67 @@ export function outdentRange(doc: Doc, from: number, end: number): Doc {
   const last = tops[tops.length - 1];
   return subtreeEnd(depths(next.blocks), last) > subtreeEnd(depth, last) ? setCollapsed(next, last, false) : next;
 }
+
+// Where blocks go follows move-blocks-up-down in Logseq OG (github.com/logseq/og, AGPL-3.0):
+// src/main/frontend/modules/outliner/core.cljs. Modified in 2027.
+/**
+ * Moves the sibling blocks in `[from, end)`, with their children, past the sibling above or below.
+ * From the edge of their parent they go into the parent before or after it. Returns where they are
+ * now, or null if they cannot move.
+ */
+export function moveRange(doc: Doc, from: number, end: number, by: -1 | 1): { doc: Doc; from: number } | null {
+  const depth = depths(doc.blocks);
+  const level = depth[from];
+  const tops = topLevel(depth, from, end);
+  if (tops.some((i) => depth[i] !== level)) return null;
+  end = subtreeEnd(depth, tops[tops.length - 1]);
+
+  // The blocks in `[start, middle)` and `[middle, stop)` change places. `into` is a new parent.
+  let start = from;
+  let middle = from;
+  let stop = end;
+  let into: number | null = null;
+  if (by < 0) {
+    let above = from - 1;
+    while (above >= 0 && depth[above] > level) above--;
+    if (above < 0) return null;
+    start = above;
+    if (depth[above] < level) {
+      into = above - 1;
+      while (into >= 0 && depth[into] > depth[above]) into--;
+      if (into < 0 || depth[into] !== depth[above]) return null;
+    }
+  } else if (depth[end] === level) {
+    middle = end;
+    stop = subtreeEnd(depth, end);
+  } else {
+    const parent = ancestors(doc.blocks, from)[0];
+    if (parent === undefined || depth[end] !== depth[parent]) return null;
+    middle = end;
+    stop = end + 1;
+    into = end;
+  }
+
+  let blocks = doc.blocks;
+  if (into !== null) {
+    const child = hasChildren(depth, into) ? doc.blocks[into + 1].indent : doc.blocks[into].indent + "\t";
+    for (const i of tops) blocks = shifted(blocks, i, subtreeEnd(depth, i), child);
+  }
+  const ended = doc.blocks[doc.blocks.length - 1].raw.endsWith("\n");
+  blocks = [
+    ...blocks.slice(0, start),
+    ...blocks.slice(middle === from && by < 0 ? from : middle, by < 0 ? end : stop),
+    ...blocks.slice(start, by < 0 ? from : middle),
+    ...blocks.slice(by < 0 ? end : stop),
+  ].map((block) => (block.raw.endsWith("\n") ? block : withRaw(block, block.raw + doc.eol)));
+  if (!ended) {
+    const last = blocks[blocks.length - 1];
+    blocks[blocks.length - 1] = withRaw(last, last.raw.replace(/\r?\n$/, ""));
+  }
+  let next = rebuild(doc.preamble, blocks);
+  if (next.blocks.length !== doc.blocks.length) return null;
+  const now = by < 0 ? start : start + (stop - middle);
+  // The new parent is above them, and must not hide them.
+  if (into !== null) next = setCollapsed(next, by < 0 ? into : start, false);
+  return { doc: next, from: now };
+}
