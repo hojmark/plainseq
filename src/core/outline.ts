@@ -396,7 +396,8 @@ export function removeLink(doc: Doc, i: number, link: string, nth: number): Doc 
   return null;
 }
 
-const hasId = (block: Block) => hiddenLines(body(block).split("\n")).some(({ name }) => name === "id");
+/** Whether references may point to the block. */
+export const hasId = (block: Block) => hiddenLines(body(block).split("\n")).some(({ name }) => name === "id");
 
 /** Both ids may be referenced, and a joined block can only keep one. */
 export const idsClash = (doc: Doc, i: number, j: number): boolean => hasId(doc.blocks[i]) && hasId(doc.blocks[j]);

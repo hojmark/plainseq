@@ -1300,3 +1300,15 @@ test("a file that cannot be read is named", async ({ page }) => {
   });
   await expect(page.locator(".unreadable")).toContainText("Could not read pages/Other.md");
 });
+
+for (const delay of [0, 300]) {
+  test(`Backspace keeps an empty block that references may point to with ${delay} ms writes`, async ({ page }) => {
+    await open(page, delay);
+    await block(page, "first").click();
+    await editor(page).fill("");
+    await press(page, "Backspace");
+    await expect(page.locator(".error")).toContainText("Not removed");
+    await press(page, "Escape");
+    await saved(page, page1.replace("- first\n  id:: 1\n", "- id:: 1\n"));
+  });
+}

@@ -28,6 +28,7 @@ import {
   depths,
   fullText,
   hasChildren,
+  hasId,
   hiddenBlocks,
   hiddenSplices,
   idsClash,
@@ -554,11 +555,12 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     if (joined) {
       return void structural(state, (latest) => join(latest, i, j)?.doc ?? latest, () => [i, joined.cursor]);
     }
-    if (i >= 0 && j >= 0 && d.blocks[j] && idsClash(d, i, j)) {
-      if (state.draft) return failed("Not joined: both blocks have an id, and references to one would break");
+    if (i >= 0 && j >= 0 && d.blocks[j] && idsClash(d, i, j) && state.draft) {
+      return failed("Not joined: both blocks have an id, and references to one would break");
     }
-    // An empty block can always be removed.
+    // An empty block can always be removed, unless references may point to it.
     if (back && !state.draft && !hasChildren(depth, state.index)) {
+      if (hasId(d.blocks[state.index])) return failed("Not removed: the block has an id, and references to it would break");
       void structural(state, (latest) => remove(latest, state.index), () => [Math.max(i, 0), undefined]);
     }
   };
