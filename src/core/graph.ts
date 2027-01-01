@@ -528,17 +528,38 @@ export class Graph {
     );
   }
 
-  /** Pages whose title matches, best first. All of them for an empty query. */
-  matchingPages(query: string): Page[] {
+  /**
+   * Pages whose title matches, best first. All of them for an empty query. A page without a file that
+   * only block `typing.index` of page `typing.title` refers to is left out: it is still being typed.
+   */
+  matchingPages(query: string, typing?: { title: string; index: number }): Page[] {
     const needle = key(query.trim());
     const words = needle.split(/\s+/);
+    let elsewhere: Set<string> | undefined;
+    const exists = (page: Page) => {
+      if (!typing || page.path) return true;
+      elsewhere ??= this.refsOutside(typing.title, typing.index);
+      return elsewhere.has(key(page.title));
+    };
     return this.sorted()
       .flatMap((page) => {
         const score = needle ? rank(key(page.title), needle, words) : 0;
         return score === null ? [] : [{ page, score }];
       })
       .sort((a, b) => a.score - b.score)
-      .map(({ page }) => page);
+      .map(({ page }) => page)
+      .filter(exists);
+  }
+
+  /** The `key`s of what is referred to anywhere but in one block. */
+  private refsOutside(title: string, index: number): Set<string> {
+    const own = this.page(title).path;
+    const out = new Set<string>();
+    for (const [path, { doc }] of this.files) {
+      const refs = path === own ? [doc.preambleRefs, ...doc.blocks.filter((_, i) => i !== index).map((b) => b.refs)].flat() : doc.refs;
+      for (const ref of refs) out.add(key(ref));
+    }
+    return out;
   }
 
   search(query: string): { pages: Page[]; blocks: BlockMatch[] } {

@@ -1003,3 +1003,12 @@ it("says which files it could not read, until it can", async () => {
   expect(graph.unreadable()).toEqual([]);
   expect(graph.search("word").blocks).toHaveLength(1);
 });
+
+it("does not offer a page that only the block being typed refers to", async () => {
+  const graph = new Graph(new MemoryStorage({ "pages/a.md": "- [[typed]]\n- [[other]] [[both]]\n- [[both]]\n" }));
+  await graph.refresh();
+  const titles = (index: number) => graph.matchingPages("", { title: "a", index }).map((p) => p.title).sort();
+  expect(titles(0)).toEqual(["a", "both", "other"]);
+  expect(titles(1)).toEqual(["a", "both", "typed"]);
+  expect(graph.matchingPages("typed")).toHaveLength(1);
+});

@@ -298,7 +298,7 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
   const suggestions: Suggestion[] = [];
   if (completing && completing.from !== dismissed) {
     const query = completing.query.trim();
-    const pages = graph.matchingPages(query).slice(0, 10);
+    const pages = graph.matchingPages(query, { title, index: editing!.index }).slice(0, 10);
     suggestions.push(...pages.map((page) => ({ title: page.title })));
     if (query && !pages.some((page) => key(page.title) === key(query))) suggestions.push({ title: query, isNew: true });
   }

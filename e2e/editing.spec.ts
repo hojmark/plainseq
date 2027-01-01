@@ -1312,3 +1312,11 @@ for (const delay of [0, 300]) {
     await saved(page, page1.replace("- first\n  id:: 1\n", "- id:: 1\n"));
   });
 }
+
+test("a page being typed stays new after it is saved", async ({ page }) => {
+  await open(page);
+  await block(page, "last").click();
+  await page.keyboard.type(" [[brandnew");
+  await saved(page, page1.replace("- last", "- last [[brandnew]]"));
+  await expect(page.getByRole("option")).toHaveText("New page: brandnew");
+});
