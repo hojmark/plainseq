@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Graph } from "../src/core/graph";
 import { readConfig } from "../src/core/names";
-import { append, body, changeTask, depths, indent, outdent, parseDoc, remove, serialize, setBody, split, type Doc } from "../src/core/outline";
+import { append, body, changeTask, depths, indent, outdent, parseDoc, remove, serialize, setBody, split, hasChildren, isCollapsed, setAllCollapsed, setCollapsed, type Doc } from "../src/core/outline";
 import { MemoryStorage } from "../src/core/storage";
 import { fixtures } from "./fixtures";
 
@@ -46,6 +46,16 @@ describe.each(Object.entries(fixtures))("%s", (_, text) => {
     expect(trim(restored)).toBe(trim(text));
   });
 
+  it.each(each)("collapsing block %i adds one line, and expanding it restores the file", (i) => {
+    const open = setCollapsed(doc, i, false);
+    const next = setCollapsed(open, i, true);
+    expect(isCollapsed(next.blocks[i])).toBe(true);
+    expect(next.blocks.length).toBe(doc.blocks.length);
+    expect(lines(replaced(open, next, i)).length).toBe(lines(open.blocks[i].raw).length + 1);
+    expect(serialize(setCollapsed(next, i, false))).toBe(serialize(open));
+    if (!isCollapsed(doc.blocks[i])) expect(serialize(open)).toBe(text);
+  });
+
   it.each(each)("deleting block %i removes exactly its lines", (i) => {
     expect(serialize(remove(doc, i))).toBe(before(doc, i) + after(doc, i));
   });
@@ -57,9 +67,11 @@ describe.each(Object.entries(fixtures))("%s", (_, text) => {
       // Splitting inside a surrogate pair is impossible in the editor.
       if (/[\uDC00-\uDFFF]/.test(draft[cursor] ?? "")) continue;
       const result = split(doc, i, draft, cursor);
-      const middle = replaced(doc, result.doc, i);
+      // The new block of a collapsed one goes after its children, so more than block `i` is compared.
+      const collapsed = isCollapsed(doc.blocks[i]) && hasChildren(depth, i);
+      const middle = collapsed ? serialize(result.doc) : replaced(doc, result.doc, i);
       // Apart from whitespace, the only addition is the new bullet.
-      expect(visible(middle)).toBe(visible(`${doc.blocks[i].raw}-`));
+      expect(visible(middle)).toBe(visible(`${collapsed ? text : doc.blocks[i].raw}-`));
     }
   });
 
@@ -73,17 +85,20 @@ describe.each(Object.entries(fixtures))("%s", (_, text) => {
   });
 
   it.each(each)("indenting and outdenting block %i only changes leading whitespace", (i) => {
+    // Opening a collapsed block is tested on its own.
+    const open = setAllCollapsed(doc, false);
+    const opened = serialize(open);
     let end = i + 1;
     while (end < depth.length && depth[end] > depth[i]) end++;
     for (const operation of [indent, outdent]) {
-      const next = operation(doc, i);
+      const next = operation(open, i);
       const out = lines(serialize(next));
-      const first = lines(before(doc, i)).join("").split("\n").length - 1;
-      const last = first + lines(raws(doc).slice(i, end).join("")).filter(Boolean).length;
-      expect(content(serialize(next))).toEqual(content(text));
-      expect(out.slice(0, first)).toEqual(lines(text).slice(0, first));
-      expect(out.slice(last)).toEqual(lines(text).slice(last));
-      expect(next.blocks.length).toBe(doc.blocks.length);
+      const first = lines(before(open, i)).join("").split("\n").length - 1;
+      const last = first + lines(raws(open).slice(i, end).join("")).filter(Boolean).length;
+      expect(content(serialize(next))).toEqual(content(opened));
+      expect(out.slice(0, first)).toEqual(lines(opened).slice(0, first));
+      expect(out.slice(last)).toEqual(lines(opened).slice(last));
+      expect(next.blocks.length).toBe(open.blocks.length);
     }
   });
 
@@ -146,15 +161,18 @@ describe("random operation sequences", () => {
         replaced(previous, doc, i);
       } else if (operation === 1) {
         const draft = body(block);
+        const collapsed = isCollapsed(block) && hasChildren(depths(doc.blocks), i);
         doc = split(doc, i, draft, next(2) ? draft.length : 0).doc;
-        replaced(previous, doc, i);
+        if (!collapsed) replaced(previous, doc, i);
       } else if (operation === 2) {
         expected = expected.filter((w) => !block.raw.includes(w));
         doc = remove(doc, i);
         expect(serialize(doc), history).toBe(before(previous, i) + after(previous, i));
       } else if (operation === 3 || operation === 4) {
         doc = (operation === 3 ? indent : outdent)(doc, i);
-        expect(content(serialize(doc)), history).toEqual(content(serialize(previous)));
+        // Apart from the `collapsed::` lines, which opening a block removes.
+        const kept = (d: Doc) => content(serialize(d)).filter((line) => !line.startsWith("collapsed::"));
+        expect(kept(doc), history).toEqual(kept(previous));
       } else if (operation === 6) {
         const change = (["check", "uncheck", "switch"] as const)[next(3)];
         doc = changeTask(doc, i, change, readConfig(""), new Date(2026, 11, 31, 12, 0, step));
@@ -245,5 +263,31 @@ describe("saving a graph", () => {
     storage.put("pages/fresh.md", "- from sync\n");
     await expect(graph.update("fresh", (d) => append(d, "mine"))).rejects.toThrow("changed on disk");
     expect(await storage.read("pages/fresh.md")).toBe("- from sync\n");
+  });
+});
+
+describe("collapsed blocks", () => {
+  const closed = "- a\n  collapsed:: true\n\t- b\n- c\n";
+
+  it("get a new sibling after their children on Enter", () => {
+    const { doc, index } = split(parseDoc(closed), 0, "a\ncollapsed:: true", 1);
+    expect(index).toBe(2);
+    expect(serialize(doc)).toBe("- a\n  collapsed:: true\n\t- b\n-\n- c\n");
+  });
+
+  it("are opened when a block is indented into them", () => {
+    expect(serialize(indent(parseDoc(closed), 2))).toBe("- a\n\t- b\n\t- c\n");
+  });
+
+  it("are opened when outdenting gives them more children", () => {
+    const doc = parseDoc("- a\n\t- b\n\t  collapsed:: true\n\t\t- c\n\t- d\n");
+    expect(serialize(outdent(doc, 1))).toBe("- a\n- b\n\t- c\n\t- d\n");
+  });
+
+  it("keep the property below the dates, and above a code block", () => {
+    expect(serialize(setCollapsed(parseDoc("- TODO a\n  SCHEDULED: <2026-12-30 Wed>\n"), 0, true))).toBe(
+      "- TODO a\n  SCHEDULED: <2026-12-30 Wed>\n  collapsed:: true\n",
+    );
+    expect(serialize(setCollapsed(parseDoc("- ```js\n  x\n  ```\n"), 0, true))).toBe("- collapsed:: true\n  ```js\n  x\n  ```\n");
   });
 });

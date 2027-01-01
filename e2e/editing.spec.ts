@@ -609,3 +609,64 @@ for (const delay of [0, 300]) {
     await saved(page, page1.replace("last", "last [[Other]] #Chores [[new"));
   });
 }
+
+for (const delay of [0, 300]) {
+  test(`collapsing and expanding saves only the property with ${delay} ms writes`, async ({ page }) => {
+    await open(page, delay);
+    const closed = page1.replace("- second\n", "- second\n  collapsed:: true\n");
+    await page.getByRole("button", { name: "Collapse" }).click();
+    await saved(page, closed);
+    await expect(block(page, "child")).toHaveCount(0);
+    await page.getByRole("button", { name: "Expand" }).click();
+    await saved(page, page1);
+
+    await block(page, "second").click();
+    await page.keyboard.type(" edited");
+    await page.keyboard.press("Control+ArrowUp");
+    await saved(page, closed.replace("second", "second edited"));
+    await page.keyboard.type("!");
+    await page.keyboard.press("ArrowDown");
+    await expect(editor(page)).toHaveValue(/code/);
+    await saved(page, closed.replace("second", "second edited!"));
+  });
+}
+
+test("a search result inside a collapsed block is shown without changing the file", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Collapse" }).click();
+  await expect(block(page, "child")).toHaveCount(0);
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("child");
+  await page.locator(".search .row", { hasText: "child" }).last().click();
+  await expect(block(page, "child")).toBeVisible();
+  expect((await files(page))["pages/Test.md"]).toContain("collapsed:: true");
+});
+
+test("t o collapses and expands everything", async ({ page }) => {
+  await open(page);
+  await block(page, "child").waitFor();
+  // Or the "t" typed into search would count towards the sequence.
+  await page.waitForTimeout(1100);
+  await page.keyboard.press("t");
+  await page.keyboard.press("o");
+  await saved(page, page1.replace("- second\n", "- second\n  collapsed:: true\n"));
+  await page.keyboard.press("t");
+  await page.keyboard.press("o");
+  await saved(page, page1);
+});
+
+test("the add button does not reuse an empty block that is collapsed away", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const state = (window as any).state;
+    state.files["pages/Test.md"] = "- a\n  collapsed:: true\n\t-\n";
+    state.versions["pages/Test.md"] = 1;
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(block(page, "a")).toHaveCount(1);
+  await expect(page.locator(".block")).toHaveCount(1);
+  await page.getByRole("button", { name: "Add block" }).click();
+  await expect(editor(page)).toBeFocused();
+  await page.keyboard.type("new");
+  await expect.poll(async () => (await files(page))["pages/Test.md"]).toBe("- a\n  collapsed:: true\n\t-\n- new\n");
+});

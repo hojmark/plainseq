@@ -1,5 +1,6 @@
+import { inFence } from "./fence";
 import { parse, refs } from "./parse";
-import { clickTask, metadata, splice, type TaskChange, type TaskConfig } from "./tasks";
+import { clickTask, markerOf, metadata, splice, type TaskChange, type TaskConfig } from "./tasks";
 
 export interface Block {
   /** Exact source slice, including line endings. */
@@ -141,6 +142,92 @@ export function changeTask(doc: Doc, i: number, change: TaskChange, config: Task
   return rebuild(doc.preamble, blocks);
 }
 
+const collapsedLine = /^collapsed:: *(true|false) *$/;
+
+/** The lines of a block's body that say whether it is collapsed. */
+function collapseLines(block: Block): { line: number; value: string }[] {
+  const lines = body(block).split("\n");
+  return lines.flatMap((text, line) => {
+    const value = collapsedLine.exec(text)?.[1];
+    // A fence can open on the same line as a marker, as in "LATER ```".
+    const above = lines.slice(0, line).join("\n").replace(/^(#+ )?([A-Z-]+ )?(?=```|~~~)/, "");
+    return value && !inFence(above) ? [{ line, value }] : [];
+  });
+}
+
+export const isCollapsed = (block: Block): boolean => collapseLines(block).some(({ value }) => value === "true");
+
+export const hasChildren = (depth: number[], i: number): boolean => depth[i + 1] === depth[i] + 1;
+
+/** Which blocks are inside a collapsed one. Those in `revealed` are shown open regardless. */
+export function hiddenBlocks(blocks: Block[], revealed?: ReadonlySet<number>): boolean[] {
+  const depth = depths(blocks);
+  let below = Infinity;
+  return blocks.map((block, i) => {
+    if (depth[i] > below) return true;
+    below = !revealed?.has(i) && hasChildren(depth, i) && isCollapsed(block) ? depth[i] : Infinity;
+    return false;
+  });
+}
+
+/** The blocks that `i` is inside of. */
+export function ancestors(blocks: Block[], i: number): number[] {
+  const depth = depths(blocks);
+  const out: number[] = [];
+  for (let n = i - 1, level = depth[i]; n >= 0 && level > 0; n--) {
+    if (depth[n] < level) {
+      out.push(n);
+      level = depth[n];
+    }
+  }
+  return out;
+}
+
+/**
+ * Adds or removes the `collapsed::` line of a block, touching nothing else. As Logseq does, it goes
+ * below the first line and its dates, or above content that has to start on a line of its own.
+ */
+function withCollapsed(doc: Doc, block: Block, collapsed: boolean): string {
+  const end = trailing(block.raw);
+  const lines = block.raw.slice(0, block.raw.length - end.length).split(/\r?\n/);
+  const prefix = block.indent + (block.bullet ? /^-[ \t]?/.exec(block.raw.slice(block.indent.length))![0] : "");
+  const pad = block.indent + (block.bullet ? "  " : "");
+  const found = new Set(collapseLines(block).map(({ line }) => line));
+  let kept = lines.filter((_, n) => !found.has(n));
+  if (found.has(0)) {
+    // The bullet moves back to the line below.
+    kept = [kept.length ? prefix + kept[0].replace(/^[ \t]*/, "") : prefix.replace(/[ \t]$/, ""), ...kept.slice(1)];
+  }
+  if (collapsed) {
+    const first = kept[0].slice(prefix.length);
+    const opens = /```|~~~/.test(first) && first.split(/```|~~~/).length % 2 === 0;
+    if (!markerOf(first) && (opens || /^(```|~~~|#\+BEGIN|>|\||\$\$)/i.test(first))) {
+      kept = [`${prefix}collapsed:: true`, pad + first, ...kept.slice(1)];
+    } else {
+      let at = 1;
+      while (at < kept.length && /^[ \t]*((SCHEDULED|DEADLINE):|[^\s:]+::( |$))/.test(kept[at])) at++;
+      kept.splice(opens ? kept.length : at, 0, `${pad}collapsed:: true`);
+    }
+  }
+  return kept.join(doc.eol) + end;
+}
+
+export function setCollapsed(doc: Doc, i: number, collapsed: boolean): Doc {
+  const block = doc.blocks[i];
+  if (collapsed === isCollapsed(block)) return doc;
+  const blocks = [...doc.blocks];
+  blocks[i] = withRaw(block, withCollapsed(doc, block, collapsed));
+  const next = rebuild(doc.preamble, blocks);
+  // Never at the price of changing what the blocks are.
+  return next.blocks.length === doc.blocks.length ? next : doc;
+}
+
+/** Collapses every block that has children, or expands them all. */
+export function setAllCollapsed(doc: Doc, collapsed: boolean): Doc {
+  const depth = depths(doc.blocks);
+  return doc.blocks.reduce((d, _, i) => (hasChildren(depth, i) ? setCollapsed(d, i, collapsed) : d), doc);
+}
+
 function insert(doc: Doc, at: number, indent: string, text: string): Doc {
   const blocks = [...doc.blocks];
   let preamble = doc.preamble;
@@ -172,15 +259,20 @@ export function split(doc: Doc, i: number, text: string, cursor: number): { doc:
   const kept = [text.slice(0, cursor).replace(/\n+$/, ""), ...rest.filter((_, n) => n > 0 && stays[n])].join("\n");
 
   const depth = depths(doc.blocks);
-  const hasChildren = subtreeEnd(depth, i) > i + 1;
-  const indent = doc.blocks[hasChildren ? i + 1 : i].indent;
+  const end = subtreeEnd(depth, i);
+  const blocks = [...doc.blocks];
+  // The new block must not disappear into a collapsed one, so it goes after its children.
+  if (end > i + 1 && isCollapsed(block)) {
+    blocks[i] = withRaw(block, format(kept, block.indent, block.bullet, doc.eol) + (trailing(block.raw) || doc.eol));
+    return { doc: insert({ ...doc, blocks }, end, block.indent, moved), index: end };
+  }
+  const indent = doc.blocks[end > i + 1 ? i + 1 : i].indent;
   // Both halves are written in one step: parsing in between could move the block boundaries.
   const raw =
     format(kept, block.indent, block.bullet, doc.eol) +
     doc.eol +
     format(moved, indent, true, doc.eol) +
     (trailing(block.raw) || doc.eol);
-  const blocks = [...doc.blocks];
   blocks[i] = withRaw(block, raw);
   return { doc: rebuild(doc.preamble, blocks), index: i + 1 };
 }
@@ -205,7 +297,9 @@ export function indent(doc: Doc, i: number): Doc {
   while (sibling >= 0 && depth[sibling] > depth[i]) sibling--;
   if (sibling < 0 || depth[sibling] !== depth[i]) return doc;
   const child = sibling + 1 < i ? doc.blocks[sibling + 1].indent : doc.blocks[sibling].indent + "\t";
-  return reindent(doc, i, subtreeEnd(depth, i), child);
+  const next = reindent(doc, i, subtreeEnd(depth, i), child);
+  // Logseq opens a collapsed block that gets a new child.
+  return next === doc ? doc : setCollapsed(next, sibling, false);
 }
 
 export function outdent(doc: Doc, i: number): Doc {
@@ -213,5 +307,8 @@ export function outdent(doc: Doc, i: number): Doc {
   if (depth[i] === 0) return doc;
   let parent = i - 1;
   while (depth[parent] >= depth[i]) parent--;
-  return reindent(doc, i, subtreeEnd(depth, i), doc.blocks[parent].indent);
+  const end = subtreeEnd(depth, i);
+  const next = reindent(doc, i, end, doc.blocks[parent].indent);
+  // Blocks that became its children by this must stay visible.
+  return subtreeEnd(depths(next.blocks), i) > end ? setCollapsed(next, i, false) : next;
 }

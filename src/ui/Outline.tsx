@@ -1,5 +1,6 @@
 import { IconCirclePlus } from "@tabler/icons-react";
 import { isTauri } from "@tauri-apps/api/core";
+import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -7,7 +8,23 @@ import { newAsset } from "../core/assets";
 import * as editor from "../core/editing";
 import { hasFence, indentCode, inFence } from "../core/fence";
 import { key, type Graph } from "../core/graph";
-import { append, body, changeTask, depths, indent, outdent, remove, setBody, split, type Doc } from "../core/outline";
+import {
+  ancestors,
+  append,
+  body,
+  changeTask,
+  depths,
+  hasChildren,
+  hiddenBlocks,
+  indent,
+  isCollapsed,
+  outdent,
+  remove,
+  setBody,
+  setCollapsed,
+  split,
+  type Doc,
+} from "../core/outline";
 import { ConflictError } from "../core/storage";
 import { cycleMarker, follow, markerOf, splice, trackTime, type Splice, type TaskChange } from "../core/tasks";
 import { isAndroid } from "./graphs";
@@ -55,6 +72,9 @@ interface Target {
 
 const pictures = (data: DataTransfer | null) => [...(data?.files ?? [])].filter((f) => f.type.startsWith("image/"));
 
+/** Where typing starts: before the properties that Logseq keeps out of its editor. */
+const textEnd = (draft: string) => draft.replace(/(\n(id|collapsed):: .*)+$/, "").length;
+
 const firstLine = (raw: string) => raw.split("\n", 1)[0].replace(/\r$/, "");
 
 interface Props {
@@ -70,6 +90,9 @@ interface Props {
 export function Outline({ graph, title, open, saved, failed, focus }: Props) {
   const doc = graph.doc(graph.page(title));
   const depth = depths(doc.blocks);
+  // Opened to show a search result, without changing the file.
+  const [revealed, setRevealed] = useState<ReadonlySet<number>>(new Set());
+  const hidden = hiddenBlocks(doc.blocks, revealed);
   const [editing, setEditing] = useState<Editing | null>(null);
   const current = useRef(editing);
   current.current = editing;
@@ -84,7 +107,11 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
   const picking = useRef<Target | null>(null);
 
   useEffect(() => {
-    const block = focus && outline.current?.querySelectorAll(".block")[focus.block];
+    if (focus) setRevealed(new Set(ancestors(doc.blocks, focus.block)));
+  }, [focus]);
+
+  useEffect(() => {
+    const block = focus && outline.current?.querySelector(`[data-index="${focus.block}"]`);
     if (!block) return;
     block.scrollIntoView({ block: "center" });
     const fade = block.animate(
@@ -92,7 +119,7 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
       { duration: 2000, easing: "ease-out" },
     );
     return () => fade.cancel();
-  }, [focus]);
+  }, [focus, revealed]);
 
   const change = (next: Editing | null) => {
     const previous = current.current;
@@ -107,7 +134,7 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
     const block = d.blocks[index];
     if (!block) return change(null);
     const draft = body(block);
-    change({ index, draft, base: { raw: block.raw, marker: markerOf(draft) }, cursor: cursor ?? draft.length });
+    change({ index, draft, base: { raw: block.raw, marker: markerOf(draft) }, cursor: cursor ?? textEnd(draft) });
   };
 
   const run = async (operation: (d: Doc) => Doc, lost?: string) => {
@@ -190,7 +217,7 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
     if (!editing) return;
     textarea.current?.focus();
     textarea.current?.setSelectionRange(editing.cursor, editing.cursor);
-  }, [editing?.index, editing?.cursor]);
+  }, [editing?.base, editing?.index, editing?.cursor]);
 
   /** On leaving a block: the draft with the time spent on it recorded, if its marker was changed. */
   const settle = (state: Editing, cursor = 0) => {
@@ -288,6 +315,28 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
     }
   };
 
+  /** Collapses or expands a block, saving it as Logseq does. */
+  const fold = (index: number, collapsed: boolean) => {
+    if (revealed.has(index)) {
+      setRevealed(new Set([...revealed].filter((n) => n !== index)));
+      if (collapsed) return;
+    }
+    const state = current.current;
+    if (!hasChildren(depth, index) || isCollapsed(doc.blocks[index]) === collapsed) return;
+    if (state?.index === index) {
+      const at = textarea.current?.selectionStart;
+      return void structural(state, (d) => setCollapsed(d, index, collapsed), () => [index, at]);
+    }
+    if (state) {
+      // The editor would vanish along with the blocks being hidden.
+      if (collapsed && ancestors(doc.blocks, state.index).includes(index)) change(null);
+      void commit(state);
+    }
+    const seen = firstLine(doc.blocks[index].raw);
+    // Ignored if another block is there by now.
+    void run((d) => (d.blocks[index] && firstLine(d.blocks[index].raw) === seen ? setCollapsed(d, index, collapsed) : d));
+  };
+
   /** Applies a text editing command to the draft. */
   const apply = (element: HTMLTextAreaElement, command: (selection: editor.Selection) => editor.Selection) => {
     const state = current.current!;
@@ -379,9 +428,10 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
         element.setSelectionRange(within, within);
         return;
       }
-      if (arrow && selectionStart !== (by < 0 ? 0 : value.length)) return;
+      if (arrow && (by < 0 ? selectionStart !== 0 : selectionStart < textEnd(value))) return;
       e.preventDefault();
-      const to = state.index + by;
+      let to = state.index + by;
+      while (hidden[to]) to += by;
       if (to >= 0 && to < doc.blocks.length) go(state, to, by > 0 ? 0 : undefined);
     };
 
@@ -400,6 +450,15 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
     if (command) {
       e.preventDefault();
       apply(element, command);
+    } else if (is("editor/collapse-block-children")) {
+      e.preventDefault();
+      fold(state.index, true);
+    } else if (is("editor/expand-block-children")) {
+      e.preventDefault();
+      fold(state.index, false);
+    } else if (is("editor/toggle-block-children")) {
+      e.preventDefault();
+      fold(state.index, !isCollapsed(doc.blocks[state.index]) || revealed.has(state.index));
     } else if (is("editor/cycle-todo")) {
       e.preventDefault();
       cycle(element);
@@ -424,7 +483,11 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
       void structural(
         state,
         (d) => remove(d, state.index),
-        () => [Math.max(state.index - 1, 0), undefined],
+        () => {
+          let to = Math.max(state.index - 1, 0);
+          while (hidden[to]) to--;
+          return [to, undefined];
+        },
       );
     } else if (is("editor/up")) vertical(-1);
     else if (is("editor/down")) vertical(1);
@@ -447,7 +510,7 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
 
   const last = doc.blocks[doc.blocks.length - 1];
   // Not needed when there is an empty block to click on already.
-  const addable = !editing && !(last?.bullet && !body(last));
+  const addable = !editing && !(last?.bullet && !body(last) && !hidden.at(-1));
 
   return (
     <div
@@ -467,40 +530,57 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
           <div className="content" />
         </div>
       )}
-      {doc.blocks.map((block, i) => (
-        <div key={i} data-index={i} className="block" style={{ "--depth": depth[i] } as React.CSSProperties}>
-          <span className={block.bullet ? "bullet dot" : "bullet"} />
-          {editing?.index === i ? (
-            <textarea
-              ref={textarea}
-              rows={1}
-              className={hasFence(editing.draft) ? "code" : undefined}
-              value={editing.draft}
-              onChange={(e) => {
-                const at = e.target.selectionStart;
-                change({ ...editing, draft: e.target.value, cursor: at });
-                setTyped({ base: editing.base, at });
-                setSelected(0);
-                if (editor.completion(e.target.value, at)?.from !== dismissed) setDismissed(null);
-              }}
-              onSelect={(e) => {
-                const at = e.currentTarget.selectionStart;
-                setTyped((t) => (t && t.at !== at ? { ...t, at } : t));
-              }}
-              onKeyDown={onKeyDown}
-              onPaste={onPaste}
-              onBlur={() => onBlur(i)}
-            />
-          ) : (
-            <div className="content" onClick={() => edit(doc, i)}>
-              <Markdown text={body(block)} open={open} task={(c) => void toggle(i, c)} />
-            </div>
-          )}
-          {editing?.index === i && suggestions.length > 0 && (
-            <Suggestions suggestions={suggestions} selected={selected} choose={choose} />
-          )}
-        </div>
-      ))}
+      {doc.blocks.map((block, i) => {
+        if (hidden[i]) return null;
+        const closed = isCollapsed(block) && !revealed.has(i);
+        return (
+          <div key={i} data-index={i} className="block" style={{ "--depth": depth[i] } as React.CSSProperties}>
+            <span className={`bullet${block.bullet ? " dot" : ""}${hasChildren(depth, i) && closed ? " collapsed" : ""}`}>
+              {hasChildren(depth, i) && (
+                <button
+                  className="fold"
+                  aria-label={closed ? "Expand" : "Collapse"}
+                  aria-expanded={!closed}
+                  // Keeps the focus, and with it the editor, where it is.
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => fold(i, !closed)}
+                >
+                  {closed ? <IconChevronRight /> : <IconChevronDown />}
+                </button>
+              )}
+            </span>
+            {editing?.index === i ? (
+              <textarea
+                ref={textarea}
+                rows={1}
+                className={hasFence(editing.draft) ? "code" : undefined}
+                value={editing.draft}
+                onChange={(e) => {
+                  const at = e.target.selectionStart;
+                  change({ ...editing, draft: e.target.value, cursor: at });
+                  setTyped({ base: editing.base, at });
+                  setSelected(0);
+                  if (editor.completion(e.target.value, at)?.from !== dismissed) setDismissed(null);
+                }}
+                onSelect={(e) => {
+                  const at = e.currentTarget.selectionStart;
+                  setTyped((t) => (t && t.at !== at ? { ...t, at } : t));
+                }}
+                onKeyDown={onKeyDown}
+                onPaste={onPaste}
+                onBlur={() => onBlur(i)}
+              />
+            ) : (
+              <div className="content" onClick={() => edit(doc, i)}>
+                <Markdown text={body(block)} open={open} task={(c) => void toggle(i, c)} />
+              </div>
+            )}
+            {editing?.index === i && suggestions.length > 0 && (
+              <Suggestions suggestions={suggestions} selected={selected} choose={choose} />
+            )}
+          </div>
+        );
+      })}
       {doc.blocks.length > 0 && (
         <button className="add-block" aria-label="Add block" title="Add block" style={{ visibility: addable ? undefined : "hidden" }} onClick={add}>
           <IconCirclePlus size={18} stroke={1.5} />

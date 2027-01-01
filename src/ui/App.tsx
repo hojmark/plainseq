@@ -5,6 +5,7 @@ import { IconDots, IconHome, IconMenu2, IconSearch } from "@tabler/icons-react";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { Graph, type Page } from "../core/graph";
 import { toDay } from "../core/names";
+import { depths, hasChildren, isCollapsed, setAllCollapsed } from "../core/outline";
 import { MemoryStorage } from "../core/storage";
 import { TauriStorage } from "../tauri";
 import { applyAccent, type Accent } from "./accent";
@@ -278,7 +279,21 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
 
   const { shortcuts } = graph.config;
 
+  /** Expands everything shown if anything is collapsed, and otherwise collapses it all. */
+  const toggleOpenBlocks = () => {
+    const pages = view.type === "journals" ? journals.slice(0, shown) : [graph.page(view.title)];
+    const collapse = !pages.some((page) => {
+      const { blocks } = graph.doc(page);
+      const depth = depths(blocks);
+      return blocks.some((block, i) => hasChildren(depth, i) && isCollapsed(block));
+    });
+    for (const page of pages) {
+      void graph.update(page.title, (d) => setAllCollapsed(d, collapse)).then(rerender, (e) => failed(String(e)));
+    }
+  };
+
   const global: Partial<Record<ShortcutId, () => void>> = {
+    "editor/toggle-open-blocks": toggleOpenBlocks,
     "go/search": () => setDialog((d) => (d === "search" ? null : "search")),
     "go/home": journalView,
     "go/journals": journalView,
