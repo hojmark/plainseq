@@ -75,6 +75,34 @@ export class Graph {
     return this.enqueue(() => this.storage.writeAsset(path, content));
   }
 
+  /**
+   * Moves a file in `assets/` to the recycle folder, unless a page or journal still names it. Returns
+   * the path of one that does, or null once the file is moved.
+   */
+  recycleAsset(path: string): Promise<string | null> {
+    return this.enqueue(async () => {
+      const plain = (text: string) =>
+        text
+          .replace(/(%[0-9a-f]{2})+/gi, (encoded) => {
+            try {
+              return decodeURIComponent(encoded);
+            } catch {
+              return encoded;
+            }
+          })
+          .normalize("NFC");
+      const name = path.slice(path.lastIndexOf("/") + 1).normalize("NFC");
+      // Read again where changed on disk. Failing to read a file keeps the attachment.
+      for (const file of await this.storage.list()) {
+        const known = this.files.get(file.path);
+        const text = known?.mtime === file.mtime ? known.text : await this.storage.read(file.path);
+        if (plain(text).includes(name)) return file.path;
+      }
+      await this.storage.recycleAsset(path);
+      return null;
+    });
+  }
+
   /** Resolves when the reads and writes asked for so far have finished. */
   settled(): Promise<unknown> {
     return this.queue;

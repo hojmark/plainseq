@@ -17,6 +17,8 @@ export interface Storage {
   readAsset(path: string): Promise<Uint8Array>;
   /** Adds a file in `assets/`. Fails if there already is one of that name. */
   writeAsset(path: string, content: Uint8Array): Promise<void>;
+  /** Moves a file in `assets/` to `logseq/.recycle/`, never over one that is there. */
+  recycleAsset(path: string): Promise<void>;
   /** Fails with ConflictError unless the file still contains `expected` (null: does not exist). */
   write(path: string, expected: string | null, content: string): Promise<number>;
 }
@@ -25,6 +27,7 @@ export class MemoryStorage implements Storage {
   private files = new Map<string, { content: string; mtime: number }>();
   private clock = 0;
   readonly assets = new Map<string, Uint8Array>();
+  readonly recycled = new Map<string, Uint8Array>();
 
   constructor(initial: Record<string, string> = {}) {
     for (const [path, content] of Object.entries(initial)) this.put(path, content);
@@ -53,6 +56,16 @@ export class MemoryStorage implements Storage {
   async writeAsset(path: string, content: Uint8Array) {
     if (this.assets.has(path) || this.files.has(path)) throw new Error(`Already exists: ${path}`);
     this.assets.set(path, content);
+  }
+
+  async recycleAsset(path: string) {
+    const content = await this.readAsset(path);
+    const flat = path.replaceAll("/", "_");
+    let name = flat;
+    for (let n = 1; this.recycled.has(name); n++) name = `${n}_${flat}`;
+    this.recycled.set(name, content);
+    this.assets.delete(path);
+    this.files.delete(path);
   }
 
   async write(path: string, expected: string | null, content: string) {

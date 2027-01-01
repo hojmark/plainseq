@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Graph } from "../src/core/graph";
 import { readConfig } from "../src/core/names";
-import { append, body, changeTask, depths, indent, outdent, parseDoc, paste, pastedBlocks, remove, serialize, setBody, split, hasChildren, isCollapsed, setAllCollapsed, setCollapsed, type Doc } from "../src/core/outline";
+import { append, body, changeTask, depths, indent, outdent, parseDoc, paste, pastedBlocks, remove, removeLink, serialize, setBody, split, hasChildren, isCollapsed, setAllCollapsed, setCollapsed, type Doc } from "../src/core/outline";
 import { MemoryStorage } from "../src/core/storage";
 import { fixtures } from "./fixtures";
 
@@ -327,5 +327,57 @@ describe("pasting blocks", () => {
     expect(pasted("- a\n  - b\n- c\n", 1, "b!")).toBe("- a\n  - b!\n  - x\n    - y\n- c\n");
     expect(pasted("- a\n\t- b\n", 0, "a")).toBe("- a\n\t- x\n\t\t- y\n\t- b\n");
     expect(pasted("- a\n  collapsed:: true\n\t- b\n", 0, "a\ncollapsed:: true")).toBe("- a\n  collapsed:: true\n\t- b\n- x\n\t- y\n");
+  });
+});
+
+describe("removing a picture", () => {
+  const link = "![a](../assets/a.png){:width 9}";
+  const removed = (text: string, i = 0, nth = 0) => {
+    const next = removeLink(parseDoc(text), i, link, nth);
+    return next && serialize(next);
+  };
+
+  it("removes only the link, and the line it had to itself", () => {
+    expect(removed(`- é ${link} b\n- c ${link}\n`)).toBe(`- é  b\n- c ${link}\n`);
+    expect(removed(`- a\n\t- b\n\t  ${link}\n\t  id:: 1\n- c\n`, 1)).toBe("- a\n\t- b\n\t  id:: 1\n- c\n");
+    expect(removed(`- a\r\n  ${link}\r\n- c\r\n`)).toBe("- a\r\n- c\r\n");
+    expect(removed(`- a\r\n  ${link}`)).toBe("- a");
+    expect(removed(`- ${link}\n- c\n`)).toBe("- \n- c\n");
+    expect(removed(`- TODO ${link}\n`)).toBe("- TODO \n");
+  });
+
+  it("removes the one asked for, not the same text in code", () => {
+    expect(removed(`- ${link} x ${link}\n`, 0, 1)).toBe(`- ${link} x \n`);
+    expect(removed(`- \`${link}\` ${link}\n`)).toBe(`- \`${link}\` \n`);
+    expect(removed(`- \`\`\`\n  ${link}\n  \`\`\`\n`)).toBeNull();
+    expect(removed(`- ${link}\n`, 0, 1)).toBeNull();
+  });
+});
+
+describe("recycling an attachment", () => {
+  const open = async (files: Record<string, string>) => {
+    const storage = new MemoryStorage({ "assets/a b.png": "picture", ...files });
+    const graph = new Graph(storage);
+    await graph.refresh();
+    return { storage, graph };
+  };
+
+  it.each(["../assets/a%20b.png", "../assets/a b.png", "[[a b.png]]"])("keeps a file still named as %s", async (name) => {
+    const { storage, graph } = await open({ "pages/x.md": `- ${name}\n` });
+    expect(await graph.recycleAsset("assets/a b.png")).toBe("pages/x.md");
+    expect(storage.recycled.size).toBe(0);
+  });
+
+  it("sees a use added on disk since the last read", async () => {
+    const { storage, graph } = await open({ "pages/x.md": "- a\n" });
+    storage.put("journals/2026_01_01.md", "- ![](../assets/a%20b.png)\n");
+    expect(await graph.recycleAsset("assets/a b.png")).toBe("journals/2026_01_01.md");
+  });
+
+  it("moves an unused one aside", async () => {
+    const { storage, graph } = await open({ "pages/x.md": "- a\n" });
+    expect(await graph.recycleAsset("assets/a b.png")).toBeNull();
+    expect([...storage.recycled.keys()]).toEqual(["assets_a b.png"]);
+    await expect(storage.readAsset("assets/a b.png")).rejects.toThrow();
   });
 });

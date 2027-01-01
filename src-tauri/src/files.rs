@@ -149,6 +149,26 @@ fn create(path: &Path, content: &[u8]) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub async fn recycle_asset(root: String, path: String) -> Result<(), String> {
+    recycle(&root, &path)
+}
+
+/// Moves an attachment to `logseq/.recycle/`, named as Logseq does, but never over an existing file.
+fn recycle(root: &str, path: &str) -> Result<(), String> {
+    let source = resolve_asset(root, path)?;
+    let dir = Path::new(root).join("logseq/.recycle");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let flat = path.replace('/', "_");
+    let mut target = dir.join(&flat);
+    let mut n = 0;
+    while target.symlink_metadata().is_ok() {
+        n += 1;
+        target = dir.join(format!("{n}_{flat}"));
+    }
+    fs::rename(source, target).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub async fn write_file(
     root: String,
     path: String,
@@ -239,6 +259,21 @@ mod tests {
         create(&path, b"one").unwrap();
         assert!(create(&path, b"two").is_err());
         assert_eq!(fs::read(&path).unwrap(), b"one");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn recycles_attachments_without_overwriting() {
+        let dir = std::env::temp_dir().join(format!("plainseq-recycle-{}", std::process::id()));
+        let root = dir.to_str().unwrap();
+        for content in [b"one", b"two"] {
+            create(&dir.join("assets/b/a.png"), content).unwrap();
+            recycle(root, "assets/b/a.png").unwrap();
+        }
+        let recycled = dir.join("logseq/.recycle");
+        assert_eq!(fs::read(recycled.join("assets_b_a.png")).unwrap(), b"one");
+        assert_eq!(fs::read(recycled.join("1_assets_b_a.png")).unwrap(), b"two");
+        assert!(recycle(root, "pages/a.md").is_err());
         fs::remove_dir_all(dir).unwrap();
     }
 

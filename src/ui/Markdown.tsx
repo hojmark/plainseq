@@ -110,8 +110,11 @@ function inline(nodes: any[], open: Open): ReactNode[] {
       case "Plain":
         return value;
       case "Break_Line":
-      case "Hard_Break_Line":
-        return <br key={i} />;
+      case "Hard_Break_Line": {
+        // A picture is on a line of its own, so a break after it would leave an empty one.
+        const [before, link] = nodes[i - 1] ?? [];
+        return before === "Link" && link.full_text.startsWith("!") ? null : <br key={i} />;
+      }
       case "Code":
       case "Verbatim":
         return <code key={i}>{value}</code>;
@@ -141,7 +144,7 @@ function inline(nodes: any[], open: Open): ReactNode[] {
                 : null;
           if (source) {
             const alt = value.label.map((n: Node) => n[1]).join("");
-            return <Picture key={i} source={source} alt={alt} metadata={value.metadata} />;
+            return <Picture key={i} source={source} alt={alt} metadata={value.metadata} link={value.full_text} />;
           }
         }
         if (kind === "Page_ref") return <PageLink key={i} title={target} label={label ?? target} open={open} bracketed={!label} />;

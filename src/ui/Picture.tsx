@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { IconCheck, IconCopy, IconMaximize, IconTrash } from "@tabler/icons-react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { imageType } from "../core/assets";
 
@@ -6,6 +7,15 @@ import { imageType } from "../core/assets";
 export type Assets = (path: string) => Promise<string>;
 
 export const AssetsContext = createContext<Assets | null>(null);
+
+export interface PictureActions {
+  /** Removes the `nth` link written as `link`, and with `path` also recycles that file. */
+  remove: (link: string, nth: number, path: string | null) => void;
+  failed: (message: string) => void;
+}
+
+/** Given where pictures can be deleted, which is in a block. */
+export const PictureContext = createContext<PictureActions | null>(null);
 
 /** Keeps what has been read, so that a picture does not flicker when its block is left again. */
 export function assetCache(read: (path: string) => Promise<Uint8Array>): Assets {
@@ -29,20 +39,58 @@ function size(metadata: string): React.CSSProperties {
   return width ? { width } : { height: read("height") };
 }
 
+/** The clipboard only takes PNG. */
+function png(image: HTMLImageElement): Promise<Blob> {
+  const canvas = document.createElement("canvas");
+  // An SVG file need not have a size of its own.
+  canvas.width = image.naturalWidth || image.width;
+  canvas.height = image.naturalHeight || image.height;
+  canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No picture")))));
+}
+
+function Confirm({ file, remove, close }: { file: boolean; remove: (recycle: boolean) => void; close: () => void }) {
+  const [recycle, setRecycle] = useState(false);
+  return (
+    <div className="overlay" onClick={close}>
+      <div className="modal confirm" role="dialog" aria-label="Delete picture" onClick={(e) => e.stopPropagation()}>
+        <p>Are you sure you want to delete this picture?</p>
+        {file && (
+          <label>
+            <input type="checkbox" checked={recycle} onChange={(e) => setRecycle(e.target.checked)} />
+            Also move the file to logseq/.recycle
+          </label>
+        )}
+        <div className="actions">
+          <button onClick={close}>Cancel</button>
+          <button autoFocus onClick={() => remove(recycle)}>
+            Delete
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 interface Props {
   /** A file in `assets/`, or a URL on the web. */
   source: { path: string } | { url: string };
   alt: string;
   metadata: string;
+  /** The picture's Markdown. */
+  link: string;
 }
 
-export function Picture({ source, alt, metadata }: Props) {
+export function Picture({ source, alt, metadata, link }: Props) {
   const assets = useContext(AssetsContext);
+  const actions = useContext(PictureContext);
   const path = "path" in source ? source.path : null;
   const [loaded, setLoaded] = useState<{ path: string; url: string } | null>(null);
   const [missing, setMissing] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [large, setLarge] = useState(false);
+  const [open, setOpen] = useState<"large" | "delete" | null>(null);
+  const [copied, setCopied] = useState(false);
+  const image = useRef<HTMLImageElement>(null);
   const url = "url" in source ? source.url : loaded?.path === path ? loaded.url : null;
 
   useEffect(() => {
@@ -68,34 +116,84 @@ export function Picture({ source, alt, metadata }: Props) {
   }, [assets, path, attempt]);
 
   useEffect(() => {
-    if (!large) return;
+    if (!open) return;
     const close = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.preventDefault();
       e.stopPropagation();
-      setLarge(false);
+      setOpen(null);
     };
     window.addEventListener("keydown", close, true);
     return () => window.removeEventListener("keydown", close, true);
-  }, [large]);
+  }, [open]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
 
   if (missing) return <span className="missing">Picture not found: {path}</span>;
   if (!url) return null;
-  // The click must not reach the block, which would open it for editing.
-  const toggle = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setLarge(!large);
+
+  const copy = () => {
+    // The item is made at once, as writing is only allowed during the click.
+    const written = navigator.clipboard.write([new ClipboardItem({ "image/png": png(image.current!) })]);
+    written.then(
+      () => setCopied(true),
+      (error) => actions?.failed(`Could not copy the picture: ${error.message}`),
+    );
   };
+
+  const remove = (recycle: boolean) => {
+    const same = [...image.current!.closest(".content")!.querySelectorAll<HTMLElement>("[data-link]")].filter(
+      (element) => element.dataset.link === link,
+    );
+    setOpen(null);
+    actions!.remove(link, same.indexOf(image.current!), recycle ? path : null);
+  };
+
   return (
-    <>
-      <img className="picture" src={url} alt={alt} style={size(metadata)} referrerPolicy="no-referrer" onClick={toggle} />
-      {large &&
+    // No click in here may reach the block, which would open it for editing.
+    <span className="picture-box" onClick={(e) => e.stopPropagation()}>
+      <img
+        ref={image}
+        className="picture"
+        src={url}
+        alt={alt}
+        data-link={link}
+        style={size(metadata)}
+        referrerPolicy="no-referrer"
+        onClick={() => setOpen("large")}
+      />
+      {/* Keeps the focus, and with it the editor, where it is. */}
+      <span className="picture-actions" onMouseDown={(e) => e.preventDefault()}>
+        {actions && (
+          <button aria-label="Delete picture" title="Delete picture" onClick={() => setOpen("delete")}>
+            <IconTrash />
+          </button>
+        )}
+        {/* A picture from the web may not be read back. */}
+        {path && (
+          <button aria-label="Copy picture" title={copied ? "Copied" : "Copy picture"} onClick={copy}>
+            {copied ? <IconCheck /> : <IconCopy />}
+          </button>
+        )}
+        <button aria-label="Maximize picture" title="Maximize picture" onClick={() => setOpen("large")}>
+          <IconMaximize />
+        </button>
+      </span>
+      {open &&
         createPortal(
-          <div className="overlay lightbox" onClick={toggle}>
-            <img src={url} alt={alt} referrerPolicy="no-referrer" />
-          </div>,
+          open === "large" ? (
+            <div className="overlay lightbox" onClick={() => setOpen(null)}>
+              <img src={url} alt={alt} referrerPolicy="no-referrer" />
+            </div>
+          ) : (
+            <Confirm file={!!path} remove={remove} close={() => setOpen(null)} />
+          ),
           document.body,
         )}
-    </>
+    </span>
   );
 }

@@ -37,6 +37,11 @@ async function open(page: Page, delay = 0, title = "Test") {
               if (!(a.path in state.files)) throw "No such file";
               return new TextEncoder().encode(state.files[a.path]).buffer;
             }
+            if (cmd === "recycle_asset") {
+              state.files[`logseq/.recycle/${a.path.replaceAll("/", "_")}`] = state.files[a.path];
+              delete state.files[a.path];
+              return null;
+            }
             if (cmd === "write_asset") {
               const bytes = a as unknown as Uint8Array;
               const end = bytes.indexOf(10);
@@ -498,6 +503,46 @@ test("pictures are shown at their size, enlarged on click, and missing ones are 
   await expect(page.locator(".lightbox img")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator(".lightbox")).toHaveCount(0);
+  await expect(editor(page)).toHaveCount(0);
+});
+
+for (const recycle of [false, true]) {
+  test(`deleting a picture ${recycle ? "and its file" : "but not its file"}`, async ({ page }) => {
+    await open(page);
+    await page.evaluate(() => {
+      (window as any).state.files["assets/a.svg"] = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"/>';
+    });
+    await block(page, "last").click();
+    await editor(page).fill("last ![one](../assets/a.svg)");
+    await editor(page).press("Escape");
+    const picture = page.getByRole("img", { name: "one" });
+    const box = (await picture.boundingBox())!;
+    const content = (await page.locator(".content", { has: picture }).boundingBox())!;
+    expect(Math.abs(box.x + box.width / 2 - content.x - content.width / 2)).toBeLessThan(1);
+    await picture.hover();
+    await page.getByRole("button", { name: "Delete picture" }).click();
+    const dialog = page.getByRole("dialog");
+    if (recycle) await dialog.getByRole("checkbox").check();
+    await dialog.getByRole("button", { name: "Delete" }).click();
+    await expect.poll(async () => (await files(page))["pages/Test.md"]).toBe(page1.replace("- last\n", "- last \n"));
+    await expect.poll(async () => Object.keys(await files(page))).toContain(recycle ? "logseq/.recycle/assets_a.svg" : "assets/a.svg");
+    await expect(editor(page)).toHaveCount(0);
+  });
+}
+
+test("a picture is copied as PNG", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await open(page);
+  await page.evaluate(() => {
+    (window as any).state.files["assets/a.svg"] = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"/>';
+  });
+  await block(page, "last").click();
+  await editor(page).fill("![one](../assets/a.svg)");
+  await editor(page).press("Escape");
+  await page.getByRole("img", { name: "one" }).hover();
+  await page.getByRole("button", { name: "Copy picture" }).click();
+  await expect(page.getByTitle("Copied")).toBeVisible();
+  expect(await page.evaluate(async () => (await navigator.clipboard.read())[0].types)).toEqual(["image/png"]);
   await expect(editor(page)).toHaveCount(0);
 });
 

@@ -300,6 +300,48 @@ export function paste(doc: Doc, i: number, text: string, pasted: Pasted[]): { do
   return { doc: next, index: at + added.length - 1 };
 }
 
+const links = (ast: unknown, text: string): number => {
+  if (Array.isArray(ast)) {
+    if (ast[0] === "Link" && ast[1]?.full_text === text) return 1;
+    return ast.reduce((sum, child) => sum + links(child, text), 0);
+  }
+  if (ast && typeof ast === "object") return links(Object.values(ast), text);
+  return 0;
+};
+
+/**
+ * Removes the `nth` link written as `link` from block `i`, and its line if that is left blank. Nothing
+ * else changes. Returns null if there is no such link, or if removing it would change the blocks.
+ */
+export function removeLink(doc: Doc, i: number, link: string, nth: number): Doc | null {
+  const block = doc.blocks[i];
+  const count = (raw: string) => links(parse(raw), link);
+  const total = count(block.raw);
+  let seen = 0;
+  for (let at = block.raw.indexOf(link); at >= 0; at = block.raw.indexOf(link, at + 1)) {
+    let from = at;
+    let to = at + link.length;
+    // The same text in code is not a link, and removing it leaves their number as it was.
+    if (count(block.raw.slice(0, from) + block.raw.slice(to)) >= total || seen++ !== nth) continue;
+    const start = block.raw.lastIndexOf("\n", at) + 1;
+    const end = /\r?\n|$/.exec(block.raw.slice(to))!;
+    if (start > 0 && !block.raw.slice(start, from).trim() && !block.raw.slice(to, to + end.index).trim()) {
+      if (end[0]) {
+        from = start;
+        to += end.index + end[0].length;
+      } else {
+        from = start - (block.raw[start - 2] === "\r" ? 2 : 1);
+        to = block.raw.length;
+      }
+    }
+    const blocks = [...doc.blocks];
+    blocks[i] = withRaw(block, block.raw.slice(0, from) + block.raw.slice(to));
+    const next = rebuild(doc.preamble, blocks);
+    return next.blocks.length === doc.blocks.length ? next : null;
+  }
+  return null;
+}
+
 export const append = (doc: Doc, text = ""): Doc => insert(doc, doc.blocks.length, "", text);
 
 /** Enter: splits block `i` at `cursor` of `text`. Returns the index of the new block. */

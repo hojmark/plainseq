@@ -22,6 +22,7 @@ import {
   paste,
   pastedBlocks,
   remove,
+  removeLink,
   setBody,
   setCollapsed,
   split,
@@ -31,6 +32,7 @@ import { ConflictError } from "../core/storage";
 import { cycleMarker, follow, markerOf, splice, trackTime, type Splice, type TaskChange } from "../core/tasks";
 import { isAndroid } from "./graphs";
 import { Markdown } from "./Markdown";
+import { PictureContext } from "./Picture";
 import { matches, type ShortcutId } from "./shortcuts";
 import { Suggestions, type Suggestion } from "./Suggestions";
 import { Toolbar } from "./Toolbar";
@@ -319,6 +321,27 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
     }
   };
 
+  const removePicture = async (index: number, link: string, nth: number, path: string | null) => {
+    const seen = doc.blocks[index].raw;
+    // Unsaved text goes first, so that a failure here cannot lose it.
+    if (current.current) void commit(current.current);
+    let removed = false;
+    const next = await run((d) => {
+      const result = d.blocks[index]?.raw === seen ? removeLink(d, index, link, nth) : null;
+      removed = !!result;
+      return result ?? d;
+    });
+    if (!next) return;
+    if (!removed) return failed("The picture could not be removed from its block. Edit the text instead.");
+    if (!path) return;
+    try {
+      const user = await graph.recycleAsset(path);
+      if (user) failed(`The picture was removed, but its file is kept, as ${user} still uses it.`);
+    } catch (error) {
+      failed(`The picture was removed, but its file is kept: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+
   /** Collapses or expands a block, saving it as Logseq does. */
   const fold = (index: number, collapsed: boolean) => {
     if (revealed.has(index)) {
@@ -600,7 +623,9 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
               />
             ) : (
               <div className="content" onClick={() => edit(doc, i)}>
-                <Markdown text={body(block)} open={open} task={(c) => void toggle(i, c)} />
+                <PictureContext.Provider value={{ remove: (...args) => void removePicture(i, ...args), failed }}>
+                  <Markdown text={body(block)} open={open} task={(c) => void toggle(i, c)} />
+                </PictureContext.Provider>
               </div>
             )}
             {editing?.index === i && suggestions.length > 0 && (

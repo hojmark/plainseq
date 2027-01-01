@@ -17,5 +17,6 @@ export const fixtures: Record<string, string> = {
   headings: "# Title\n\nintro\n\n## Section\n- a\n\t- b\n",
   emoji: "- 🎉 [[Ærø]] #日本\n\t- ((63b70dc8-1d59-4348-9737-e62b17fdabca)) 👨‍👩‍👧\n- z\n",
   tasks: "- TODO [#A] a é\n  SCHEDULED: <2026-12-30 Wed .+1d>\n  id:: 1\n\t- NOW b\n\t  :LOGBOOK:\n\t  CLOCK: [2026-12-30 Wed 10:00:00]\n\t  :END:\n\n\t  more  \n- ## DOING c\n- LATER ```js\n  - not a bullet\n  ```\n- WAITING > quoted\n  > more\n",
+  pictures: "- ![a](../assets/a%20b.png){:height 20, :width 30}\n\t- text `![a](../assets/a.png)` ![a](../assets/a.png)\n\t  ![é](https://example.com/é.png)\n- ```\n  ![a](../assets/a.png)\n  ```\n",
   crlfTasks: "- LATER a\r\n  DEADLINE: <2026-12-30 Wed 10:00 +2h>\r\n\t- DOING b\r\n\t  text\r\n- TODO",
 };

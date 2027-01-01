@@ -29,6 +29,14 @@ export class TauriStorage implements Storage {
     }
   }
 
+  async recycleAsset(path: string) {
+    try {
+      await invoke("recycle_asset", { root: this.root, path });
+    } catch (error) {
+      throw new Error(String(error));
+    }
+  }
+
   async write(path: string, expected: string | null, content: string) {
     try {
       return await invoke<number>("write_file", { root: this.root, path, expected, content });
