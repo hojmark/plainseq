@@ -457,3 +457,12 @@ test("buttons and settings show their shortcuts", async ({ page }) => {
   await page.getByTitle("Settings").click();
   await expect(page.locator(".settings .keys")).toHaveText(["t t", "c c"]);
 });
+
+test("syntax that is not rendered is shown as written", async ({ page }) => {
+  await open(page);
+  const text = "a $x^2$ b[^1] H_{2}O x^{2} <a@b.com> [1/3] [50%] {{video u}} {{embed [[Other]]}} @@html: <b>@@ end";
+  await block(page, "last").click();
+  await editor(page).fill(text);
+  await editor(page).press("Escape");
+  await expect(block(page, "end")).toHaveText(text);
+});

@@ -5,16 +5,6 @@ in part. The Markdown files are left as they are unless you edit them.
 
 ~~Struck out~~ features are not planned.
 
-## Display problems
-
-These are missing features that also hide text. The file is unchanged, and the text shows when the block is edited.
-
-- Macros, such as `{{query ...}}`, `{{embed ...}}` and `{{video ...}}`, are not shown at all
-- Inline math (`$x^2$`) is not shown
-- Footnote references (`[^1]`) are not shown
-- Superscript and subscript (`x^{2}`) are not shown
-- Email addresses in angle brackets are not shown
-
 ## Outline and blocks
 
 - Collapsing and expanding blocks, including honoring `collapsed:: true`
@@ -99,16 +89,18 @@ These are missing features that also hide text. The file is unchanged, and the t
 - Lists inside a block (`*`, `+` and numbered)
 - Numbered block lists (`logseq.order-list-type::`)
 - Horizontal rules
-- Math (LaTeX), inline and display
+- Math (LaTeX), inline and display (shown as source)
+- Superscript and subscript (shown as source)
 - Admonitions, such as `#+BEGIN_NOTE` and `#+BEGIN_TIP`
 - Other `#+BEGIN_...` blocks, such as center and verse
-- Footnotes
+- Footnotes (shown as source)
 - Inline HTML and Hiccup
 - Diagrams (Mermaid)
 - Running code blocks (Clojure)
 
 ## Macros and embeds from the web
 
+- Macros, such as `{{query ...}}` and `{{embed ...}}` (shown as source)
 - User-defined macros from `config.edn`
 - YouTube, Vimeo and Bilibili videos, with timestamps
 - Tweets

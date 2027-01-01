@@ -155,6 +155,32 @@ function inline(nodes: any[], open: Open): ReactNode[] {
       }
       case "Timestamp":
         return timestamp(value, i);
+      // Not rendered yet, so written out as in the file.
+      case "Latex_Fragment": {
+        const mark = value[0] === "Inline" ? "$" : "$$";
+        return `${mark}${value[1]}${mark}`;
+      }
+      case "Macro":
+        return value.arguments.length ? `{{${value.name} ${value.arguments.join(", ")}}}` : `{{${value.name}}}`;
+      case "Footnote_Reference":
+        return `[^${value.name}]`;
+      case "Superscript":
+      case "Subscript":
+        return (
+          <Fragment key={i}>
+            {type === "Superscript" ? "^{" : "_{"}
+            {inline(value, open)}
+            {"}"}
+          </Fragment>
+        );
+      case "Email":
+        return `<${value.local_part}@${value.domain}>`;
+      case "Cookie":
+        return value[0] === "Percent" ? `[${value[1]}%]` : `[${value[1]}/${value[2]}]`;
+      case "Export_Snippet":
+        return `@@${value}: ${nodes[i][2]}@@`;
+      case "Entity":
+        return value.unicode;
       default:
         return typeof value === "string" ? value : null;
     }
