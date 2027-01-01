@@ -159,3 +159,47 @@ export function complete(text: string, at: number, { from, tag }: Completion, ti
   const rest = !tag && text.startsWith("]]", at) ? at + 2 : at;
   return caret(replace(text, from, rest, insert), from + insert.length);
 }
+
+const pairs: Record<string, string> = {
+  "[": "]", "{": "}", "(": ")", "`": "`", "~": "~", "*": "*", _: "_", "^": "^", "=": "=", "/": "/", "+": "+",
+};
+const closers = new Set(Object.values(pairs).filter((c) => c !== "`"));
+/** Only paired around a selection, as on their own they are too common. */
+const aroundOnly = new Set(["*", "^", "_", "=", "+", "/"]);
+
+/**
+ * What typing `char` does beyond inserting it, or null for nothing. `suggesting` is set while pages are
+ * being offered, when no new pairs are made.
+ */
+export function autopair({ text, start, end }: Selection, char: string, suggesting: boolean): Selection | null {
+  const selected = text.slice(start, end);
+  const previous = text[start - 1];
+  const next = text[start];
+  const wrap = (open: string, close: string): Selection => {
+    const at = start + open.length + selected.length;
+    return caret(replace(text, start, end, open + selected + close), at);
+  };
+  // Typing the closing half that is there already steps over it.
+  if (!selected && closers.has(char) && next === char) return caret(text, start + 1);
+  // Unlike in Logseq, nothing is paired where it would spoil the fence that closes a code block.
+  if (!selected && (char === "`" || char === "~") && inFence(text.slice(0, start))) {
+    return next === char ? caret(text, start + 1) : null;
+  }
+  if (aroundOnly.has(char) && !selected) {
+    // `^^` for highlighting is the exception.
+    return char === "^" && previous === "^" && next !== "^" ? wrap("^", "^^") : null;
+  }
+  if (suggesting) return null;
+  if (char === "$") return !selected && previous === "$" && next !== "$" ? wrap("$", "$$") : null;
+  if (!(char in pairs)) return null;
+  if (char === "(" && !selected && !(!previous || " \n](".includes(previous))) return null;
+  if (char === "`" && !selected && next === "`" && previous !== "`") return caret(text, start + 1);
+  return wrap(char, pairs[char]);
+}
+
+/** Backspace between the halves of a pair removes both. Null anywhere else. */
+export function deletePair({ text, start, end }: Selection): Selection | null {
+  const closer = { ...pairs, $: "$", ":": ":" }[text[start - 1]];
+  if (start !== end || !closer || text[start] !== closer) return null;
+  return caret(replace(text, start - 1, start + 1, ""), start - 1);
+}

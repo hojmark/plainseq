@@ -769,7 +769,7 @@ for (const delay of [0, 300]) {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("listbox")).toHaveCount(0);
     await expect(editor(page)).toBeFocused();
-    await saved(page, page1.replace("last", "last [[Other]] #Chores [[new"));
+    await saved(page, page1.replace("last", "last [[Other]] #Chores [[new]]"));
   });
 }
 
@@ -1182,4 +1182,33 @@ test("deletes a page into the recycle folder", async ({ page }) => {
   const after = await files(page);
   expect(after["pages/Test.md"]).toBeUndefined();
   expect(after["logseq/.recycle/pages_Test.md"]).toBe(page1);
+});
+
+test("brackets come in pairs, and Backspace removes both", async ({ page }) => {
+  await open(page);
+  await block(page, "last").click();
+  await page.keyboard.type(" (");
+  await expect(editor(page)).toHaveValue("last ()");
+  await press(page, "Backspace");
+  await expect(editor(page)).toHaveValue("last ");
+  await page.keyboard.type("[[Oth");
+  await expect(editor(page)).toHaveValue("last [[Oth]]");
+  await press(page, "Enter");
+  await expect(editor(page)).toHaveValue("last [[Other]]");
+  await page.keyboard.type(" `x`.");
+  await expect(editor(page)).toHaveValue("last [[Other]] `x`.");
+  await press(page, "Escape");
+  await saved(page, page1.replace("- last", "- last [[Other]] `x`."));
+});
+
+test("three backticks make a code block to write in", async ({ page }) => {
+  await open(page);
+  await block(page, "second").click();
+  await editor(page).fill("");
+  await page.keyboard.type("```js");
+  await press(page, "Enter");
+  await page.keyboard.type("a(`b`)");
+  await expect(editor(page)).toHaveValue("```js\na(`b`)\n```");
+  await press(page, "Escape");
+  await saved(page, page1.replace("- second", "- ```js\n  a(`b`)\n  ```"));
 });

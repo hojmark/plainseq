@@ -19,7 +19,6 @@ in part. The Markdown files are left as they are unless you edit them.
 - `<` commands for inserting `#+BEGIN_...` blocks
 - Autocomplete for `((block))` references
 - Autocomplete for properties, templates and emoji
-- Automatic pairing of brackets, quotes and formatting characters
 - Formatting toolbar for selected text
 - Turning a pasted URL on selected text into a link
 - Converting pasted HTML to Markdown

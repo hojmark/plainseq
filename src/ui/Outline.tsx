@@ -563,6 +563,30 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     }
   };
 
+  // Before the text changes, and not on a key press, which on-screen keyboards do not report.
+  useEffect(() => {
+    const element = textarea.current;
+    if (!element) return;
+    const pair = (e: InputEvent) => {
+      const state = current.current;
+      if (!state || e.isComposing) return;
+      const selection = { text: element.value, start: element.selectionStart, end: element.selectionEnd };
+      const next =
+        e.inputType === "insertText" && e.data?.length === 1
+          ? editor.autopair(selection, e.data, suggestions.length > 0)
+          : e.inputType === "deleteContentBackward"
+            ? editor.deletePair(selection)
+            : null;
+      if (!next) return;
+      e.preventDefault();
+      apply(element, () => next);
+      setTyped({ base: state.base, at: next.start });
+      setSelected(0);
+    };
+    element.addEventListener("beforeinput", pair);
+    return () => element.removeEventListener("beforeinput", pair);
+  });
+
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const element = e.currentTarget;
     const { selectionStart, selectionEnd, value } = element;
@@ -570,7 +594,11 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     if (!state || e.nativeEvent.isComposing) return;
     const is = (id: ShortcutId) => matches(e, id, graph.config.shortcuts);
     const newLine = () => {
-      const draft = `${value.slice(0, selectionStart)}\n${value.slice(selectionEnd)}`;
+      const before = value.slice(0, selectionStart);
+      const after = value.slice(selectionEnd);
+      // A fence typed as a pair gets an empty line to write on, and its other half goes below.
+      const opening = inFence(before) && /^(```|~~~)/.test(after) && !before.endsWith("\n");
+      const draft = `${before}\n${opening ? "\n" : ""}${after}`;
       flushSync(() => change({ ...state, draft, cursor: selectionStart + 1 }));
       element.setSelectionRange(selectionStart + 1, selectionStart + 1);
     };

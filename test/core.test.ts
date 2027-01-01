@@ -1,3 +1,4 @@
+import { autopair, deletePair } from "../src/core/editing";
 import { extend, range, widen } from "../src/core/selection";
 import { complete, completion } from "../src/core/editing";
 import { assetPath, imageType, newAsset } from "../src/core/assets";
@@ -297,4 +298,37 @@ it("joins blocks, keeping properties and dates below the text", () => {
   expect(joined("- a\n- b\n  collapsed:: true\n\t- c\n")).toEqual(["- ab\n  collapsed:: true\n\t- c\n", 1]);
   expect(joined("- a\n\t- b\n\t\t- c\n")).toBeNull();
   expect(joined("- ```\n  x\n  ```\n- b\n")).toEqual(["- ```\n  x\n  ```\n  b\n", 10]);
+});
+
+it("pairs brackets and formatting characters as Logseq does", () => {
+  /** `|` is the cursor, or both ends of a selection. */
+  const type = (before: string, char: string, suggesting = false) => {
+    const start = before.indexOf("|");
+    const last = before.lastIndexOf("|");
+    const end = last > start ? last - 1 : start;
+    const next = autopair({ text: before.replaceAll("|", ""), start, end }, char, suggesting);
+    return next && `${next.text.slice(0, next.start)}|${next.text.slice(next.start)}`;
+  };
+  expect(type("|", "[")).toBe("[|]");
+  expect(type("[|]", "[")).toBe("[[|]]");
+  expect(type("[[a|]]", "]")).toBe("[[a]|]");
+  expect(type("see |", "(")).toBe("see (|)");
+  expect(type("f|", "(")).toBeNull();
+  expect(type("|", "`")).toBe("`|`");
+  expect(type("`a|`", "`")).toBe("`a`|");
+  expect(type("``|``", "`")).toBe("```|```");
+  expect(type("|", "*")).toBeNull();
+  expect(type("a |word| b", "*")).toBe("a *word|* b");
+  expect(type("*word|*", "*")).toBe("*word*|");
+  expect(type("|word|", "[")).toBe("[word|]");
+  expect(type("$|", "$")).toBe("$$|$$");
+  expect(type("^|", "^")).toBe("^^|^^");
+  expect(type("|", '"')).toBeNull();
+  // Closing a code block by hand.
+  expect(type("```\nx\n|", "`")).toBeNull();
+  expect(type("~~~\nx\n~~|", "~")).toBeNull();
+  expect(type("```\n|```", "`")).toBe("```\n`|``");
+  expect(type("[[a |]]", "(", true)).toBeNull();
+  expect(deletePair({ text: "a ()", start: 3, end: 3 })).toEqual({ text: "a ", start: 2, end: 2 });
+  expect(deletePair({ text: "a (x)", start: 4, end: 4 })).toBeNull();
 });
