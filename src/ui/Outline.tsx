@@ -1,3 +1,4 @@
+import { IconCirclePlus } from "@tabler/icons-react";
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -341,8 +342,12 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
     void commit(settle(state).state);
   };
 
+  /** Starts editing at the end of the page, in the last block if that is empty. */
   const add = async () => {
-    const next = await run((d) => append(d));
+    const next = await run((d) => {
+      const last = d.blocks[d.blocks.length - 1];
+      return last?.bullet && !body(last) ? d : append(d);
+    });
     if (next) edit(next, next.blocks.length - 1);
   };
 
@@ -379,6 +384,11 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
           )}
         </div>
       ))}
+      {doc.blocks.length > 0 && (
+        <button className="add-block" aria-label="Add block" title="Add block" style={{ visibility: editing ? "hidden" : undefined }} onClick={add}>
+          <IconCirclePlus size={18} stroke={1.5} />
+        </button>
+      )}
     </div>
   );
 }

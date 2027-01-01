@@ -489,3 +489,19 @@ test("pictures are shown at their size, enlarged on click, and missing ones are 
   await expect(page.locator(".lightbox")).toHaveCount(0);
   await expect(editor(page)).toHaveCount(0);
 });
+
+test("the add button appends one empty block and reuses it", async ({ page }) => {
+  await open(page);
+  const add = page.getByRole("button", { name: "Add block" });
+  await add.click();
+  await expect(editor(page)).toBeFocused();
+  await expect(editor(page)).toHaveValue("");
+  await expect(add).toBeHidden();
+  await saved(page, `${page1}-\n`);
+  await editor(page).press("Escape");
+  await add.click();
+  await expect(editor(page)).toBeFocused();
+  await page.keyboard.type("new");
+  await editor(page).press("Escape");
+  await saved(page, `${page1}- new\n`);
+});
