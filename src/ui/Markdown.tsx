@@ -1,5 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import hljs from "highlight.js";
 import { Fragment, useMemo, type ReactNode } from "react";
 import { parse, tagName, type Item, type Node } from "../core/parse";
 import { isTask, openMarkers, switches, timeSpent, type TaskChange } from "../core/tasks";
@@ -160,6 +161,22 @@ function inline(nodes: any[], open: Open): ReactNode[] {
   });
 }
 
+function CodeBlock({ code, language }: { code: string; language?: string }) {
+  // Escaped by highlight.js.
+  const html = useMemo(
+    () => (language && hljs.getLanguage(language) ? hljs.highlight(code, { language, ignoreIllegals: true }).value : null),
+    [code, language],
+  );
+  return (
+    <pre data-language={language}>
+      {html === null ? <code>{code}</code> : <code dangerouslySetInnerHTML={{ __html: html }} />}
+    </pre>
+  );
+}
+
+const openingFence = /^\s*(?:```|~~~|#\+BEGIN_SRC).*(?:\r?\n|$)/i;
+const closingFence = /(?:^|\r?\n)[ \t]*(?:```|~~~|#\+END_SRC)\s*$/i;
+
 /** The parts of a quote have no source positions, so any unknown part makes the whole quote plain text. */
 const quotable = (nodes: Node[]): boolean =>
   nodes.every(([type, value]) => type === "Paragraph" || type === "Src" || (type === "Quote" && quotable(value)));
@@ -169,11 +186,7 @@ function quote(nodes: Node[], open: Open): ReactNode {
     <blockquote>
       {nodes.map(([type, value], i) => {
         if (type === "Src") {
-          return (
-            <pre key={i}>
-              <code>{value.lines.join("").trimEnd()}</code>
-            </pre>
-          );
+          return <CodeBlock key={i} code={value.lines.join("").trimEnd()} language={value.language} />;
         }
         if (type === "Quote") return <Fragment key={i}>{quote(value, open)}</Fragment>;
         const end = value.findLastIndex((n: Node) => n[0] !== "Break_Line");
@@ -225,9 +238,7 @@ function blocks(items: Item[], source: Uint8Array, open: Open, change?: Change):
         );
       case "Src":
         return (
-          <pre key={i}>
-            <code>{raw().replace(/^\s*```.*\r?\n|\r?\n\s*```\s*$/g, "")}</code>
-          </pre>
+          <CodeBlock key={i} code={raw().replace(openingFence, "").replace(closingFence, "")} language={value.language} />
         );
       default:
         return (

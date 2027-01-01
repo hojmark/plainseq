@@ -9,6 +9,7 @@ export const fixtures: Record<string, string> = {
   preamble: "title:: Page\ntags:: x, y\n\nSome intro text.\n\n- a\n- b\n",
   properties: "- a\n  id:: 63b70dc8-1d59-4348-9737-e62b17fdabca\n  collapsed:: true\n\t- b\n\t  key:: value\n- c\n",
   code: "- ```js\n  - not a bullet\n\n  const x = 1;\n  ```\n- after\n\t- ```\n\t  * nope\n\t  ```\n- end\n",
+  tildes: "- ~~~python\n  - not a bullet\n  ~~~\n- after\n",
   blankLines: "- a\n\n- b\n  \n  second paragraph\n\n\n- c\n\n",
   markers: "- TODO [#A] a\n  SCHEDULED: <2026-12-30 Wed>\n- DONE b\n  :LOGBOOK:\n  CLOCK: [2026-12-30 Wed 10:00:00]\n  :END:\n- c\n",
   blocks: "- #+BEGIN_QUERY\n  {:title \"x\"}\n  #+END_QUERY\n- | a | b |\n  |---|---|\n  | 1 | 2 |\n- > quote\n- ## Heading\n- {{query [[x]]}}\n",

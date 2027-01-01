@@ -139,6 +139,20 @@ for (const delay of [0, 300]) {
       await saved(page, page1);
     });
 
+    test("Tab and Enter inside code edit the code", async ({ page }) => {
+      await open(page, delay);
+      await block(page, "code").click();
+      await editor(page).evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(8, 8));
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Tab");
+      await page.waitForTimeout(600);
+      await page.keyboard.type("more");
+      await saved(page, page1.replace("  code\n", "  code\n    more\n"));
+      await page.keyboard.press("Shift+Tab");
+      await saved(page, page1.replace("  code\n", "  code\n  more\n"));
+      await expect(page.locator(".error")).toHaveCount(0);
+    });
+
     test("moving to another block saves the first", async ({ page }) => {
       await open(page, delay);
       await block(page, "second").click();
@@ -289,6 +303,21 @@ test("journal spacing is classic unless compact is chosen, and is remembered", a
   await page.reload();
   await page.locator(".sidebar").waitFor();
   expect(await height()).toBeLessThan(250);
+});
+
+test("code is highlighted, without its fences", async ({ page }) => {
+  await open(page);
+  await block(page, "second").click();
+  await editor(page).fill("~~~js");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type('const a = "<b>";');
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("~~~");
+  await editor(page).press("Escape");
+  const code = page.locator('pre[data-language="js"] code');
+  await expect(code).toHaveText('const a = "<b>";');
+  await expect(code.locator(".hljs-keyword")).toHaveText("const");
+  await saved(page, page1.replace("- second", '- ~~~js\n  const a = "<b>";\n  ~~~'));
 });
 
 test("quotes are shown without their markers, and saved with them", async ({ page }) => {

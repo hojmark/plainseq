@@ -41,7 +41,7 @@ Download the APK from the [latest release](https://github.com/hojmark/plainseq/r
 
 - [x] Journals and pages
 - [x] Links, tags and linked mentions
-- [x] Text formatting, quotes and code blocks
+- [x] Text formatting, quotes and code blocks with syntax highlighting
 - [x] Outline editing
 - [x] Tasks
 - [x] Search

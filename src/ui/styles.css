@@ -17,6 +17,7 @@
   --sidebar-text: #dee4ea;
   --highlight: #094b5a;
   --code-bg: #01222a;
+  --comment: #586e75;
   font-family: "Inter var", system-ui, sans-serif;
   line-height: 1.5;
 }
@@ -33,6 +34,7 @@
   --sidebar-text: #0f1419;
   --highlight: #dcdcdc;
   --code-bg: #f7f7f7;
+  --comment: #93a1a1;
 }
 body { margin: 0; background: var(--bg); color: var(--text); }
 button, input, select { font: inherit; color: inherit; }
@@ -123,6 +125,20 @@ textarea {
   background: var(--bg-2);
 }
 pre { white-space: pre-wrap; background: var(--bg-2); padding: 0.5rem; border-radius: 4px; }
+textarea.code { font-family: monospace; tab-size: 2; }
+pre code { tab-size: 2; }
+pre[data-language]::before { content: attr(data-language); float: right; margin-left: 8px; font-size: 0.75rem; opacity: 0.5; }
+/* Solarized. */
+.hljs-comment, .hljs-quote { color: var(--comment); font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-addition { color: #859900; }
+.hljs-string, .hljs-regexp, .hljs-char.escape_ { color: #2aa198; }
+.hljs-number, .hljs-literal { color: #d33682; }
+.hljs-title, .hljs-section, .hljs-name, .hljs-selector-id, .hljs-selector-class { color: #268bd2; }
+.hljs-type, .hljs-built_in, .hljs-attr, .hljs-attribute { color: #b58900; }
+.hljs-variable, .hljs-template-variable, .hljs-symbol, .hljs-bullet, .hljs-meta, .hljs-link { color: #cb4b16; }
+.hljs-deletion { color: #dc322f; }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 700; }
 .unsupported { font-family: inherit; }
 blockquote { margin: 0; padding: 8px 20px; border-left: 4px solid var(--bg-2); background: var(--bg-2); }
 :not(pre) > code { padding: 2px 4px; border-radius: 3px; background: var(--code-bg); font-size: 0.9em; }

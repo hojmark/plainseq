@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { hasFence, indentCode, inFence } from "../core/fence";
 import type { Graph } from "../core/graph";
 import { append, body, changeTask, depths, indent, outdent, remove, setBody, split, type Doc } from "../core/outline";
 import { ConflictError } from "../core/storage";
-import { cycleMarker, follow, markerOf, splice, trackTime, type TaskChange } from "../core/tasks";
+import { cycleMarker, follow, markerOf, splice, trackTime, type Splice, type TaskChange } from "../core/tasks";
 import { Markdown } from "./Markdown";
 
 interface Editing {
@@ -180,7 +181,12 @@ export function Outline({ graph, title, open, saved, failed }: Props) {
 
   const cycle = (element: HTMLTextAreaElement) => {
     const state = current.current!;
-    const splices = cycleMarker(state.draft, graph.config, "\n");
+    rewrite(element, cycleMarker(state.draft, graph.config, "\n"));
+  };
+
+  /** Changes the draft, keeping the selection on the same text. */
+  const rewrite = (element: HTMLTextAreaElement, splices: Splice[]) => {
+    const state = current.current!;
     const start = follow(element.selectionStart, splices);
     const end = follow(element.selectionEnd, splices);
     flushSync(() => change({ ...state, draft: splice(state.draft, splices), cursor: start }));
@@ -214,13 +220,15 @@ export function Outline({ graph, title, open, saved, failed }: Props) {
     } else if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       // Inside an open code fence, Enter adds a line rather than a block.
-      if ((value.slice(0, selectionStart).match(/```/g)?.length ?? 0) % 2) {
+      if (inFence(value.slice(0, selectionStart))) {
         const draft = `${value.slice(0, selectionStart)}\n${value.slice(selectionEnd)}`;
         change({ ...state, draft, cursor: selectionStart + 1 });
       } else enter(selectionStart);
     } else if (e.key === "Tab") {
       e.preventDefault();
-      move(e.shiftKey ? outdent : indent);
+      const splices = indentCode(value, selectionStart, selectionEnd, e.shiftKey);
+      if (splices) rewrite(e.currentTarget, splices);
+      else move(e.shiftKey ? outdent : indent);
     } else if (e.key === "Escape") {
       e.currentTarget.blur();
     } else if (e.key === "Backspace" && !value && depth[state.index + 1] !== depth[state.index] + 1) {
@@ -272,6 +280,7 @@ export function Outline({ graph, title, open, saved, failed }: Props) {
             <textarea
               ref={textarea}
               rows={1}
+              className={hasFence(editing.draft) ? "code" : undefined}
               value={editing.draft}
               onChange={(e) => change({ ...editing, draft: e.target.value, cursor: e.target.selectionStart })}
               onKeyDown={onKeyDown}
