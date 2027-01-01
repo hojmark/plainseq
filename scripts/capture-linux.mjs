@@ -38,9 +38,9 @@ try {
       localStorage.setItem("theme", theme);
       localStorage.setItem("sidebar-favorites", "true");
     }, theme);
-    await page.goto(url);
+    await page.goto(`${url}/?graph=showcase`);
     await page.locator(".layout").waitFor();
-    await page.locator("h1.title", { hasText: "Dec 30th, 2026" }).click();
+    await page.locator("h1.title", { hasText: "Jan 1st, 2027" }).click();
     await page.getByRole("button", { name: "Favorites" }).waitFor();
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path });

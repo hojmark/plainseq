@@ -633,7 +633,7 @@ describe("rewriting links", () => {
     }
   });
 
-  const samples = import.meta.glob("../sample/**/*.{md,edn}", { query: "?raw", import: "default", eager: true });
+  const samples = import.meta.glob("../sample-graphs/features/**/*.{md,edn}", { query: "?raw", import: "default", eager: true });
   const corpus = [...Object.entries(fixtures), ...Object.entries(samples)] as [string, string][];
   const shape = (text: string) => parseDoc(text).blocks.map((b) => [b.indent, b.bullet]);
 

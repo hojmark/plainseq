@@ -26,13 +26,15 @@ import { Sidebar } from "./Sidebar";
 import { useUpdateChecks } from "./update";
 import { UpdateNotice } from "./Updates";
 
-/** Outside Tauri (`npm run dev` in a browser) an in-memory copy of `sample/` is used. */
-const sample = () =>
+/** Outside Tauri (`npm run dev` in a browser) an in-memory copy of a graph in `sample-graphs/` is used. */
+const sample = (name: string) =>
   new MemoryStorage(
     Object.fromEntries(
       Object.entries(
-        import.meta.glob("../../sample/**/*.{md,edn,svg}", { query: "?raw", import: "default", eager: true }),
-      ).map(([path, content]) => [path.replace("../../sample/", ""), content as string]),
+        import.meta.glob("../../sample-graphs/**/*.{md,edn,svg}", { query: "?raw", import: "default", eager: true }),
+      )
+        .filter(([path]) => path.startsWith(`../../sample-graphs/${name}/`))
+        .map(([path, content]) => [path.replace(`../../sample-graphs/${name}/`, ""), content as string]),
     ),
   );
 
@@ -74,7 +76,7 @@ export function App() {
     const { root } = source;
     if (!root) return;
     let current = true;
-    const graph = new Graph(isTauri() ? new TauriStorage(root) : sample(), parsePool);
+    const graph = new Graph(isTauri() ? new TauriStorage(root) : sample(root), parsePool);
     setLoaded(null);
     setProgress({ done: 0, total: 0 });
     graph.refresh((done, total) => current && setProgress({ done, total })).then(

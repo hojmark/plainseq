@@ -6,9 +6,11 @@ export const isAndroid = () => isTauri() && /Android/.test(navigator.userAgent);
 const listKey = "graphs";
 const lastKey = "graph-root";
 
-/** Outside Tauri there is only the built-in sample graph. */
+/** Outside Tauri there is only a built-in sample graph, picked with `?graph=`. */
+const sampleName = () => new URLSearchParams(location.search).get("graph") ?? "features";
+
 export function knownGraphs(): string[] {
-  if (!isTauri()) return ["sample"];
+  if (!isTauri()) return [sampleName()];
   let list: string[] = [];
   try {
     list = JSON.parse(localStorage.getItem(listKey) ?? "[]");
@@ -18,7 +20,7 @@ export function knownGraphs(): string[] {
 }
 
 export function initialGraph(): string | null {
-  if (!isTauri()) return "sample";
+  if (!isTauri()) return sampleName();
   return new URLSearchParams(location.search).get("graph") ?? localStorage.getItem(lastKey);
 }
 

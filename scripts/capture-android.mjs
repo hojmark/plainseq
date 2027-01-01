@@ -68,7 +68,7 @@ try {
   const folder = `plainseq-screenshot-${Date.now()}-${process.pid}`;
   const graph = `/sdcard/${folder}`;
   shell(`mkdir -p ${graph}`);
-  adb("push", "sample/.", `${graph}/`);
+  adb("push", "sample-graphs/showcase/.", `${graph}/`);
   adb("install", "-r", apk);
   shell(`pm clear ${app}`);
   shell(`appops set --uid ${app} MANAGE_EXTERNAL_STORAGE allow`);
@@ -110,14 +110,14 @@ try {
     await evaluate(`window.stale = true; localStorage.setItem("theme", "${theme}"); localStorage.setItem("sidebar-favorites", "true")`);
     await send("Page.reload", { ignoreCache: true });
     await until("the reloaded graph", () => evaluate(`!window.stale && document.body.textContent.includes("order seeds")`));
-    await click("h1.title", "Dec 30th, 2026");
+    await click("h1.title", "Jan 1st, 2027");
     await until("the sample journal page", () => evaluate(`document.querySelector(".layout") && document.body.textContent.includes("plan the raised beds")`));
     await evaluate("document.fonts.ready");
     await sleep(750);
     writeFileSync(path, adbBuffer("exec-out", "screencap", "-p"));
     console.log(`Saved Android screenshot to ${path}`);
   }
-  console.log(`Sample graph copied to ${graph}`);
+  console.log(`Showcase graph copied to ${graph}`);
 } finally {
   socket?.close();
   if (forwarded) {

@@ -29,7 +29,7 @@ jobs:
       - name: Check for changes
         id: changes
         run: |
-          paths=(src sample index.html package-lock.json scripts/capture-linux.mjs)
+          paths=(src sample-graphs/showcase index.html package-lock.json scripts/capture-linux.mjs)
           last=$(gh run list --workflow screenshots.yaml --branch "$GITHUB_REF_NAME" --status success --limit 1 \
             --json headSha --jq '.[0].headSha')
           if [[ "$GITHUB_EVENT_NAME" != schedule ]] || ! git cat-file -e "$last^{commit}" 2>/dev/null \

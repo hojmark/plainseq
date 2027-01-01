@@ -26,4 +26,4 @@ jobs:
       - name: Lint Markdown
         run: |
           npm i -g markdownlint-cli@0.50.1
-          markdownlint --config .markdownlint.jsonc '**/*.md' --ignore sample
+          markdownlint --config .markdownlint.jsonc '**/*.md' --ignore sample-graphs
