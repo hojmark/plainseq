@@ -33,6 +33,7 @@ async function until(what, check, timeout = 30_000) {
 
 let socket;
 let forwarded = false;
+let demoing = false;
 let id = 0;
 const pending = new Map();
 const send = (method, params = {}) =>
@@ -43,6 +44,9 @@ const send = (method, params = {}) =>
   });
 const evaluate = async (expression) =>
   (await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result.value;
+
+// Demo mode keeps the status bar the same from one run to the next.
+const demo = (command) => shell(`am broadcast -a com.android.systemui.demo -e command ${command}`);
 
 /** Click the first matching element, waiting until it exists. */
 const click = (selector, text = "") =>
@@ -104,6 +108,15 @@ try {
   await click("button", "Open this folder");
   await until("the sample graph", () => evaluate(`document.body.textContent.includes("order seeds")`));
 
+  shell("settings put global sysui_demo_allowed 1");
+  demoing = true;
+  demo("enter");
+  demo("clock -e hhmm 1200");
+  demo("battery -e level 100 -e plugged false");
+  demo("network -e wifi show -e level 4 -e fully true");
+  demo("network -e mobile hide");
+  demo("notifications -e visible false");
+
   mkdirSync(dirname(output), { recursive: true });
   for (const [theme, path] of [["light", output], ["dark", dark]]) {
     // `stale` tells the page from before the reload apart from the new one.
@@ -120,6 +133,11 @@ try {
   console.log(`Showcase graph copied to ${graph}`);
 } finally {
   socket?.close();
+  if (demoing) {
+    try {
+      demo("exit");
+    } catch {}
+  }
   if (forwarded) {
     try {
       adb("forward", "--remove", `tcp:${port}`);

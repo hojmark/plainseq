@@ -15,9 +15,9 @@ concurrency:
 
 jobs:
   update:
-    name: Update the Linux screenshots
+    name: Update the screenshots
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 45
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -29,7 +29,8 @@ jobs:
       - name: Check for changes
         id: changes
         run: |
-          paths=(src sample-graphs/showcase index.html package-lock.json scripts/capture-linux.mjs)
+          paths=(src src-tauri sample-graphs/showcase index.html package-lock.json scripts/capture-linux.mjs
+            scripts/capture-android.mjs)
           last=$(gh run list --workflow screenshots.yaml --branch "$GITHUB_REF_NAME" --status success --limit 1 \
             --json headSha --jq '.[0].headSha')
           if [[ "$GITHUB_EVENT_NAME" != schedule ]] || ! git cat-file -e "$last^{commit}" 2>/dev/null \
@@ -42,13 +43,55 @@ jobs:
         with:
           node-version: 26
           cache: npm
+      - name: Set up Java
+        if: steps.changes.outputs.run
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Add Android Rust target
+        if: steps.changes.outputs.run
+        run: rustup target add x86_64-linux-android
+      - name: Cache Rust build
+        if: steps.changes.outputs.run
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri
       - name: Install npm dependencies
         if: steps.changes.outputs.run
         run: npm ci
       # Google Chrome is preinstalled on the runner.
-      - name: Take screenshots
+      - name: Take Linux screenshots
         if: steps.changes.outputs.run
         run: npm run screenshot:linux
+      # Built before the emulator starts, so that they do not compete for memory.
+      - name: Build debug APK
+        if: steps.changes.outputs.run
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          npm run tauri android build -- --debug --apk --target x86_64
+      # The build leaves too little room for the emulator's disk image.
+      - name: Free disk space
+        if: steps.changes.outputs.run
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+      - name: Enable hardware acceleration
+        if: steps.changes.outputs.run
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Take Android screenshots
+        if: steps.changes.outputs.run
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: "37.0"
+          system-image-api-level: "37.2"
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          emulator-boot-timeout: 300
+          script: npm run screenshot:android -- --no-build
       - name: Compare with the current ones
         if: steps.changes.outputs.run
         run: npm run screenshot:compare -- --update
