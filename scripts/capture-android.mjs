@@ -116,6 +116,13 @@ try {
   await click("button", "Open this folder");
   await until("the sample graph", () => evaluate(`document.body.textContent.includes("order seeds")`));
 
+  // After a first boot, the status bar ignores the rounded corners until System UI is restarted.
+  const systemui = () => shell("pidof com.android.systemui").trim();
+  const before = systemui();
+  shell("am crash com.android.systemui");
+  await until("System UI to restart", () => systemui() !== before);
+  await sleep(10_000);
+
   shell("settings put global sysui_demo_allowed 1");
   demoing = true;
   demo("enter");
