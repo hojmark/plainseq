@@ -37,7 +37,7 @@ writeFileSync(join(local, "journals", "2020_01_01.md"), old);
 writeFileSync(join(local, "pages", "Other.md"), "- untouched\n");
 mkdirSync(join(local, "assets"));
 writeFileSync(join(local, "assets", "a.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"/>');
-writeFileSync(join(local, "journals", "2019_01_01.md"), "- ![picture](../assets/a.svg)\n");
+writeFileSync(join(local, "journals", "2019_01_01.md"), "- ![image](../assets/a.svg)\n");
 
 // Shared storage can refuse writes for a while after the device reports that it has booted.
 await until(
@@ -138,12 +138,12 @@ try {
   shell(`echo '- synced' >> ${graph}/journals/2020_01_01.md`);
   await until("the synced bullet", () => evaluate(`document.body.textContent.includes("synced")`));
 
-  // A long press on a picture shows its buttons, and it can be copied.
-  await until("the picture", () =>
+  // A long press on an image shows its buttons, and it can be copied.
+  await until("the image", () =>
     evaluate(`(() => {
-      const picture = document.querySelector(".picture");
-      picture?.scrollIntoView({ block: "center" });
-      return !!picture?.naturalWidth;
+      const image = document.querySelector(".image");
+      image?.scrollIntoView({ block: "center" });
+      return !!image?.naturalWidth;
     })()`),
   );
   const middle = (selector) =>
@@ -153,11 +153,11 @@ try {
     })()`);
   const touch = async (selector, duration) =>
     send("Input.synthesizeTapGesture", { ...(await middle(selector)), duration, gestureSourceType: "touch" });
-  await touch(".picture", 1000);
-  await until("the buttons", () => evaluate(`document.querySelector(".picture-actions").offsetWidth > 0`));
-  assert.ok(!(await evaluate(`!!document.querySelector(".lightbox")`)), "a long press also enlarged the picture");
-  await touch('[aria-label="Copy picture"]', 50);
-  await until("the picture to be copied", () => evaluate(`!!document.querySelector('[title="Copied"]')`));
+  await touch(".image", 1000);
+  await until("the buttons", () => evaluate(`document.querySelector(".image-actions").offsetWidth > 0`));
+  assert.ok(!(await evaluate(`!!document.querySelector(".lightbox")`)), "a long press also enlarged the image");
+  await touch('[aria-label="Copy image"]', 50);
+  await until("the image to be copied", () => evaluate(`!!document.querySelector('[title="Copied"]')`));
 
   const names = shell(`ls -A ${graph}/journals ${graph}/pages`);
   assert.ok(!names.includes(".tmp"), `temporary files were left behind:\n${names}`);

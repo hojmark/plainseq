@@ -182,7 +182,7 @@ describe("graph", () => {
   });
 });
 
-it("only files in assets are pictures of the graph", () => {
+it("only files in assets are images of the graph", () => {
   expect(assetPath("../assets/a%20b.png")).toBe("assets/a b.png");
   expect(assetPath("assets/100%.png")).toBe("assets/100%.png");
   for (const url of ["../pages/a.md", "../assets/../a.png", "../assets/%2e%2e/a.png", "/home/a.png", "assets/"]) {
@@ -192,7 +192,7 @@ it("only files in assets are pictures of the graph", () => {
   expect(imageType("a.pdf")).toBeUndefined();
 });
 
-it("new pictures are named as in Logseq, safely for a link", () => {
+it("new images are named as in Logseq, safely for a link", () => {
   expect(newAsset("My photo (1).JPG", "image/jpeg", 5)).toEqual({
     path: "assets/My_photo_1__5_0.jpg",
     link: "![My_photo_1_.jpg](../assets/My_photo_1__5_0.jpg)",

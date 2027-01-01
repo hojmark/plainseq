@@ -181,19 +181,19 @@ button.marker { padding: 0; border: 0; background: none; }
 .done .task-title, .canceled .task-title, .cancelled .task-title { text-decoration: line-through; opacity: 0.6; }
 .priority { margin-right: 6px; opacity: 0.5; }
 .timestamp > span { font-weight: 500; opacity: 0.5; }
-.picture-box { display: block; position: relative; width: fit-content; max-width: 100%; margin-inline: auto; }
-.picture { max-width: 100%; height: auto; vertical-align: top; border-radius: 4px; cursor: zoom-in; -webkit-touch-callout: none; user-select: none; }
-.picture-actions { position: absolute; top: 4px; right: 4px; display: flex; gap: 2px; opacity: 0; }
-.picture-box:hover .picture-actions, .picture-actions:focus-within { opacity: 1; }
-.picture-actions button { display: flex; padding: 3px; border: 0; background: #000a; color: white; }
-.picture-actions svg { width: 18px; height: 18px; }
-/* Room for the buttons above a small picture, so that they do not cover it. */
-@media (hover: hover) { .picture-box { display: flex; justify-content: center; align-items: center; min-width: 8rem; min-height: 4.5rem; } }
+.image-box { display: block; position: relative; width: fit-content; max-width: 100%; margin-inline: auto; }
+.image { max-width: 100%; height: auto; vertical-align: top; border-radius: 4px; cursor: zoom-in; -webkit-touch-callout: none; user-select: none; }
+.image-actions { position: absolute; top: 4px; right: 4px; display: flex; gap: 2px; opacity: 0; }
+.image-box:hover .image-actions, .image-actions:focus-within { opacity: 1; }
+.image-actions button { display: flex; padding: 3px; border: 0; background: #000a; color: white; }
+.image-actions svg { width: 18px; height: 18px; }
+/* Room for the buttons above a small image, so that they do not cover it. */
+@media (hover: hover) { .image-box { display: flex; justify-content: center; align-items: center; min-width: 8rem; min-height: 4.5rem; } }
 /* Without hovering they would be in the way, or pressed unseen. */
 @media (hover: none) {
-  .picture-actions { display: none; }
-  .held .picture-actions { display: flex; opacity: 1; gap: 6px; }
-  .picture-actions button { padding: 8px; }
+  .image-actions { display: none; }
+  .held .image-actions { display: flex; opacity: 1; gap: 6px; }
+  .image-actions button { padding: 8px; }
 }
 .confirm { max-width: 26rem; padding: 1.25rem; gap: 0.75rem; }
 .confirm p { margin: 0; color: var(--title); }

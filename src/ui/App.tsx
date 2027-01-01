@@ -14,7 +14,7 @@ import { AllGraphs } from "./AllGraphs";
 import { FolderPicker } from "./FolderPicker";
 import { graphName, initialGraph, isAndroid, knownGraphs, newWindow, remember } from "./graphs";
 import { Outline } from "./Outline";
-import { assetCache, AssetsContext, FolderContext } from "./Picture";
+import { assetCache, AssetsContext, FolderContext } from "./GraphImage";
 import { parsePool } from "./parsePool";
 import { Search } from "./Search";
 import { Settings, type Spacing, type Theme } from "./Settings";

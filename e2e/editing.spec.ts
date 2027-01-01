@@ -496,7 +496,7 @@ test("syntax that is not rendered is shown as written", async ({ page }) => {
   await expect(block(page, "end")).toHaveText(text);
 });
 
-test("pictures are shown at their size, enlarged on click, and missing ones are named", async ({ page }) => {
+test("images are shown at their size, enlarged on click, and missing ones are named", async ({ page }) => {
   await open(page);
   await page.evaluate(() => {
     (window as any).state.files["assets/a b.svg"] = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"/>';
@@ -504,11 +504,11 @@ test("pictures are shown at their size, enlarged on click, and missing ones are 
   await block(page, "last").click();
   await editor(page).fill("![one](../assets/a%20b.svg){:height 30, :width 60} ![two](../assets/none.png)");
   await editor(page).press("Escape");
-  const picture = page.getByRole("img", { name: "one" });
-  await expect(picture).toHaveJSProperty("naturalWidth", 40);
-  await expect(picture).toHaveCSS("width", "60px");
-  await expect(page.getByText("Picture not found: assets/none.png")).toBeVisible();
-  await picture.click();
+  const image = page.getByRole("img", { name: "one" });
+  await expect(image).toHaveJSProperty("naturalWidth", 40);
+  await expect(image).toHaveCSS("width", "60px");
+  await expect(page.getByText("Image not found: assets/none.png")).toBeVisible();
+  await image.click();
   await expect(page.locator(".lightbox img")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator(".lightbox")).toHaveCount(0);
@@ -516,7 +516,7 @@ test("pictures are shown at their size, enlarged on click, and missing ones are 
 });
 
 for (const recycle of [false, true]) {
-  test(`deleting a picture ${recycle ? "and its file" : "but not its file"}`, async ({ page }) => {
+  test(`deleting an image ${recycle ? "and its file" : "but not its file"}`, async ({ page }) => {
     await open(page);
     await page.evaluate(() => {
       (window as any).state.files["assets/a.svg"] = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"/>';
@@ -524,12 +524,12 @@ for (const recycle of [false, true]) {
     await block(page, "last").click();
     await editor(page).fill("last ![one](../assets/a.svg)");
     await editor(page).press("Escape");
-    const picture = page.getByRole("img", { name: "one" });
-    const box = (await picture.boundingBox())!;
-    const content = (await page.locator(".content", { has: picture }).boundingBox())!;
+    const image = page.getByRole("img", { name: "one" });
+    const box = (await image.boundingBox())!;
+    const content = (await page.locator(".content", { has: image }).boundingBox())!;
     expect(Math.abs(box.x + box.width / 2 - content.x - content.width / 2)).toBeLessThan(1);
-    await picture.hover();
-    await page.getByRole("button", { name: "Delete picture" }).click();
+    await image.hover();
+    await page.getByRole("button", { name: "Delete image" }).click();
     const dialog = page.getByRole("dialog");
     if (recycle) await dialog.getByRole("checkbox").check();
     await dialog.getByRole("button", { name: "Delete" }).click();
@@ -539,7 +539,7 @@ for (const recycle of [false, true]) {
   });
 }
 
-test("a picture is copied as PNG", async ({ page, context }) => {
+test("an image is copied as PNG", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await open(page);
   await page.evaluate(() => {
@@ -549,7 +549,7 @@ test("a picture is copied as PNG", async ({ page, context }) => {
   await editor(page).fill("![one](../assets/a.svg)");
   await editor(page).press("Escape");
   await page.getByRole("img", { name: "one" }).hover();
-  await page.getByRole("button", { name: "Copy picture" }).click();
+  await page.getByRole("button", { name: "Copy image" }).click();
   await expect(page.getByTitle("Copied")).toBeVisible();
   expect(await page.evaluate(async () => (await navigator.clipboard.read())[0].types)).toEqual(["image/png"]);
   await expect(editor(page)).toHaveCount(0);
@@ -557,8 +557,8 @@ test("a picture is copied as PNG", async ({ page, context }) => {
 
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"/>';
 
-/** Opens the page with a picture in its last block. */
-async function withPicture(page: Page, markdown = "last ![one](../assets/a.svg)") {
+/** Opens the page with an image in its last block. */
+async function withImage(page: Page, markdown = "last ![one](../assets/a.svg)") {
   await open(page);
   await page.evaluate((svg) => ((window as any).state.files["assets/a.svg"] = svg), svg);
   await block(page, "last").click();
@@ -567,9 +567,9 @@ async function withPicture(page: Page, markdown = "last ![one](../assets/a.svg)"
   return page.getByRole("img", { name: "one" });
 }
 
-test("a picture can be shown in its folder", async ({ page }) => {
-  const picture = await withPicture(page);
-  await picture.hover();
+test("an image can be shown in its folder", async ({ page }) => {
+  const image = await withImage(page);
+  await image.hover();
   await page.getByRole("button", { name: "Show in folder" }).click();
   expect(await page.evaluate(() => (window as any).state.opener)).toEqual(["reveal_item_in_dir", { paths: ["/graph/assets/a.svg"] }]);
   await expect(page.getByRole("button", { name: "Open in browser" })).toHaveCount(0);
@@ -578,11 +578,11 @@ test("a picture can be shown in its folder", async ({ page }) => {
 test.describe("on a touch screen", () => {
   test.use({ userAgent: "Mozilla/5.0 (Linux; Android 16)", hasTouch: true, isMobile: true });
 
-  test("a long press on a picture shows its buttons, until something else is tapped", async ({ page }) => {
-    const picture = await withPicture(page);
-    const remove = page.getByRole("button", { name: "Delete picture" });
+  test("a long press on an image shows its buttons, until something else is tapped", async ({ page }) => {
+    const image = await withImage(page);
+    const remove = page.getByRole("button", { name: "Delete image" });
     await expect(remove).toBeHidden();
-    await picture.dispatchEvent("contextmenu");
+    await image.dispatchEvent("contextmenu");
     await expect(remove).toBeVisible();
     await expect(page.getByRole("button", { name: "Show in folder" })).toHaveCount(0);
     await page.getByRole("heading", { name: "Test" }).tap();
@@ -609,7 +609,7 @@ test("the add button appends a block, and is hidden while the last one is empty"
   await saved(page, `${page1}- new\n`);
 });
 
-/** Pastes or drops a picture on an element, as the system would. */
+/** Pastes or drops an image on an element, as the system would. */
 const give = (page: Page, selector: string, type: "paste" | "drop") =>
   page.locator(selector).first().evaluate((element, type) => {
     const data = new DataTransfer();
@@ -624,7 +624,7 @@ const give = (page: Page, selector: string, type: "paste" | "drop") =>
 
 const link = /!\[my_photo\.svg\]\(\.\.\/assets\/my_photo_\d+_0\.svg\)/.source;
 
-/** The page is saved as `expected`, with `LINK` standing for the link, and the picture with it. */
+/** The page is saved as `expected`, with `LINK` standing for the link, and the image with it. */
 async function added(page: Page, expected: string) {
   const pattern = new RegExp(`^${expected.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("LINK", link)}$`);
   await expect.poll(async () => (await files(page))["pages/Test.md"]).toMatch(pattern);
@@ -633,7 +633,7 @@ async function added(page: Page, expected: string) {
 }
 
 for (const delay of [0, 300]) {
-  test(`pasting a picture saves it and links to it with ${delay} ms writes`, async ({ page }) => {
+  test(`pasting an image saves it and links to it with ${delay} ms writes`, async ({ page }) => {
     await open(page, delay);
     await block(page, "second").click();
     await page.keyboard.type(" ");
@@ -641,7 +641,7 @@ for (const delay of [0, 300]) {
     await added(page, page1.replace("second", "second LINK"));
   });
 
-  test(`a picture pasted just before leaving is not lost with ${delay} ms writes`, async ({ page }) => {
+  test(`an image pasted just before leaving is not lost with ${delay} ms writes`, async ({ page }) => {
     await open(page, delay);
     await block(page, "second").click();
     await give(page, "textarea", "paste");
@@ -650,7 +650,7 @@ for (const delay of [0, 300]) {
   });
 }
 
-test("a picture dropped on a block is added to it", async ({ page }) => {
+test("an image dropped on a block is added to it", async ({ page }) => {
   await open(page);
   await block(page, "second").waitFor();
   await give(page, ".block[data-index='1'] .content", "drop");
@@ -671,12 +671,12 @@ test.describe("on Android", () => {
     await saved(page, page1.replace("second", "second!"));
   });
 
-  test("the toolbar adds a chosen picture at the cursor", async ({ page }) => {
+  test("the toolbar adds a chosen image at the cursor", async ({ page }) => {
     await open(page);
     await block(page, "second").click();
     await page.keyboard.type(" ");
     const chooser = page.waitForEvent("filechooser");
-    await page.getByRole("button", { name: "Add picture" }).click();
+    await page.getByRole("button", { name: "Add image" }).click();
     await (await chooser).setFiles({ name: "my photo.svg", mimeType: "image/svg+xml", buffer: Buffer.from("<svg/>") });
     await added(page, page1.replace("second", "second LINK"));
   });

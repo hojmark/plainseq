@@ -32,7 +32,7 @@ import { ConflictError } from "../core/storage";
 import { cycleMarker, follow, markerOf, splice, trackTime, type Splice, type TaskChange } from "../core/tasks";
 import { isAndroid } from "./graphs";
 import { Markdown } from "./Markdown";
-import { PictureContext } from "./Picture";
+import { ImageContext } from "./GraphImage";
 import { matches, type ShortcutId } from "./shortcuts";
 import { Suggestions, type Suggestion } from "./Suggestions";
 import { Toolbar } from "./Toolbar";
@@ -68,13 +68,13 @@ interface Editing {
   cursor: number;
 }
 
-/** The block a picture is meant for, which may have been left by the time the file is saved. */
+/** The block an image is meant for, which may have been left by the time the file is saved. */
 interface Target {
   index: number;
   base: { raw: string | null };
 }
 
-const pictures = (data: DataTransfer | null) => [...(data?.files ?? [])].filter((f) => f.type.startsWith("image/"));
+const images = (data: DataTransfer | null) => [...(data?.files ?? [])].filter((f) => f.type.startsWith("image/"));
 
 /** Where typing starts: before the properties that Logseq keeps out of its editor. */
 const textEnd = (draft: string) => draft.replace(/(\n(id|collapsed):: .*)+$/, "").length;
@@ -321,7 +321,7 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
     }
   };
 
-  const removePicture = async (index: number, link: string, nth: number, path: string | null) => {
+  const removeImage = async (index: number, link: string, nth: number, path: string | null) => {
     const seen = doc.blocks[index].raw;
     // Unsaved text goes first, so that a failure here cannot lose it.
     if (current.current) void commit(current.current);
@@ -332,13 +332,13 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
       return result ?? d;
     });
     if (!next) return;
-    if (!removed) return failed("The picture could not be removed from its block. Edit the text instead.");
+    if (!removed) return failed("The image could not be removed from its block. Edit the text instead.");
     if (!path) return;
     try {
       const user = await graph.recycleAsset(path);
-      if (user) failed(`The picture was removed, but its file is kept, as ${user} still uses it.`);
+      if (user) failed(`The image was removed, but its file is kept, as ${user} still uses it.`);
     } catch (error) {
-      failed(`The picture was removed, but its file is kept: ${error instanceof Error ? error.message : String(error)}`);
+      failed(`The image was removed, but its file is kept: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
 
@@ -373,7 +373,7 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
   };
 
   /** Saves the files to `assets/` and then links to them. */
-  const addPictures = async (files: File[], target: Target | null) => {
+  const addImages = async (files: File[], target: Target | null) => {
     const links: string[] = [];
     const now = Date.now();
     try {
@@ -383,7 +383,7 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
         links.push(link);
       }
     } catch (error) {
-      failed(`Could not add the picture: ${error instanceof Error ? error.message : String(error)}`);
+      failed(`Could not add the image: ${error instanceof Error ? error.message : String(error)}`);
     }
     if (!links.length) return;
     const text = links.join("\n");
@@ -403,25 +403,25 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
   };
 
   const onDrop = (e: React.DragEvent) => {
-    const files = pictures(e.dataTransfer);
+    const files = images(e.dataTransfer);
     if (!files.length) return;
     e.preventDefault();
     const element = (e.target as HTMLElement).closest<HTMLElement>(".block");
     const index = element ? Number(element.dataset.index) : -1;
     const block = doc.blocks[index];
     const state = current.current;
-    void addPictures(files, state?.index === index ? state : block ? { index, base: { raw: block.raw } } : null);
+    void addImages(files, state?.index === index ? state : block ? { index, base: { raw: block.raw } } : null);
   };
 
   const onPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const plain = plainPaste.current;
     plainPaste.current = false;
-    const files = pictures(e.clipboardData);
+    const files = images(e.clipboardData);
     const text = e.clipboardData.getData("text/plain");
-    // Some apps copy text along with a picture of it.
+    // Some apps copy text along with an image of it.
     if (files.length && !text) {
       e.preventDefault();
-      return void addPictures(files, current.current);
+      return void addImages(files, current.current);
     }
     const { value, selectionStart, selectionEnd } = e.currentTarget;
     const before = value.slice(0, selectionStart);
@@ -623,9 +623,9 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
               />
             ) : (
               <div className="content" onClick={() => edit(doc, i)}>
-                <PictureContext.Provider value={{ remove: (...args) => void removePicture(i, ...args), failed }}>
+                <ImageContext.Provider value={{ remove: (...args) => void removeImage(i, ...args), failed }}>
                   <Markdown text={body(block)} open={open} task={(c) => void toggle(i, c)} />
-                </PictureContext.Provider>
+                </ImageContext.Provider>
               </div>
             )}
             {editing?.index === i && suggestions.length > 0 && (
@@ -643,7 +643,7 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
         <Toolbar
           indent={() => textarea.current && shift(textarea.current, false)}
           outdent={() => textarea.current && shift(textarea.current, true)}
-          picture={() => {
+          image={() => {
             picking.current = current.current;
             picker.current?.click();
           }}
@@ -659,7 +659,7 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
         onChange={(e) => {
           const files = [...(e.target.files ?? [])];
           e.target.value = "";
-          if (files.length) void addPictures(files, picking.current);
+          if (files.length) void addImages(files, picking.current);
         }}
       />
     </div>

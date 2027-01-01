@@ -330,7 +330,7 @@ describe("pasting blocks", () => {
   });
 });
 
-describe("removing a picture", () => {
+describe("removing an image", () => {
   const link = "![a](../assets/a.png){:width 9}";
   const removed = (text: string, i = 0, nth = 0) => {
     const next = removeLink(parseDoc(text), i, link, nth);
@@ -356,7 +356,7 @@ describe("removing a picture", () => {
 
 describe("recycling an attachment", () => {
   const open = async (files: Record<string, string>) => {
-    const storage = new MemoryStorage({ "assets/a b.png": "picture", ...files });
+    const storage = new MemoryStorage({ "assets/a b.png": "image", ...files });
     const graph = new Graph(storage);
     await graph.refresh();
     return { storage, graph };

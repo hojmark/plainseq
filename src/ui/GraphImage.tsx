@@ -14,16 +14,16 @@ export const AssetsContext = createContext<Assets | null>(null);
 /** The folder of the graph. */
 export const FolderContext = createContext("");
 
-export interface PictureActions {
+export interface ImageActions {
   /** Removes the `nth` link written as `link`, and with `path` also recycles that file. */
   remove: (link: string, nth: number, path: string | null) => void;
   failed: (message: string) => void;
 }
 
-/** Given where pictures can be deleted, which is in a block. */
-export const PictureContext = createContext<PictureActions | null>(null);
+/** Given where images can be deleted, which is in a block. */
+export const ImageContext = createContext<ImageActions | null>(null);
 
-/** Keeps what has been read, so that a picture does not flicker when its block is left again. */
+/** Keeps what has been read, so that an image does not flicker when its block is left again. */
 export function assetCache(read: (path: string) => Promise<Uint8Array>): Assets {
   const urls = new Map<string, Promise<string>>();
   return (path) => {
@@ -52,15 +52,15 @@ function png(image: HTMLImageElement): Promise<Blob> {
   canvas.width = image.naturalWidth || image.width;
   canvas.height = image.naturalHeight || image.height;
   canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No picture")))));
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No image")))));
 }
 
 function Confirm({ file, remove, close }: { file: boolean; remove: (recycle: boolean) => void; close: () => void }) {
   const [recycle, setRecycle] = useState(false);
   return (
     <div className="overlay" onClick={close}>
-      <div className="modal confirm" role="dialog" aria-label="Delete picture" onClick={(e) => e.stopPropagation()}>
-        <p>Are you sure you want to delete this picture?</p>
+      <div className="modal confirm" role="dialog" aria-label="Delete image" onClick={(e) => e.stopPropagation()}>
+        <p>Are you sure you want to delete this image?</p>
         {file && (
           <label>
             <input type="checkbox" checked={recycle} onChange={(e) => setRecycle(e.target.checked)} />
@@ -83,13 +83,13 @@ interface Props {
   source: { path: string } | { url: string };
   alt: string;
   metadata: string;
-  /** The picture's Markdown. */
+  /** The image's Markdown. */
   link: string;
 }
 
-export function Picture({ source, alt, metadata, link }: Props) {
+export function GraphImage({ source, alt, metadata, link }: Props) {
   const assets = useContext(AssetsContext);
-  const actions = useContext(PictureContext);
+  const actions = useContext(ImageContext);
   const folder = useContext(FolderContext);
   const path = "path" in source ? source.path : null;
   const [loaded, setLoaded] = useState<{ path: string; url: string } | null>(null);
@@ -150,7 +150,7 @@ export function Picture({ source, alt, metadata, link }: Props) {
     return () => window.removeEventListener("pointerdown", release, true);
   }, [held]);
 
-  if (missing) return <span className="missing">Picture not found: {path}</span>;
+  if (missing) return <span className="missing">Image not found: {path}</span>;
   if (!url) return null;
 
   const copy = () => {
@@ -158,7 +158,7 @@ export function Picture({ source, alt, metadata, link }: Props) {
     const written = navigator.clipboard.write([new ClipboardItem({ "image/png": png(image.current!) })]);
     written.then(
       () => setCopied(true),
-      (error) => actions?.failed(`Could not copy the picture: ${error.message}`),
+      (error) => actions?.failed(`Could not copy the image: ${error.message}`),
     );
   };
 
@@ -174,10 +174,10 @@ export function Picture({ source, alt, metadata, link }: Props) {
 
   return (
     // No click in here may reach the block, which would open it for editing.
-    <span ref={box} className={held ? "picture-box held" : "picture-box"} onClick={(e) => e.stopPropagation()}>
+    <span ref={box} className={held ? "image-box held" : "image-box"} onClick={(e) => e.stopPropagation()}>
       <img
         ref={image}
-        className="picture"
+        className="image"
         src={url}
         alt={alt}
         data-link={link}
@@ -191,12 +191,12 @@ export function Picture({ source, alt, metadata, link }: Props) {
         }}
       />
       {/* Keeps the focus, and with it the editor, where it is. */}
-      <span className="picture-actions" onMouseDown={(e) => e.preventDefault()}>
+      <span className="image-actions" onMouseDown={(e) => e.preventDefault()}>
         {path && isTauri() && !isAndroid() && (
           <button
             aria-label="Show in folder"
             title={`Show in folder: ${folder}/${path}`}
-            onClick={() => revealItemInDir(`${folder}/${path}`).catch(failed("show the picture in its folder"))}
+            onClick={() => revealItemInDir(`${folder}/${path}`).catch(failed("show the image in its folder"))}
           >
             <IconFolderArrowRight />
           </button>
@@ -206,21 +206,21 @@ export function Picture({ source, alt, metadata, link }: Props) {
             aria-label="Open in browser"
             title="Open in browser"
             onClick={() => {
-              if (isTauri()) openUrl(source.url).catch(failed("open the picture"));
+              if (isTauri()) openUrl(source.url).catch(failed("open the image"));
               else window.open(source.url, "_blank", "noreferrer");
             }}
           >
             <IconExternalLink />
           </button>
         )}
-        {/* A picture from the web may not be read back. */}
+        {/* An image from the web may not be read back. */}
         {path && (
-          <button aria-label="Copy picture" title={copied ? "Copied" : "Copy picture"} onClick={copy}>
+          <button aria-label="Copy image" title={copied ? "Copied" : "Copy image"} onClick={copy}>
             {copied ? <IconCheck /> : <IconCopy />}
           </button>
         )}
         {actions && (
-          <button aria-label="Delete picture" title="Delete picture" onClick={() => setOpen("delete")}>
+          <button aria-label="Delete image" title="Delete image" onClick={() => setOpen("delete")}>
             <IconTrash />
           </button>
         )}

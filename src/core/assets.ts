@@ -1,4 +1,4 @@
-/** The files of a graph that are not Markdown, such as pictures, live in `assets/`. */
+/** The files of a graph that are not Markdown, such as images, live in `assets/`. */
 
 const imageTypes: Record<string, string> = {
   png: "image/png",
@@ -26,7 +26,7 @@ export function assetPath(url: string): string | null {
 
 // Naming follows Logseq OG (github.com/logseq/og, AGPL-3.0): src/main/frontend/handler/editor.cljs.
 // Modified in 2027.
-/** A new file in `assets/` for a picture, and the Markdown that shows it from a page or journal. */
+/** A new file in `assets/` for an image, and the Markdown that shows it from a page or journal. */
 export function newAsset(name: string, type: string, now = Date.now(), index = 0): { path: string; link: string } {
   const dot = name.lastIndexOf(".");
   const known = Object.keys(imageTypes).find((ext) => imageTypes[ext] === type);

@@ -28,7 +28,7 @@ in part. The Markdown files are left as they are unless you edit them.
 - Turning a pasted URL on selected text into a link
 - Converting pasted HTML to Markdown
 - Date picker
-- Tasks and other actions in the mobile editing toolbar (it only has indent, outdent and add picture)
+- Tasks and other actions in the mobile editing toolbar (it only has indent, outdent and add image)
 - Swipe gestures on blocks
 
 ## Links, references and embeds
@@ -81,7 +81,7 @@ in part. The Markdown files are left as they are unless you edit them.
 ## Markdown and rendering
 
 - Audio, video and PDF embeds
-- Pictures on the web over plain `http://`, or outside the graph's `assets/` folder
+- Images on the web over plain `http://`, or outside the graph's `assets/` folder
 - Numbered block lists (`logseq.order-list-type::`)
 - Math (LaTeX), inline and display (shown as source)
 - Superscript and subscript (shown as source)
@@ -103,7 +103,7 @@ in part. The Markdown files are left as they are unless you edit them.
 
 ## Assets and files
 
-- Adding attachments other than pictures
+- Adding attachments other than images
 - Opening linked local files
 - Resizing images
 - Viewing the list of assets

@@ -25,7 +25,7 @@ fn resolve(root: &str, path: &str) -> Result<PathBuf, String> {
     }
 }
 
-/// Pictures and other attachments, which are not text.
+/// Images and other attachments, which are not text.
 fn resolve_asset(root: &str, path: &str) -> Result<PathBuf, String> {
     let plain = Path::new(path)
         .components()

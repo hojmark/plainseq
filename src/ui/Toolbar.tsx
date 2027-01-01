@@ -3,11 +3,11 @@ import { IconIndentDecrease, IconIndentIncrease, IconPhoto } from "@tabler/icons
 interface Props {
   indent: () => void;
   outdent: () => void;
-  picture: () => void;
+  image: () => void;
 }
 
 /** Buttons for what a phone keyboard cannot do, shown above it while editing. */
-export function Toolbar({ indent, outdent, picture }: Props) {
+export function Toolbar({ indent, outdent, image }: Props) {
   return (
     // Keeps the focus, and with it the editor and the keyboard, where it is.
     <div className="toolbar" onMouseDown={(e) => e.preventDefault()}>
@@ -17,7 +17,7 @@ export function Toolbar({ indent, outdent, picture }: Props) {
       <button className="icon" aria-label="Indent" onClick={indent}>
         <IconIndentIncrease />
       </button>
-      <button className="icon" aria-label="Add picture" onClick={picture}>
+      <button className="icon" aria-label="Add image" onClick={image}>
         <IconPhoto />
       </button>
     </div>

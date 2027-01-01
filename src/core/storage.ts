@@ -49,7 +49,7 @@ export class MemoryStorage implements Storage {
   }
 
   async readAsset(path: string) {
-    // The sample's pictures are among the files it starts with.
+    // The sample's images are among the files it starts with.
     return this.assets.get(path) ?? new TextEncoder().encode(await this.read(path));
   }
 
