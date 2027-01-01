@@ -1,6 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
-import { IconCheck, IconCopy, IconExternalLink, IconFolder, IconPencil, IconTrash } from "@tabler/icons-react";
+import { IconCheck, IconCopy, IconExternalLink, IconFolderArrowRight, IconTrash } from "@tabler/icons-react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { imageType } from "../core/assets";
@@ -15,14 +15,12 @@ export const AssetsContext = createContext<Assets | null>(null);
 export const FolderContext = createContext("");
 
 export interface PictureActions {
-  /** Puts the editor on the picture's block. */
-  edit: () => void;
   /** Removes the `nth` link written as `link`, and with `path` also recycles that file. */
   remove: (link: string, nth: number, path: string | null) => void;
   failed: (message: string) => void;
 }
 
-/** Given where pictures can be edited and deleted, which is in a block. */
+/** Given where pictures can be deleted, which is in a block. */
 export const PictureContext = createContext<PictureActions | null>(null);
 
 /** Keeps what has been read, so that a picture does not flicker when its block is left again. */
@@ -194,25 +192,13 @@ export function Picture({ source, alt, metadata, link }: Props) {
       />
       {/* Keeps the focus, and with it the editor, where it is. */}
       <span className="picture-actions" onMouseDown={(e) => e.preventDefault()}>
-        {actions && (
-          <button
-            aria-label="Edit block"
-            title="Edit block"
-            onClick={() => {
-              setHeld(false);
-              actions.edit();
-            }}
-          >
-            <IconPencil />
-          </button>
-        )}
         {path && isTauri() && !isAndroid() && (
           <button
             aria-label="Show in folder"
             title={`Show in folder: ${folder}/${path}`}
             onClick={() => revealItemInDir(`${folder}/${path}`).catch(failed("show the picture in its folder"))}
           >
-            <IconFolder />
+            <IconFolderArrowRight />
           </button>
         )}
         {"url" in source && (

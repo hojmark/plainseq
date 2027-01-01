@@ -558,28 +558,13 @@ test("a picture is copied as PNG", async ({ page, context }) => {
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"/>';
 
 /** Opens the page with a picture in its last block. */
-async function withPicture(page: Page, markdown = "last ![one](../assets/a.svg)", delay = 0) {
-  await open(page, delay);
+async function withPicture(page: Page, markdown = "last ![one](../assets/a.svg)") {
+  await open(page);
   await page.evaluate((svg) => ((window as any).state.files["assets/a.svg"] = svg), svg);
   await block(page, "last").click();
   await editor(page).fill(markdown);
   await editor(page).press("Escape");
   return page.getByRole("img", { name: "one" });
-}
-
-for (const delay of [0, 300]) {
-  test(`the edit button moves the editor to the picture's block with ${delay} ms writes`, async ({ page }) => {
-    const picture = await withPicture(page, undefined, delay);
-    await block(page, "second").click();
-    await page.keyboard.type("!");
-    await picture.hover();
-    await page.getByRole("button", { name: "Edit block" }).click();
-    await expect(editor(page)).toHaveValue("last ![one](../assets/a.svg)");
-    await expect(editor(page)).toBeFocused();
-    await expect
-      .poll(async () => (await files(page))["pages/Test.md"])
-      .toBe(page1.replace("second", "second!").replace("- last", "- last ![one](../assets/a.svg)"));
-  });
 }
 
 test("a picture can be shown in its folder", async ({ page }) => {
@@ -595,16 +580,13 @@ test.describe("on a touch screen", () => {
 
   test("a long press on a picture shows its buttons, until something else is tapped", async ({ page }) => {
     const picture = await withPicture(page);
-    const edit = page.getByRole("button", { name: "Edit block" });
-    await expect(edit).toBeHidden();
+    const remove = page.getByRole("button", { name: "Delete picture" });
+    await expect(remove).toBeHidden();
     await picture.dispatchEvent("contextmenu");
-    await expect(edit).toBeVisible();
+    await expect(remove).toBeVisible();
     await expect(page.getByRole("button", { name: "Show in folder" })).toHaveCount(0);
     await page.getByRole("heading", { name: "Test" }).tap();
-    await expect(edit).toBeHidden();
-    await picture.dispatchEvent("contextmenu");
-    await edit.tap();
-    await expect(editor(page)).toHaveValue("last ![one](../assets/a.svg)");
+    await expect(remove).toBeHidden();
   });
 });
 

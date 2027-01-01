@@ -158,8 +158,6 @@ try {
   assert.ok(!(await evaluate(`!!document.querySelector(".lightbox")`)), "a long press also enlarged the picture");
   await touch('[aria-label="Copy picture"]', 50);
   await until("the picture to be copied", () => evaluate(`!!document.querySelector('[title="Copied"]')`));
-  await touch('[aria-label="Edit block"]', 50);
-  await editing("![picture](../assets/a.svg)");
 
   const names = shell(`ls -A ${graph}/journals ${graph}/pages`);
   assert.ok(!names.includes(".tmp"), `temporary files were left behind:\n${names}`);

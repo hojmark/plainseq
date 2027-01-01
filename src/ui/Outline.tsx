@@ -623,14 +623,7 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
               />
             ) : (
               <div className="content" onClick={() => edit(doc, i)}>
-                <PictureContext.Provider
-                  value={{
-                    // Through `go`, as an editor that is open elsewhere keeps the focus and must be saved.
-                    edit: () => (current.current ? go(current.current, i) : edit(doc, i)),
-                    remove: (...args) => void removePicture(i, ...args),
-                    failed,
-                  }}
-                >
+                <PictureContext.Provider value={{ remove: (...args) => void removePicture(i, ...args), failed }}>
                   <Markdown text={body(block)} open={open} task={(c) => void toggle(i, c)} />
                 </PictureContext.Provider>
               </div>
