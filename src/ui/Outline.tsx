@@ -208,6 +208,13 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
     void structural(state, (d) => operation(d, state.index), () => [state.index, cursor]);
   };
 
+  /** Tab and Shift+Tab: code lines within a fence, otherwise the block. */
+  const shift = (element: HTMLTextAreaElement, back: boolean) => {
+    const splices = indentCode(element.value, element.selectionStart, element.selectionEnd, back);
+    if (splices) rewrite(element, splices);
+    else move(back ? outdent : indent);
+  };
+
   const enter = (at: number) => {
     const { state, cursor } = settle(current.current!, at);
     let index = state.index;
@@ -374,10 +381,7 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
       newLine();
     } else if (is("editor/indent") || is("editor/outdent")) {
       e.preventDefault();
-      const back = is("editor/outdent");
-      const splices = indentCode(value, selectionStart, selectionEnd, back);
-      if (splices) rewrite(element, splices);
-      else move(back ? outdent : indent);
+      shift(element, is("editor/outdent"));
     } else if (is("editor/follow-link")) {
       e.preventDefault();
       void followLink(selectionStart);
@@ -459,6 +463,8 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
       )}
       {editing && isAndroid() && (
         <Toolbar
+          indent={() => textarea.current && shift(textarea.current, false)}
+          outdent={() => textarea.current && shift(textarea.current, true)}
           picture={() => {
             picking.current = current.current;
             picker.current?.click();

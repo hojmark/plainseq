@@ -46,7 +46,7 @@ install apps.
 - [x] Journals and pages
 - [x] Links, tags and linked mentions
 - [x] Text formatting, quotes and code blocks with syntax highlighting
-- [x] Outline editing
+- [x] Outline editing, with indent and outdent buttons on Android
 - [x] Tasks
 - [x] Search
 - [x] Pictures, added by paste, drag and drop, or from the phone

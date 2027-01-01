@@ -31,7 +31,7 @@ in part. The Markdown files are left as they are unless you edit them.
 - Turning a pasted URL on selected text into a link
 - Converting pasted HTML to Markdown
 - Date picker
-- Mobile editing toolbar, for example for indent, outdent and tasks
+- Tasks and other actions in the mobile editing toolbar (it only has indent, outdent and add picture)
 - Swipe gestures on blocks
 
 ## Links, references and embeds

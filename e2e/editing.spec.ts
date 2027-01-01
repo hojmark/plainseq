@@ -571,6 +571,17 @@ test("a picture dropped on a block is added to it", async ({ page }) => {
 test.describe("on Android", () => {
   test.use({ userAgent: "Mozilla/5.0 (Linux; Android 16)", hasTouch: true });
 
+  test("the toolbar indents and outdents the edited block", async ({ page }) => {
+    await open(page);
+    await block(page, "second").click();
+    await page.keyboard.type("!");
+    await page.getByRole("button", { name: "Indent" }).click();
+    await saved(page, page1.replace("- second\n\t- child", "\t- second!\n\t\t- child"));
+    await expect(editor(page)).toBeFocused();
+    await page.getByRole("button", { name: "Outdent" }).click();
+    await saved(page, page1.replace("second", "second!"));
+  });
+
   test("the toolbar adds a chosen picture at the cursor", async ({ page }) => {
     await open(page);
     await block(page, "second").click();
