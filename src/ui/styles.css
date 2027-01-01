@@ -266,7 +266,19 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0.75rem 0; }
 .row small.hint { display: inline; }
 .search mark { background: var(--highlight); color: var(--title); }
 kbd { font: inherit; opacity: 0.6; }
-.settings { padding: 1.5rem; gap: 1rem; overflow-y: auto; }
+.modal.settings { flex-direction: row; max-width: 52rem; height: 70vh; overflow: hidden; }
+.settings aside { flex: none; width: 12rem; padding: 1rem 0.75rem; background: var(--bg-2); overflow-y: auto; }
+.settings aside h2 { padding: 0 0.5rem; margin-bottom: 1rem; }
+.settings [role="tablist"] { display: flex; flex-direction: column; gap: 0.25rem; }
+.settings [role="tab"] { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.6rem; border: 0; background: none; text-align: left; }
+.settings [role="tab"][aria-selected="true"] { background: var(--highlight); color: var(--title); }
+.settings .panel { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1rem; padding: 1rem 1.5rem; overflow-y: auto; }
+.settings h3 { margin: 0; font-weight: 500; color: var(--title); }
+.settings button.switch { flex: none; position: relative; width: 2.5rem; height: 1.25rem; padding: 0; border: 0; border-radius: 1rem; background: var(--bullet); }
+.settings button.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 1rem; height: 1rem; border-radius: 50%; background: white; }
+.settings button.switch[aria-checked="true"] { background: #0a7cc4; }
+.settings button.switch[aria-checked="true"]::after { left: calc(100% - 1rem - 2px); }
+.settings .panel input.text { flex: 1; min-width: 0; padding: 0.3rem 0.5rem; background: var(--bg-2); border: 1px solid var(--border); border-radius: 6px; }
 .settings summary { cursor: pointer; }
 .settings pre { margin: 0.5rem 0 0; font-size: 0.75rem; }
 .settings h2 { margin: 0; color: var(--title); }
@@ -278,8 +290,8 @@ kbd { font: inherit; opacity: 0.6; }
 .swatches button { width: 1.5rem; height: 1.5rem; padding: 0; border: 0; border-radius: 50%; }
 .swatches button[aria-checked="true"] { outline: 3px solid var(--title); outline-offset: 2px; }
 .settings code { overflow-wrap: anywhere; }
-.settings button, .update button { padding: 0.2rem 0.8rem; }
-.settings .swatches button { padding: 0; }
+.settings .panel button, .update button { padding: 0.2rem 0.8rem; }
+.settings .panel .swatches button, .settings .panel button.switch { padding: 0; }
 .status { flex: none; width: 1rem; height: 1rem; }
 .status.current { color: #2ea043; }
 .status.waiting { width: 0.7rem; height: 0.7rem; color: #d29922; }
@@ -309,4 +321,8 @@ kbd { font: inherit; opacity: 0.6; }
   main { padding-inline: 1rem; }
   button.nav { padding-block: 8px; }
   .search kbd { display: none; }
+  .modal.settings { flex-direction: column; }
+  .settings aside { width: auto; padding-block: 0.75rem; overflow: visible; }
+  .settings aside h2 { margin-bottom: 0.5rem; }
+  .settings [role="tablist"] { flex-direction: row; }
 }

@@ -1,3 +1,4 @@
+import { ednGet, ednSet } from "./edn";
 import { pageProperties, shownText, parseDoc, serialize, type Doc } from "./outline";
 import { fileFromTitle, formatDay, parseDay, readConfig, titleFromFile, type Config } from "./names";
 import { ConflictError, type Storage } from "./storage";
@@ -65,6 +66,49 @@ export class Graph {
     const result = this.queue.then(task);
     this.queue = result.catch(() => {});
     return result;
+  }
+
+  /** Switches journals on or off, as Logseq saves it. */
+  setJournals(on: boolean): Promise<void> {
+    return this.setting("logseq/config.edn", (edn) => ednSet(edn, ":feature/enable-journals?", String(on)));
+  }
+
+  setHomePage(title: string): Promise<void> {
+    return this.setting("logseq/config.edn", (edn) => {
+      if (!title && !this.config.homePage) return edn;
+      const home = ednGet(edn, ":default-home");
+      const quoted = `"${title.replace(/["\\]/g, "\\$&")}"`;
+      return ednSet(edn, ":default-home", ednSet(home?.startsWith("{") ? home : "{}", ":page", quoted).replace(/\r?\n/g, " "));
+    });
+  }
+
+  private setting(path: string, edit: (edn: string) => string): Promise<void> {
+    return this.enqueue(async () => {
+      const text = this.files.get(path)?.text ?? null;
+      const next = edit(text ?? "");
+      if (next === (text ?? "")) return;
+      await this.save(path, text, next);
+    });
+  }
+
+  /** Writes a file that was `expected`, and indexes it. Must run in the queue. */
+  private async save(path: string, expected: string | null, text: string, doc?: Doc) {
+    try {
+      const mtime = await this.storage.write(path, expected, text);
+      this.set(path, text, mtime, doc);
+    } catch (error) {
+      if (error instanceof ConflictError) {
+        try {
+          // An unknown mtime makes the next refresh read the file again.
+          this.set(path, await this.storage.read(path), -1);
+        } catch {
+          this.files.delete(path);
+        }
+        this.index();
+      }
+      throw error;
+    }
+    this.index();
   }
 
   readAsset(path: string): Promise<Uint8Array> {
@@ -257,23 +301,7 @@ export class Graph {
       const doc = file?.doc ?? parseDoc("");
       const next = edit(doc);
       if (next === doc) return doc;
-      const text = serialize(next);
-      try {
-        const mtime = await this.storage.write(path, file?.text ?? null, text);
-        this.files.set(path, { text, mtime, doc: next });
-      } catch (error) {
-        if (error instanceof ConflictError) {
-          try {
-            // An unknown mtime makes the next refresh read the file again.
-            this.set(path, await this.storage.read(path), -1);
-          } catch {
-            this.files.delete(path);
-          }
-          this.index();
-        }
-        throw error;
-      }
-      this.index();
+      await this.save(path, file?.text ?? null, serialize(next), next);
       return next;
     });
   }

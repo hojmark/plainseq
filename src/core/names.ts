@@ -2,11 +2,16 @@
 // deps/graph-parser/src/logseq/graph_parser/util.cljs and src/main/frontend/util/fs.cljs
 // Modified in 2026.
 
+import { ednGet } from "./edn";
+
 export interface Config {
   nameFormat: "triple-lowbar" | "legacy";
   titleFormat: string;
   fileFormat: string;
   favorites: string[];
+  journals: boolean;
+  /** The page that Home opens when journals are switched off. */
+  homePage: string | null;
   showBrackets: boolean;
   /** Whether new tasks are LATER and NOW, or TODO and DOING. */
   workflow: "now" | "todo";
@@ -35,6 +40,8 @@ export function readConfig(edn: string): Config {
     timeTracking: !/:feature\/enable-timetracking\?\s+false/.test(active),
     clockSeconds: !/:with-second-support\?\s+false/.test(active),
     favorites: strings(favorites),
+    journals: ednGet(edn, ":feature/enable-journals?") !== "false",
+    homePage: strings(ednGet(ednGet(edn, ":default-home") ?? "", ":page") ?? "")[0] || null,
     shortcuts: readShortcuts(active),
     showBrackets: !/:ui\/show-brackets\?\s+false/.test(active),
     nameFormat: /:file\/name-format\s+:triple-lowbar/.test(active) ? "triple-lowbar" : "legacy",

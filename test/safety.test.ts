@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ednGet, ednSet } from "../src/core/edn";
 import { Graph } from "../src/core/graph";
 import { readConfig } from "../src/core/names";
 import { append, body, changeTask, depths, indent, outdent, parseDoc, paste, pastedBlocks, remove, removeLink, serialize, setBody, split, hasChildren, isCollapsed, setAllCollapsed, setCollapsed, type Doc, outlineText, removeRange, subtreeEnd, setDraft, shownText, fullText, indentRange, outdentRange, moveRange } from "../src/core/outline";
@@ -434,5 +435,40 @@ describe("recycling an attachment", () => {
     expect(await graph.recycleAsset("assets/a b.png")).toBeNull();
     expect([...storage.recycled.keys()]).toEqual(["assets_a b.png"]);
     await expect(storage.readAsset("assets/a b.png")).rejects.toThrow();
+  });
+});
+
+describe("changing a setting", () => {
+  const key = ":feature/enable-journals?";
+
+  it.each([
+    ["", "{:feature/enable-journals? false}\n"],
+    ["{}\n", "{:feature/enable-journals? false}\n"],
+    [";; only a comment", ";; only a comment\n{:feature/enable-journals? false}\n"],
+    ["{:a 1}\n", "{:a 1\n :feature/enable-journals? false}\n"],
+    ["{:a 1 ; last\r\n}\r\n", "{:a 1 ; last\r\n\r\n :feature/enable-journals? false}\r\n"],
+    ['{;; :feature/enable-journals? true\n :a "}" :feature/enable-journals?  true ;x\n :b #{\\} 2}}', '{;; :feature/enable-journals? true\n :a "}" :feature/enable-journals?  false ;x\n :b #{\\} 2}}'],
+    ["{:q {:feature/enable-journals? true} #_ :x #_1}", "{:q {:feature/enable-journals? true} #_ :x #_1\n :feature/enable-journals? false}"],
+  ])("changes only the entry in %j", (before, after) => {
+    expect(ednSet(before, key, "false")).toBe(after);
+    expect(ednGet(after, key)).toBe("false");
+  });
+
+  it("refuses a file it cannot read", () => {
+    for (const edn of ["{:a", '{:a "', "[1]"]) expect(() => ednSet(edn, key, "false")).toThrow();
+  });
+
+  it("does not write over a change made elsewhere", async () => {
+    const storage = new MemoryStorage({ "logseq/config.edn": "{:a 1}\n" });
+    const graph = new Graph(storage);
+    await graph.refresh();
+    storage.put("logseq/config.edn", "{:a 2}\n");
+    await expect(graph.setJournals(false)).rejects.toThrow();
+    expect(await storage.read("logseq/config.edn")).toBe("{:a 2}\n");
+    await graph.setJournals(false);
+    expect(await storage.read("logseq/config.edn")).toBe("{:a 2\n :feature/enable-journals? false}\n");
+    expect(graph.config.journals).toBe(false);
+    await graph.setHomePage('A "b"');
+    expect(graph.config.homePage).toBe('A "b"');
   });
 });

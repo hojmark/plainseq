@@ -20,10 +20,11 @@ interface Props {
   search: () => void;
   journals: () => void;
   atJournals: boolean;
+  journalsEnabled: boolean;
   open: (title: string) => void;
 }
 
-export function Sidebar({ root, shortcuts, actions, favorites, recent, toggle, search, journals, atJournals, open }: Props) {
+export function Sidebar({ root, shortcuts, actions, favorites, recent, toggle, search, journals, atJournals, journalsEnabled, open }: Props) {
   return (
     <nav className="sidebar">
       <div className="bar">
@@ -35,10 +36,12 @@ export function Sidebar({ root, shortcuts, actions, favorites, recent, toggle, s
         </button>
       </div>
       <GraphMenu root={root} actions={actions} />
-      <button className="nav journals" onClick={journals} aria-current={atJournals ? "page" : undefined}>
-        <IconCalendar size={20} />
-        <span>Journals</span>
-      </button>
+      {journalsEnabled && (
+        <button className="nav journals" onClick={journals} aria-current={atJournals ? "page" : undefined}>
+          <IconCalendar size={20} />
+          <span>Journals</span>
+        </button>
+      )}
       <Section id="favorites" title="Favorites" icon={<IconStar size={17} />} pages={favorites} open={open} />
       <Section id="recent" title="Recent" icon={<IconHistory size={17} />} pages={recent} open={open} />
     </nav>

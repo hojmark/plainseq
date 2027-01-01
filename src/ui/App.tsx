@@ -295,7 +295,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
 
   /** Expands everything shown if anything is collapsed, and otherwise collapses it all. */
   const toggleOpenBlocks = () => {
-    const pages = view.type === "journals" ? journals.slice(0, shown) : [graph.page(view.title)];
+    const pages = shownView.type === "journals" ? journals.slice(0, shown) : [graph.page(shownView.title)];
     const collapse = !pages.some((page) => {
       const { blocks } = graph.doc(page);
       const depth = depths(blocks);
@@ -305,6 +305,13 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
       void graph.update(page.title, (d) => setAllCollapsed(d, collapse)).then(rerender, (e) => failed(String(e)));
     }
   };
+
+  const journalsEnabled = graph.config.journals;
+  // Without journals, Home is a page, as in Logseq.
+  const shownView: View =
+    view.type === "journals" && !journalsEnabled ? { type: "page", title: graph.page(graph.config.homePage ?? "Contents").title } : view;
+
+  const save = (saving: Promise<void>) => void saving.then(rerender, (e) => failed(e instanceof Error ? e.message : String(e)));
 
   const global: Partial<Record<ShortcutId, () => void>> = {
     "editor/toggle-open-blocks": toggleOpenBlocks,
@@ -371,6 +378,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
               search={() => setDialog("search")}
               journals={journalView}
               atJournals={view.type === "journals"}
+              journalsEnabled={journalsEnabled}
               open={openPage}
             />
           )}
@@ -396,7 +404,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
             </header>
             <main>
               {removal && <RemovedNotice removal={removal} undo={() => void undoRemoval(removal)} close={() => setRemoval(null)} />}
-              {view.type === "journals" ? (
+              {shownView.type === "journals" ? (
                 <>
                   {journals.slice(0, shown).map((page) => (
                     <section key={page.title}>
@@ -410,9 +418,9 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
                 </>
               ) : (
                 <>
-                  <h1 className="title">{view.title}</h1>
-                  {outline(graph.page(view.title), view.focus)}
-                  <Backlinks graph={graph} title={view.title} open={openPage} />
+                  <h1 className="title">{shownView.title}</h1>
+                  {outline(graph.page(shownView.title), shownView.focus)}
+                  <Backlinks graph={graph} title={shownView.title} open={openPage} />
                 </>
               )}
             </main>
@@ -427,6 +435,10 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
               setAccent={setAccent}
               spacing={spacing}
               setSpacing={setSpacing}
+              journals={journalsEnabled}
+              setJournals={(on) => save(graph.setJournals(on))}
+              homePage={graph.config.homePage}
+              setHomePage={(title) => save(graph.setHomePage(title))}
               close={closeDialog}
             />
           )}

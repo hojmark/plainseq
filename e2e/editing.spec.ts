@@ -291,6 +291,7 @@ test("settings show which build is running", async ({ page }) => {
 test("settings show the license", async ({ page }) => {
   await open(page);
   await page.getByTitle("Settings").click();
+  await page.getByRole("tab", { name: "About" }).click();
   await page.getByText("License (AGPL-3.0)").click();
   const license = page.getByRole("dialog").locator("pre").first();
   await expect(license).toBeVisible();
@@ -358,6 +359,7 @@ test("quotes are shown without their markers, and saved with them", async ({ pag
 test("settings show the licenses of third parties", async ({ page }) => {
   await open(page);
   await page.getByTitle("Settings").click();
+  await page.getByRole("tab", { name: "About" }).click();
   await page.getByText("Third-party licenses").click();
   const notices = page.getByRole("dialog").locator("pre").last();
   await expect(notices).toContainText("SIL OPEN FONT LICENSE");
@@ -588,6 +590,29 @@ test.describe("on a touch screen", () => {
     await page.getByRole("heading", { name: "Test" }).tap();
     await expect(remove).toBeHidden();
   });
+});
+
+test("journals can be switched off, changing only that in config.edn", async ({ page }) => {
+  const config = ';; mine\n{:favorites [] ; keep\n :feature/enable-journals? true}\n';
+  await open(page);
+  await page.evaluate((config) => {
+    const { state } = window as any;
+    state.files["logseq/config.edn"] = config;
+    window.dispatchEvent(new Event("focus"));
+  }, config);
+  await page.getByTitle("Settings").click();
+  await page.getByRole("tab", { name: "Features" }).click();
+  await page.getByRole("switch", { name: "Journals" }).click();
+  await expect
+    .poll(async () => (await files(page))["logseq/config.edn"])
+    .toBe(config.replace("journals? true", "journals? false"));
+  await expect(page.locator(".nav.journals")).toHaveCount(0);
+  await page.getByRole("textbox", { name: "Default home page" }).fill("Other");
+  await page.getByRole("textbox", { name: "Default home page" }).press("Enter");
+  await expect.poll(async () => (await files(page))["logseq/config.edn"]).toContain(':default-home {:page "Other"}');
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Home" }).click();
+  await expect(page.getByRole("heading", { name: "Other" })).toBeVisible();
 });
 
 test("the add button appends a block, and is hidden while the last one is empty", async ({ page }) => {
