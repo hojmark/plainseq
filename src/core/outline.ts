@@ -1,6 +1,6 @@
 import { inFence } from "./fence";
 import { parse, refs } from "./parse";
-import { clickTask, markerOf, metadata, splice, type TaskChange, type TaskConfig } from "./tasks";
+import { clickTask, markerOf, metadata, splice, type Splice, type TaskChange, type TaskConfig } from "./tasks";
 
 export interface Block {
   /** Exact source slice, including line endings. */
@@ -142,16 +142,70 @@ export function changeTask(doc: Doc, i: number, change: TaskChange, config: Task
   return rebuild(doc.preamble, blocks);
 }
 
-const collapsedLine = /^collapsed:: *(true|false) *$/;
+/** Whether line `n` is inside a code fence, which can open on the same line as a marker, as in "LATER ```". */
+const fenced = (lines: string[], n: number): boolean =>
+  inFence(lines.slice(0, n).join("\n").replace(/^(#+ )?([A-Z-]+ )?(?=```|~~~)/, ""));
+
+/** The properties that Logseq keeps out of sight, and out of its editor. */
+const hiddenProperty = /^(id|collapsed):: /;
+
+function hiddenLines(lines: string[]): { line: number; name: string }[] {
+  return lines.flatMap((text, line) => {
+    const name = hiddenProperty.exec(text)?.[1];
+    return name && !fenced(lines, line) ? [{ line, name }] : [];
+  });
+}
+
+/** A block's text as it is edited and quoted, without those properties. */
+export function shownText(block: Block): string {
+  const lines = body(block).split("\n");
+  const hidden = new Set(hiddenLines(lines).map(({ line }) => line));
+  return lines.filter((_, n) => !hidden.has(n)).join("\n");
+}
+
+/**
+ * Puts the block's hidden properties back into its edited text, each after as many lines as before.
+ * One that has been typed into the text takes the place of the old one.
+ */
+export function hiddenSplices(block: Block, draft: string): Splice[] {
+  const original = body(block).split("\n");
+  const lines = draft.split("\n");
+  const typed = new Set(hiddenLines(lines).map(({ name }) => name));
+  const found = hiddenLines(original);
+  const at = new Map<number, string[]>();
+  found.forEach(({ line, name }, before) => {
+    if (typed.has(name)) return;
+    const shown = line - before;
+    let n = draft ? Math.min(shown, lines.length) : 0;
+    // Not inside a code block that the text has since opened.
+    while (n > 0 && fenced(lines, n)) n--;
+    // Nor above a marker, which has to stay on the first line.
+    if (n === 0 && shown > 0 && markerOf(draft)) n = lines.length;
+    at.set(n, [...(at.get(n) ?? []), original[line]]);
+  });
+  return [...at].map(([n, added]) => {
+    if (!draft) return { from: 0, to: 0, insert: added.join("\n"), before: true };
+    if (n === lines.length) return { from: draft.length, to: draft.length, insert: `\n${added.join("\n")}`, before: true };
+    const from = lines.slice(0, n).reduce((sum, line) => sum + line.length + 1, 0);
+    return { from, to: from, insert: `${added.join("\n")}\n`, before: true };
+  });
+}
+
+/** The whole text of a block whose shown text is now `draft`. */
+export function fullText(block: Block, draft: string): string {
+  // Untouched text leaves the properties exactly where they were.
+  return draft.replace(/\n+$/, "") === shownText(block) ? body(block) : splice(draft, hiddenSplices(block, draft));
+}
+
+/** Saves what was edited. */
+export const setDraft = (doc: Doc, i: number, draft: string): Doc => setBody(doc, i, fullText(doc.blocks[i], draft));
 
 /** The lines of a block's body that say whether it is collapsed. */
 function collapseLines(block: Block): { line: number; value: string }[] {
   const lines = body(block).split("\n");
-  return lines.flatMap((text, line) => {
-    const value = collapsedLine.exec(text)?.[1];
-    // A fence can open on the same line as a marker, as in "LATER ```".
-    const above = lines.slice(0, line).join("\n").replace(/^(#+ )?([A-Z-]+ )?(?=```|~~~)/, "");
-    return value && !inFence(above) ? [{ line, value }] : [];
+  return hiddenLines(lines).flatMap(({ line }) => {
+    const value = /^collapsed:: *(true|false) *$/.exec(lines[line])?.[1];
+    return value ? [{ line, value }] : [];
   });
 }
 

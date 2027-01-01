@@ -26,8 +26,10 @@ import {
   body,
   changeTask,
   depths,
+  fullText,
   hasChildren,
   hiddenBlocks,
+  hiddenSplices,
   indent,
   isCollapsed,
   moveRange,
@@ -39,6 +41,8 @@ import {
   serialize,
   setBody,
   setCollapsed,
+  setDraft,
+  shownText,
   split,
   subtreeEnd,
   type Doc,
@@ -92,9 +96,6 @@ interface Target {
 }
 
 const images = (data: DataTransfer | null) => [...(data?.files ?? [])].filter((f) => f.type.startsWith("image/"));
-
-/** Where typing starts: before the properties that Logseq keeps out of its editor. */
-const textEnd = (draft: string) => draft.replace(/(\n(id|collapsed):: .*)+$/, "").length;
 
 const firstLine = (raw: string) => raw.split("\n", 1)[0].replace(/\r$/, "");
 
@@ -175,8 +176,8 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     const block = d.blocks[index];
     picked.select(null);
     if (!block) return change(null);
-    const draft = body(block);
-    change({ index, draft, base: { raw: block.raw, marker: markerOf(draft) }, cursor: cursor ?? textEnd(draft) });
+    const draft = shownText(block);
+    change({ index, draft, base: { raw: block.raw, marker: markerOf(draft) }, cursor: cursor ?? draft.length });
   };
 
   const run = async (operation: (d: Doc) => Doc, lost?: string) => {
@@ -201,7 +202,7 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
       const { raw } = state.base;
       if (raw === null) return d;
       if (d.blocks[state.index]?.raw !== raw) throw new ConflictError();
-      const applied = setBody(d, state.index, state.draft);
+      const applied = setDraft(d, state.index, state.draft);
       // Typing "- " on a new line creates blocks, and an unclosed code fence merges them. Either way
       // the draft no longer matches one block, and positions have shifted.
       const shifted = applied.blocks.length !== d.blocks.length;
@@ -221,7 +222,7 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
   };
 
   const unsaved = (state: Editing | null) =>
-    !!state && !!doc.blocks[state.index] && state.draft.replace(/\n+$/, "") !== body(doc.blocks[state.index]);
+    !!state && !!doc.blocks[state.index] && fullText(doc.blocks[state.index], state.draft).replace(/\n+$/, "") !== body(doc.blocks[state.index]);
 
   useEffect(() => {
     if (!unsaved(editing)) return;
@@ -328,7 +329,9 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     void structural(
       state,
       (d) => {
-        const result = split(d, state.index, state.draft, cursor);
+        const block = d.blocks[state.index];
+        const at = follow(cursor, hiddenSplices(block, state.draft));
+        const result = split(d, state.index, fullText(block, state.draft), at);
         index = result.index;
         return result.doc;
       },
@@ -487,9 +490,9 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     void structural(
       state,
       (d) => {
-        const result = paste(d, state.index, before + rest, blocks);
+        const result = paste(d, state.index, fullText(d.blocks[state.index], before + rest), blocks);
         // Kept as one block rather than lost.
-        if (!result) return setBody(d, state.index, before + text + rest);
+        if (!result) return setDraft(d, state.index, before + text + rest);
         index = result.index;
         return result.doc;
       },
@@ -504,7 +507,7 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     const { state } = settle(from);
     change(null);
     // What the page will be once saved, and then what it was saved as.
-    picked.select({ anchor, head, doc: setBody(doc, state.index, state.draft) });
+    picked.select({ anchor, head, doc: setDraft(doc, state.index, state.draft) });
     void commit(state).then((d) => d && picked.current.current && picked.select({ ...picked.current.current, doc: d }));
   };
 
@@ -542,7 +545,7 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
         element.setSelectionRange(within, within);
         return;
       }
-      if (arrow && (by < 0 ? selectionStart !== 0 : selectionStart < textEnd(value))) return;
+      if (arrow && (by < 0 ? selectionStart !== 0 : selectionStart < value.length)) return;
       e.preventDefault();
       let to = state.index + by;
       while (hidden[to]) to += by;
@@ -565,10 +568,10 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     const leaving = (by: -1 | 1) => {
       const line = parseFloat(getComputedStyle(element).lineHeight);
       if (element.scrollHeight < line * 1.5) return true;
-      return by < 0 ? selectionStart === 0 : selectionEnd >= textEnd(value);
+      return by < 0 ? selectionStart === 0 : selectionEnd >= value.length;
     };
     const wholeBlock =
-      (is("editor/select-parent") && selectionStart === 0 && selectionEnd >= textEnd(value)) ||
+      (is("editor/select-parent") && selectionStart === 0 && selectionEnd >= value.length) ||
       is("editor/select-block-up") ||
       is("editor/select-block-down") ||
       (is("editor/select-up") && leaving(-1)) ||

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Graph } from "../src/core/graph";
 import { readConfig } from "../src/core/names";
-import { append, body, changeTask, depths, indent, outdent, parseDoc, paste, pastedBlocks, remove, removeLink, serialize, setBody, split, hasChildren, isCollapsed, setAllCollapsed, setCollapsed, type Doc, outlineText, removeRange, subtreeEnd, indentRange, outdentRange, moveRange } from "../src/core/outline";
+import { append, body, changeTask, depths, indent, outdent, parseDoc, paste, pastedBlocks, remove, removeLink, serialize, setBody, split, hasChildren, isCollapsed, setAllCollapsed, setCollapsed, type Doc, outlineText, removeRange, subtreeEnd, setDraft, shownText, fullText, indentRange, outdentRange, moveRange } from "../src/core/outline";
 import { MemoryStorage } from "../src/core/storage";
 import { fixtures } from "./fixtures";
 
@@ -79,6 +79,25 @@ describe.each(Object.entries(fixtures))("%s", (_, text) => {
       expect(next.blocks.length).toBe(doc.blocks.length);
       expect(before(next, i)).toBe(before(open, i));
       expect(raws(next).slice(end)).toEqual(raws(open).slice(end));
+    }
+  });
+
+  it.each(each)("saving block %i as shown in the editor changes nothing", (i) => {
+    expect(serialize(setDraft(doc, i, shownText(doc.blocks[i])))).toBe(text);
+  });
+
+  it.each(each)("editing what is shown of block %i keeps its hidden properties", (i) => {
+    const hidden = (raw: string) => raw.split(/\r?\n/).map((line) => line.replace(/^[ \t]*(- )?/, "")).filter((line) => /^(id|collapsed):: /.test(line));
+    // Typing above a heading that has no bullet makes a block of its own.
+    if (!doc.blocks[i].bullet) return;
+    const shown = shownText(doc.blocks[i]);
+    for (const draft of [`${shown} changed`, `changed\n${shown}`, `${shown}\nmore`, ""]) {
+      const next = setDraft(doc, i, draft);
+      replaced(doc, next, i);
+      expect(next.blocks.length).toBe(setBody(doc, i, draft).blocks.length);
+      expect(hidden(next.blocks[i].raw)).toEqual(hidden(doc.blocks[i].raw));
+      // Saving the same text again adds nothing.
+      if (next.blocks.length === doc.blocks.length) expect(serialize(setDraft(next, i, draft))).toBe(serialize(next));
     }
   });
 

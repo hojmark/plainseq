@@ -4,7 +4,7 @@ import { assetPath, imageType, newAsset } from "../src/core/assets";
 import { describe, expect, it } from "vitest";
 import { Graph } from "../src/core/graph";
 import { fileFromTitle, formatDay, parseDay, readConfig, titleFromFile } from "../src/core/names";
-import { append, body, depths, indentRange, moveRange, outdentRange, outlineText, indent, outdent, parseDoc, serialize, setBody, split } from "../src/core/outline";
+import { append, body, depths, fullText, shownText, indentRange, moveRange, outdentRange, outlineText, indent, outdent, parseDoc, serialize, setBody, split } from "../src/core/outline";
 import { ConflictError, MemoryStorage } from "../src/core/storage";
 
 const tricky = [
@@ -268,4 +268,14 @@ it("moves blocks among their siblings and into neighbouring parents, as Logseq d
   expect(moved(5, 6, 1)).toBeNull();
   expect(moved(1, 3, 1)).toBeNull();
   expect(moved(3, 4, -1, "- a\n  collapsed:: true\n\t- x\n- p\n\t- q\n")).toBe("- a\n\t- x\n\t- q\n- p\n");
+});
+
+it("keeps id and collapsed out of the editor, but not out of the file", () => {
+  const [block] = parseDoc("- TODO a\n  id:: 1\n  collapsed:: true\n  more\n  key:: v\n").blocks;
+  expect(shownText(block)).toBe("TODO a\nmore\nkey:: v");
+  expect(fullText(block, "TODO b\nmore")).toBe("TODO b\nid:: 1\ncollapsed:: true\nmore");
+  expect(fullText(block, "TODO a\nid:: 2")).toBe("TODO a\ncollapsed:: true\nid:: 2");
+  expect(fullText(block, "TODO ```js\nx")).toBe("TODO ```js\nx\nid:: 1\ncollapsed:: true");
+  const [code] = parseDoc("- ```\n  id:: not one\n  ```\n").blocks;
+  expect(shownText(code)).toBe("```\nid:: not one\n```");
 });

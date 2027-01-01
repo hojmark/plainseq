@@ -1007,3 +1007,28 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("button", { name: "Expand" }).locator("svg")).toHaveCSS("rotate", "180deg");
   });
 });
+
+for (const delay of [0, 300]) {
+  test(`id and collapsed are not in the editor, and stay in the file with ${delay} ms writes`, async ({ page }) => {
+    await open(page, delay);
+    await block(page, "first").click();
+    await expect(editor(page)).toHaveValue("first");
+    await page.keyboard.type(" one");
+    await saved(page, page1.replace("first", "first one"));
+    await page.keyboard.type(" two");
+    await press(page, "Enter");
+    await expect(editor(page)).toHaveValue("");
+    await page.keyboard.type("new");
+    await press(page, "Escape");
+    const split = page1.replace("- first\n  id:: 1\n", "- first one two\n  id:: 1\n- new\n");
+    await saved(page, split);
+    await page.getByRole("button", { name: "Collapse" }).click();
+    await block(page, "second").click();
+    await expect(editor(page)).toHaveValue("second");
+    await press(page, "Escape");
+    await saved(page, split.replace("- second\n", "- second\n  collapsed:: true\n"));
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("second");
+    await expect(page.locator(".search")).not.toContainText("collapsed::");
+  });
+}

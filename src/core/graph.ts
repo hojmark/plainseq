@@ -1,4 +1,4 @@
-import { body, pageProperties, parseDoc, serialize, type Doc } from "./outline";
+import { pageProperties, shownText, parseDoc, serialize, type Doc } from "./outline";
 import { fileFromTitle, formatDay, parseDay, readConfig, titleFromFile, type Config } from "./names";
 import { ConflictError, type Storage } from "./storage";
 
@@ -285,7 +285,7 @@ export class Graph {
       .map((page) => {
         const doc = this.doc(page);
         const refers = (refs: string[]) => refs.some((r) => key(r) === target);
-        const blocks = doc.blocks.filter((b) => refers(b.refs)).map(body);
+        const blocks = doc.blocks.filter((b) => refers(b.refs)).map(shownText);
         if (refers(doc.preambleRefs)) blocks.unshift(doc.preamble.trim());
         return { page, blocks };
       })
@@ -321,7 +321,7 @@ export class Graph {
     for (const page of sorted) {
       if (!page.path) continue;
       const doc = this.doc(page);
-      [doc.preamble, ...doc.blocks.map(body)].forEach((text, i) => {
+      [doc.preamble, ...doc.blocks.map(shownText)].forEach((text, i) => {
         const haystack = key(text);
         if (words.every((word) => haystack.includes(word))) blocks.push({ page, text, index: i ? i - 1 : null });
       });
