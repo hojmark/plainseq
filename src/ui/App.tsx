@@ -3,7 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as pickFolder } from "@tauri-apps/plugin-dialog";
 import { IconDots, IconHome, IconMenu2, IconSearch } from "@tabler/icons-react";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { Graph, type Page } from "../core/graph";
+import { Graph, Unfinished, type Page } from "../core/graph";
 import { toDay } from "../core/names";
 import { depths, hasChildren, isCollapsed, serialize, setAllCollapsed } from "../core/outline";
 import { MemoryStorage } from "../core/storage";
@@ -295,18 +295,22 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
       const { title, stale } = await graph.rename(from, to);
       remember(recent.map((t) => graph.page(t === from ? title : t).title));
       go({ type: "page", title });
-      if (stale.length) failed(`Renamed, but these files changed meanwhile and have the old name: ${stale.join(", ")}`);
+      if (stale.length) {
+        failed(`Renamed, but not in ${stale.join(", ")}. To finish, open “${from}” and rename it to “${title}” again`);
+      }
     } catch (error) {
       rerender();
-      failed(`Not renamed: ${error instanceof Error ? error.message : String(error)}`);
+      const reason = error instanceof Error ? error.message : String(error);
+      failed(error instanceof Unfinished ? reason : `Not renamed: ${reason}`);
     }
   };
 
   const deletePage = async (title: string) => {
     try {
-      await graph.delete(title);
+      const left = await graph.delete(title);
       remember(recent.filter((t) => t !== title));
       journalView();
+      if (left) failed(`Deleted, but ${left}`);
     } catch (error) {
       failed(`Not deleted: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -462,6 +466,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
                   <PageTitle
                     key={`title ${shownView.title}`}
                     title={shownView.title}
+                    linksTo={(to) => !graph.page(shownView.title).path && !!graph.page(to).path}
                     rename={graph.page(shownView.title).day ? null : (to) => renamePage(shownView.title, to)}
                     remove={graph.page(shownView.title).path ? () => deletePage(shownView.title) : null}
                   />

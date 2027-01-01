@@ -76,11 +76,16 @@ function withHomePage(edn: string, title: string): string {
   return ednSet(edn, ":default-home", ednSet(home?.startsWith("{") ? home : "{}", ":page", quoted).replace(/\r?\n/g, " "));
 }
 
+/** A change to several files stopped partway. The message says what has been done. */
+export class Unfinished extends Error {}
+
 export class Graph {
   config: Config = readConfig("");
   private files = new Map<string, File>();
   private pages = new Map<string, Page>();
   private queue: Promise<unknown> = Promise.resolve();
+  /** Files that the last read of the graph could not get. */
+  private unread: string[] = [];
 
   constructor(private storage: Storage, private parser?: () => Parser) {}
 
@@ -207,6 +212,7 @@ export class Graph {
     let batch: typeof read = [];
     let done = listed.length - stale.length;
     let painted = Date.now();
+    const unread: string[] = [];
 
     const paint = async () => {
       if (!progress || Date.now() - painted <= 50) return;
@@ -241,6 +247,7 @@ export class Graph {
           } else done++;
         } catch (error) {
           done++;
+          unread.push(path);
           console.warn(`Skipping ${path}`, error);
         }
       }
@@ -250,6 +257,7 @@ export class Graph {
       pool?.close();
     }
 
+    this.unread = unread;
     // In listed order, which decides between files that claim the same title.
     for (const { path, mtime, text, doc } of read) {
       if (!doc) await paint();
@@ -348,12 +356,16 @@ export class Graph {
   }
 
   /**
-   * Renames a page, the pages in its namespace, and what points at them. Returns the files that
-   * changed meanwhile and so still have the old name.
+   * Renames a page, the pages in its namespace, and what points at them. Returns the files that could
+   * not be written and so still have the old name. Renaming again finishes the job, which is why a page
+   * without a file can take the name of one that exists: only the links to it change.
    */
   rename(from: string, to: string): Promise<{ title: string; stale: string[] }> {
     return this.enqueue(async () => {
       await this.load();
+      if (this.unread.length) {
+        throw new Error(`${this.unread.join(", ")} could not be read, and may link to the page`);
+      }
       const page = this.page(from);
       const title = to.trim().normalize("NFC");
       if (page.day) throw new Error("Journals cannot be renamed");
@@ -374,7 +386,7 @@ export class Graph {
       const moves = new Map<string, string>();
       const titles = new Map<string, string>();
       for (const [name, next] of renames) {
-        if (key(next) !== name && this.pages.get(key(next))?.path) {
+        if (key(next) !== name && this.pages.get(name)?.path && this.pages.get(key(next))?.path) {
           throw new Error(`A page called “${next}” already exists. Merging pages is not supported`);
         }
         const path = this.pages.get(name)?.path;
@@ -413,9 +425,15 @@ export class Graph {
           moved.push([path, target]);
         }
       } catch (error) {
-        for (const [path, target] of moved) await this.storage.rename(target, path, this.files.get(path)!.text);
-        await this.load();
-        throw error;
+        const stuck: string[] = [];
+        for (const [path, target] of moved) {
+          await this.storage.rename(target, path, this.files.get(path)!.text).catch(() => stuck.push(target));
+        }
+        await this.load().catch(() => {});
+        if (!stuck.length) throw error;
+        throw new Unfinished(
+          `Only partly renamed: ${stuck.join(", ")} already has the new name, and no links have changed. To finish, rename “${from}” to “${title}” again`,
+        );
       }
 
       const stale: string[] = [];
@@ -435,28 +453,42 @@ export class Graph {
         }
       }
       this.index();
-      await this.load();
+      // The rename is done, whether or not this works.
+      await this.load().catch((error) => console.warn("Could not read the graph again", error));
       return { title, stale };
     });
   }
 
-  /** Moves a page's file to the recycle folder. Links to the page stay. */
-  delete(title: string): Promise<void> {
+  /**
+   * Moves a page's file to the recycle folder. Links to the page stay. Returns what could not be done
+   * after that, if anything.
+   */
+  delete(title: string): Promise<string | null> {
     return this.enqueue(async () => {
       await this.load();
       const { path } = this.page(title);
-      if (!path) return;
+      if (!path) return null;
       await this.storage.recycle(path, this.files.get(path)!.text);
       this.files.delete(path);
+      let left: string | null = null;
       const config = this.files.get("logseq/config.edn");
-      if (config) {
+      const favorites = `logseq/config.edn could not be updated. Take “${title}” out of :favorites there, if it is listed`;
+      if (this.unread.includes("logseq/config.edn")) left = favorites;
+      else if (config) {
         const text = editFavorites(config.text, (name) => (key(name) === key(title) ? null : name));
         if (text !== config.text) {
-          const mtime = await this.storage.write("logseq/config.edn", config.text, text);
-          this.set("logseq/config.edn", text, mtime);
+          try {
+            const mtime = await this.storage.write("logseq/config.edn", config.text, text);
+            this.set("logseq/config.edn", text, mtime);
+          } catch (error) {
+            console.warn("Could not update the favorites", error);
+            config.mtime = -1;
+            left = favorites;
+          }
         }
       }
       this.index();
+      return left;
     });
   }
 

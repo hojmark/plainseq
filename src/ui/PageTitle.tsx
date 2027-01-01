@@ -6,10 +6,12 @@ interface Props {
   /** Null where the page cannot be renamed, or deleted. */
   rename: ((to: string) => Promise<void>) | null;
   remove: (() => Promise<void>) | null;
+  /** Whether renaming to `to` only moves the links there, this page having no file and that one existing. */
+  linksTo: (to: string) => boolean;
 }
 
 /** The heading of a page, which is clicked to rename it, as in Logseq. */
-export function PageTitle({ title, rename, remove }: Props) {
+export function PageTitle({ title, rename, remove, linksTo }: Props) {
   const [draft, setDraft] = useState<string | null>(null);
   const [asking, setAsking] = useState<"rename" | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -73,7 +75,9 @@ export function PageTitle({ title, rename, remove }: Props) {
             <p>
               {asking === "delete"
                 ? `Delete the page “${title}”? Its file is moved to logseq/.recycle, and links to it stay.`
-                : `Rename the page to “${draft!.trim()}”? Links and tags pointing to it are updated.`}
+                : linksTo(draft!.trim())
+                  ? `“${draft!.trim()}” already exists. Point all links and tags to “${title}” at it?`
+                  : `Rename the page to “${draft!.trim()}”? Links and tags pointing to it are updated.`}
             </p>
             <div className="actions">
               <button disabled={busy} onClick={cancel}>

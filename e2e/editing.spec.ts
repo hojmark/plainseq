@@ -1212,3 +1212,38 @@ test("three backticks make a code block to write in", async ({ page }) => {
   await press(page, "Escape");
   await saved(page, page1.replace("- second", "- ```js\n  a(`b`)\n  ```"));
 });
+
+test("a rename that could not update a file says how to finish it", async ({ page }) => {
+  await open(page);
+  // Changed elsewhere as the rename reaches it.
+  await page.evaluate(() => {
+    const { state } = window as any;
+    const invoke = (window as any).__TAURI_INTERNALS__.invoke;
+    let raced = false;
+    (window as any).__TAURI_INTERNALS__.invoke = (cmd: string, args: any) => {
+      if (cmd === "write_file" && args.path === "pages/Other.md" && !raced) {
+        raced = true;
+        state.files[args.path] = "- changed [[Test]]\n";
+        state.versions[args.path] = 9;
+      }
+      return invoke(cmd, args);
+    };
+  });
+  const rename = async (to: string) => {
+    await page.locator("h1.title").click();
+    await page.getByRole("textbox", { name: "Page name" }).fill(to);
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "Rename", exact: true }).click();
+  };
+  await rename("Renamed");
+  await expect(page.locator(".error")).toContainText("open “Test” and rename it to “Renamed” again");
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("Test");
+  await page.keyboard.press("Enter");
+  await page.locator("h1.title", { hasText: "Test" }).click();
+  await page.getByRole("textbox", { name: "Page name" }).fill("Renamed");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toContainText("already exists");
+  await page.getByRole("button", { name: "Rename", exact: true }).click();
+  await expect.poll(async () => (await files(page))["pages/Other.md"]).toBe("- changed [[Renamed]]\n");
+});

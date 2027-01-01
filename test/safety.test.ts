@@ -810,3 +810,107 @@ describe("renaming when files get in the way", () => {
     expect(await all(storage)).toEqual(files);
   });
 });
+
+describe("failing halfway through several files", () => {
+  const files = {
+    "pages/Old.md": "- a [[Old]]\n",
+    "pages/Old%2Fsub.md": "- b\n",
+    "pages/named.md": "title:: Old/other\n- c\n",
+    "pages/x.md": "- [[Old]] and [[Old/sub]]\n",
+    "journals/2026_01_01.md": "- #Old\n",
+    "logseq/config.edn": '{:favorites ["Old"] :default-home {:page "Old"}}\n',
+  };
+
+  /** Fails its `at`th change, and with `dies` every one after it, as when the app is closed. */
+  class Failing extends MemoryStorage {
+    count = 0;
+    constructor(private at: number, private dies: boolean) {
+      super(files);
+    }
+    private step() {
+      this.count++;
+      if (this.count === this.at || (this.dies && this.count > this.at)) throw new Error("failed");
+    }
+    async rename(from: string, to: string, expected: string) {
+      this.step();
+      return super.rename(from, to, expected);
+    }
+    async write(path: string, expected: string | null, content: string) {
+      this.step();
+      return super.write(path, expected, content);
+    }
+    heal() {
+      this.at = 0;
+      this.dies = false;
+    }
+  }
+
+  const all = async (storage: MemoryStorage) =>
+    Object.fromEntries(await Promise.all((await storage.list()).map(async ({ path }) => [path, await storage.read(path)])));
+  const open = async (storage: MemoryStorage) => {
+    const graph = new Graph(storage);
+    await graph.refresh();
+    return graph;
+  };
+  const renamed = async () => {
+    const storage = new MemoryStorage(files);
+    await (await open(storage)).rename("Old", "New");
+    return all(storage);
+  };
+
+  // Three moves and six writes.
+  const steps = Array.from({ length: 9 }, (_, i) => i + 1);
+
+  it.each(steps.flatMap((at) => [[at, false], [at, true]] as const))("at change %i (app closed: %s), loses no text and can be finished", async (at, dies) => {
+    const done = await renamed();
+    const storage = new Failing(at, dies);
+    const graph = await open(storage);
+    const outcome = await graph.rename("Old", "New").then(
+      ({ stale }) => ({ stale, error: "" }),
+      (error: Error) => ({ stale: [] as string[], error: error.message }),
+    );
+    const between = await all(storage);
+
+    // Every file is still there, as it was or as it is meant to be.
+    expect(Object.keys(between)).toHaveLength(Object.keys(files).length);
+    for (const text of Object.values(between)) expect([...Object.values(files), ...Object.values(done)]).toContain(text);
+    // What is not as meant is either untouched as a whole, or said so.
+    const unchanged = Object.entries(files).every(([path, text]) => between[path] === text);
+    if (!unchanged) {
+      for (const [path, text] of Object.entries(between)) {
+        if (done[path] !== text) expect(outcome.stale.includes(path) || /partly renamed/i.test(outcome.error)).toBe(true);
+      }
+    }
+
+    storage.heal();
+    await (await open(storage)).rename("Old", "New");
+    expect(await all(storage)).toEqual(done);
+  });
+
+  it("changes nothing if a file cannot be read", async () => {
+    class Unreadable extends MemoryStorage {
+      async read(path: string) {
+        if (path === "pages/x.md") throw new Error("unreadable");
+        return super.read(path);
+      }
+    }
+    const storage = new Unreadable(files);
+    const graph = await open(storage);
+    await expect(graph.rename("Old", "New")).rejects.toThrow("pages/x.md");
+    for (const [path, text] of Object.entries(files)) if (path !== "pages/x.md") expect(await storage.read(path)).toBe(text);
+  });
+
+  it("points the links at an existing page if the old one has no file, but merges no files", async () => {
+    const storage = new MemoryStorage({ "pages/New.md": "- n\n", "pages/x.md": "- [[Old]]\n" });
+    await (await open(storage)).rename("Old", "New");
+    expect(await all(storage)).toEqual({ "pages/New.md": "- n\n", "pages/x.md": "- [[New]]\n" });
+  });
+
+  it("says that a page was deleted when only the favorites could not be updated", async () => {
+    const storage = new Failing(1, false);
+    const graph = await open(storage);
+    expect(await graph.delete("Old")).toMatch(/favorites/);
+    expect(storage.recycled.has("pages_Old.md")).toBe(true);
+    expect(await storage.read("logseq/config.edn")).toBe(files["logseq/config.edn"]);
+  });
+});
