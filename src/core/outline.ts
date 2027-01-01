@@ -242,6 +242,64 @@ function insert(doc: Doc, at: number, indent: string, text: string): Doc {
   return rebuild(preamble, blocks);
 }
 
+export interface Pasted {
+  text: string;
+  depth: number;
+}
+
+/** The blocks in pasted text: those of an outline, or else its paragraphs. Null if it is one block. */
+export function pastedBlocks(text: string): Pasted[] | null {
+  const clean = text.replace(/\r\n?/g, "\n").replace(/^\s*\n|\s+$/g, "");
+  const lines = clean.split("\n");
+  let blocks: Pasted[];
+  if (lines.some((line, i) => /^[ \t]*-([ \t]|$)/.test(line) && !inFence(lines.slice(0, i).join("\n")))) {
+    const doc = parseDoc(clean);
+    const depth = depths(doc.blocks);
+    blocks = doc.blocks.map((block, i) => ({ text: body(block), depth: depth[i] }));
+    if (doc.preamble.trim()) blocks.unshift({ text: doc.preamble.trim(), depth: 0 });
+  } else {
+    const paragraphs: string[][] = [[]];
+    lines.forEach((line, i) => {
+      if (line.trim() || inFence(lines.slice(0, i).join("\n"))) paragraphs[paragraphs.length - 1].push(line);
+      else if (paragraphs[paragraphs.length - 1].length) paragraphs.push([]);
+    });
+    blocks = paragraphs.map((p) => ({ text: p.join("\n"), depth: 0 }));
+  }
+  return blocks.length > 1 ? blocks : null;
+}
+
+/**
+ * Adds pasted blocks after block `i`, whose text is now `text`, as its first children if it has
+ * visible ones. An empty block is replaced. Returns the index of the last one, or null if they would
+ * not be read back as separate blocks.
+ */
+export function paste(doc: Doc, i: number, text: string, pasted: Pasted[]): { doc: Doc; index: number } | null {
+  const kept = setBody(doc, i, text);
+  if (kept.blocks.length !== doc.blocks.length) return null;
+  const block = kept.blocks[i];
+  const depth = depths(kept.blocks);
+  const end = subtreeEnd(depth, i);
+  const children = end > i + 1 && !isCollapsed(block);
+  const replace = !text.trim() && end === i + 1;
+  const parent = depth.findIndex((_, n) => hasChildren(depth, n));
+  const unit = parent < 0 ? "\t" : kept.blocks[parent + 1].indent.slice(kept.blocks[parent].indent.length) || "\t";
+  const base = children ? kept.blocks[i + 1].indent : block.indent;
+  const added: Block[] = pasted.map(({ text, depth }) => {
+    const indent = base + unit.repeat(depth);
+    return { raw: format(text, indent, true, kept.eol) + kept.eol, indent, bullet: true, refs: [] };
+  });
+
+  const at = replace ? i : children ? i + 1 : end;
+  const blocks = [...kept.blocks];
+  const previous = blocks[at - 1];
+  if (previous && !previous.raw.endsWith("\n")) blocks[at - 1] = withRaw(previous, previous.raw + kept.eol);
+  blocks.splice(at, replace ? 1 : 0, ...added);
+  const preamble = at === 0 && kept.preamble && !kept.preamble.endsWith("\n") ? kept.preamble + kept.eol : kept.preamble;
+  const next = rebuild(preamble, blocks);
+  if (next.blocks.length !== blocks.length) return null;
+  return { doc: next, index: at + added.length - 1 };
+}
+
 export const append = (doc: Doc, text = ""): Doc => insert(doc, doc.blocks.length, "", text);
 
 /** Enter: splits block `i` at `cursor` of `text`. Returns the index of the new block. */

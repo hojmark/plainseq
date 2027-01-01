@@ -12,7 +12,6 @@ in part. The Markdown files are left as they are unless you edit them.
 - Drag and drop of blocks
 - Selecting several blocks
 - Copying, cutting, pasting, indenting and deleting several blocks at once
-- Pasting an outline or multiple paragraphs as separate blocks
 - Undo and redo across blocks
 - Joining a block with the previous one using Backspace or Delete
 - Block context menu

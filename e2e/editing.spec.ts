@@ -696,3 +696,31 @@ test("horizontal rules are drawn", async ({ page }) => {
   await editor(page).press("Escape");
   await expect(page.locator(".content hr")).toHaveCount(1);
 });
+
+/** Pastes text into the editor. Returns whether the app took the paste over. */
+const pasteText = (page: Page, text: string) =>
+  editor(page).evaluate((element, text) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", text);
+    return !element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
+  }, text);
+
+for (const delay of [0, 300]) {
+  test(`pasting an outline makes blocks with ${delay} ms writes`, async ({ page }) => {
+    await open(page, delay);
+    await block(page, "last").click();
+    await page.keyboard.type("!");
+    expect(await pasteText(page, "- x\n\t- y\n")).toBe(true);
+    await saved(page, page1.replace("- last\n", "- last!\n- x\n\t- y\n"));
+    await expect(editor(page)).toHaveValue("y");
+  });
+}
+
+test("one line, and a paste with Ctrl+Shift+V, are left to the editor", async ({ page }) => {
+  await open(page);
+  await block(page, "last").click();
+  expect(await pasteText(page, "one line")).toBe(false);
+  // A real key press would also paste whatever is on the clipboard.
+  await editor(page).dispatchEvent("keydown", { key: "V", ctrlKey: true, shiftKey: true });
+  expect(await pasteText(page, "- x\n- y")).toBe(false);
+});

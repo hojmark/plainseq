@@ -19,6 +19,8 @@ import {
   indent,
   isCollapsed,
   outdent,
+  paste,
+  pastedBlocks,
   remove,
   setBody,
   setCollapsed,
@@ -105,6 +107,8 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
   const [dismissed, setDismissed] = useState<number | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const picking = useRef<Target | null>(null);
+  // Set by the shortcut for the paste it causes.
+  const plainPaste = useRef(false);
 
   useEffect(() => {
     if (focus) setRevealed(new Set(ancestors(doc.blocks, focus.block)));
@@ -387,11 +391,34 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
   };
 
   const onPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const plain = plainPaste.current;
+    plainPaste.current = false;
     const files = pictures(e.clipboardData);
+    const text = e.clipboardData.getData("text/plain");
     // Some apps copy text along with a picture of it.
-    if (!files.length || e.clipboardData.getData("text/plain")) return;
+    if (files.length && !text) {
+      e.preventDefault();
+      return void addPictures(files, current.current);
+    }
+    const { value, selectionStart, selectionEnd } = e.currentTarget;
+    const before = value.slice(0, selectionStart);
+    const blocks = plain || inFence(before) ? null : pastedBlocks(text);
+    if (!blocks) return;
     e.preventDefault();
-    void addPictures(files, current.current);
+    const { state } = settle(current.current!);
+    const rest = value.slice(selectionEnd);
+    let index = state.index;
+    void structural(
+      state,
+      (d) => {
+        const result = paste(d, state.index, before + rest, blocks);
+        // Kept as one block rather than lost.
+        if (!result) return setBody(d, state.index, before + text + rest);
+        index = result.index;
+        return result.doc;
+      },
+      () => [index, undefined],
+    );
   };
 
   const followLink = async (at: number) => {
@@ -446,6 +473,7 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
       }
     }
 
+    plainPaste.current = is("editor/paste-text-in-one-block-at-point");
     const command = commands.find(([id]) => is(id))?.[1];
     if (command) {
       e.preventDefault();

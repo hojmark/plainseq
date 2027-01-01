@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Graph } from "../src/core/graph";
 import { readConfig } from "../src/core/names";
-import { append, body, changeTask, depths, indent, outdent, parseDoc, remove, serialize, setBody, split, hasChildren, isCollapsed, setAllCollapsed, setCollapsed, type Doc } from "../src/core/outline";
+import { append, body, changeTask, depths, indent, outdent, parseDoc, paste, pastedBlocks, remove, serialize, setBody, split, hasChildren, isCollapsed, setAllCollapsed, setCollapsed, type Doc } from "../src/core/outline";
 import { MemoryStorage } from "../src/core/storage";
 import { fixtures } from "./fixtures";
 
@@ -54,6 +54,19 @@ describe.each(Object.entries(fixtures))("%s", (_, text) => {
     expect(lines(replaced(open, next, i)).length).toBe(lines(open.blocks[i].raw).length + 1);
     expect(serialize(setCollapsed(next, i, false))).toBe(serialize(open));
     if (!isCollapsed(doc.blocks[i])) expect(serialize(open)).toBe(text);
+  });
+
+  it.each(each)("pasting after block %i only inserts", (i) => {
+    const result = paste(doc, i, body(doc.blocks[i]), [{ text: "p1", depth: 0 }, { text: "p2", depth: 1 }]);
+    // Refused when the file would be read differently.
+    if (!result) return;
+    const out = serialize(result.doc);
+    const inserted = out.split(/(?<=\n)/).filter((line) => /- p[12]/.test(line)).join("");
+    // An empty block without children makes way for the pasted ones.
+    const replaced = !body(doc.blocks[i]).trim() && !hasChildren(depth, i);
+    const original = replaced ? before(doc, i) + after(doc, i) : text;
+    expect(out.replace(inserted, "").replace(/[\r\n]+$/, "")).toBe(original.replace(/[\r\n]+$/, ""));
+    expect(result.doc.blocks.length).toBe(doc.blocks.length + (replaced ? 1 : 2));
   });
 
   it.each(each)("deleting block %i removes exactly its lines", (i) => {
@@ -289,5 +302,30 @@ describe("collapsed blocks", () => {
       "- TODO a\n  SCHEDULED: <2026-12-30 Wed>\n  collapsed:: true\n",
     );
     expect(serialize(setCollapsed(parseDoc("- ```js\n  x\n  ```\n"), 0, true))).toBe("- collapsed:: true\n  ```js\n  x\n  ```\n");
+  });
+});
+
+describe("pasting blocks", () => {
+  it("reads an outline or paragraphs, and leaves anything else alone", () => {
+    expect(pastedBlocks("  - a\r\n    - b\r\n  - c\r\n")).toEqual([
+      { text: "a", depth: 0 },
+      { text: "b", depth: 1 },
+      { text: "c", depth: 0 },
+    ]);
+    expect(pastedBlocks("one\nstill one\n\n\ntwo\n")?.map((b) => b.text)).toEqual(["one\nstill one", "two"]);
+    for (const text of ["a", "a\nb", "- a", "```\n- a\n\n- b\n```"]) expect(pastedBlocks(text)).toBeNull();
+  });
+
+  const blocks = pastedBlocks("- x\n\t- y")!;
+  const pasted = (text: string, i: number, draft: string) => {
+    const result = paste(parseDoc(text), i, draft, blocks);
+    return result && serialize(result.doc);
+  };
+
+  it("replaces an empty block, and otherwise follows it in the file's indentation", () => {
+    expect(pasted("- a\n-\n- c\n", 1, "")).toBe("- a\n- x\n\t- y\n- c\n");
+    expect(pasted("- a\n  - b\n- c\n", 1, "b!")).toBe("- a\n  - b!\n  - x\n    - y\n- c\n");
+    expect(pasted("- a\n\t- b\n", 0, "a")).toBe("- a\n\t- x\n\t\t- y\n\t- b\n");
+    expect(pasted("- a\n  collapsed:: true\n\t- b\n", 0, "a\ncollapsed:: true")).toBe("- a\n  collapsed:: true\n\t- b\n- x\n\t- y\n");
   });
 });
