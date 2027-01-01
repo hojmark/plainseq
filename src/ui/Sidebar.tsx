@@ -1,5 +1,5 @@
 import {
-  IconCalendar, IconChevronDown, IconChevronLeft, IconFile, IconHistory, IconMenu2, IconSearch, IconStar,
+  IconCalendar, IconChevronDown, IconChevronLeft, IconFile, IconHistory, IconPaperclip, IconMenu2, IconSearch, IconStar,
 } from "@tabler/icons-react";
 import { useState, type ReactNode } from "react";
 import { GraphMenu, type GraphActions } from "./GraphMenu";
@@ -21,10 +21,13 @@ interface Props {
   journals: () => void;
   atJournals: boolean;
   journalsEnabled: boolean;
+  /** Null if the page is switched off. */
+  assets: (() => void) | null;
+  atAssets: boolean;
   open: (title: string) => void;
 }
 
-export function Sidebar({ root, shortcuts, actions, favorites, recent, toggle, search, journals, atJournals, journalsEnabled, open }: Props) {
+export function Sidebar({ root, shortcuts, actions, favorites, recent, toggle, search, journals, atJournals, journalsEnabled, assets, atAssets, open }: Props) {
   return (
     <nav className="sidebar">
       <div className="bar">
@@ -40,6 +43,12 @@ export function Sidebar({ root, shortcuts, actions, favorites, recent, toggle, s
         <button className="nav journals" onClick={journals} aria-current={atJournals ? "page" : undefined}>
           <IconCalendar size={20} />
           <span>Journals</span>
+        </button>
+      )}
+      {assets && (
+        <button className="nav journals" onClick={assets} aria-current={atAssets ? "page" : undefined}>
+          <IconPaperclip size={20} />
+          <span>Assets</span>
         </button>
       )}
       <Section id="favorites" title="Favorites" icon={<IconStar size={17} />} pages={favorites} open={open} />

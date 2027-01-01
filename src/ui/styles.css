@@ -97,6 +97,7 @@ button.nav {
 .nav > svg:first-child { width: 20px; }
 .nav span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .nav.journals { width: calc(100% - 16px); margin: 0.75rem 8px 6px; padding-inline: 12px; border-radius: 6px; }
+.nav.journals + .nav.journals { margin-top: -4px; }
 .graph-menu { position: relative; }
 .graph-menu > .nav { width: calc(100% - 16px); margin-inline: 8px; padding-inline: 12px; border-radius: 6px; }
 .graph-menu .nav span { min-width: 0; }
@@ -221,6 +222,21 @@ button.marker { padding: 0; border: 0; background: none; }
 .missing { font-size: 0.9em; opacity: 0.6; }
 .overlay.lightbox { z-index: 4; align-items: center; padding: 1rem; cursor: zoom-out; }
 .lightbox img { max-width: 100%; max-height: 100%; }
+.assets .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+.assets .filters input[type="search"] { flex: 1; min-width: 8rem; padding: 0.4rem 0.6rem; background: var(--bg-2); border: 1px solid var(--border); border-radius: 6px; }
+.assets .filters label { display: flex; align-items: center; gap: 0.35rem; }
+.assets ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.75rem; padding: 0; }
+.asset { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; padding: 0.5rem; list-style: none; border: 1px solid var(--border); border-radius: 8px; }
+.asset .preview { display: flex; justify-content: center; align-items: center; height: 8rem; overflow: hidden; background: var(--bg-2); border-radius: 4px; }
+.asset .preview :is(img, video) { max-width: 100%; max-height: 100%; }
+.asset .preview img { cursor: zoom-in; }
+.asset .preview audio { width: 100%; }
+.asset .preview pre { align-self: stretch; width: 100%; margin: 0; overflow: hidden; font-size: 0.65rem; }
+.asset .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--title); }
+.asset small { opacity: 0.7; }
+.asset .uses { display: flex; flex-wrap: wrap; gap: 0 0.5rem; max-height: 3em; overflow-y: auto; overflow-wrap: anywhere; }
+.asset .actions { display: flex; justify-content: flex-end; margin-top: auto; }
+.asset .actions button:disabled { opacity: 0.25; cursor: default; }
 .table { overflow-x: auto; }
 table { border-collapse: collapse; }
 th, td { padding: 4px 12px; border: 1px solid var(--border); text-align: left; }

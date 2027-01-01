@@ -33,6 +33,10 @@ async function open(page: Page, delay = 0, title = "Test") {
             if (cmd === "list_files")
               return Object.keys(state.files).map((path) => ({ path, mtime: state.versions[path] ?? 0 }));
             if (cmd === "read_file") return state.files[a.path];
+            if (cmd === "list_assets")
+              return Object.keys(state.files)
+                .filter((path) => path.startsWith("assets/"))
+                .map((path) => ({ path, mtime: 0, size: state.files[path].length }));
             if (cmd === "read_asset") {
               if (!(a.path in state.files)) throw "No such file";
               return new TextEncoder().encode(state.files[a.path]).buffer;
@@ -590,6 +594,40 @@ test.describe("on a touch screen", () => {
     await page.getByRole("heading", { name: "Test" }).tap();
     await expect(remove).toBeHidden();
   });
+});
+
+test("the assets page is off until switched on, and deletes only unused files", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const { state } = window as any;
+    state.files["assets/used.svg"] = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"/>';
+    state.files["assets/sub/notes.txt"] = "plain words";
+    state.files["pages/Other.md"] = "- ![a](../assets/used.svg)\n";
+    state.versions["pages/Other.md"] = 1;
+    window.dispatchEvent(new Event("focus"));
+  });
+  const nav = page.getByRole("button", { name: "Assets", exact: true });
+  await expect(nav).toHaveCount(0);
+  await page.getByTitle("Settings").click();
+  await page.getByRole("tab", { name: "Features" }).click();
+  await page.getByRole("switch", { name: "Assets" }).click();
+  await expect.poll(async () => (await files(page))["logseq/config-plainseq.edn"]).toBe("{:feature/enable-assets? true}\n");
+  expect((await files(page))["logseq/config.edn"]).toBeUndefined();
+  await page.keyboard.press("Escape");
+  await nav.click();
+
+  const used = page.getByRole("listitem", { name: "used.svg" });
+  const unused = page.getByRole("listitem", { name: "sub/notes.txt" });
+  await expect(used.getByRole("img", { name: "assets/used.svg" })).toHaveJSProperty("naturalWidth", 20);
+  await expect(used.getByRole("link", { name: "Other" })).toBeVisible();
+  await expect(used.getByRole("button", { name: "Delete file" })).toBeDisabled();
+  await expect(unused).toContainText("plain words");
+  await page.getByRole("checkbox", { name: "Unused" }).check();
+  await expect(used).toHaveCount(0);
+  await unused.getByRole("button", { name: "Delete file" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Move" }).click();
+  await expect(unused).toHaveCount(0);
+  expect((await files(page))["logseq/.recycle/assets_sub_notes.txt"]).toBe("plain words");
 });
 
 test("journals can be switched off, changing only that in config.edn", async ({ page }) => {

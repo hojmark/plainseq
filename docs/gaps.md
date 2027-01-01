@@ -104,7 +104,6 @@ in part. The Markdown files are left as they are unless you edit them.
 - Adding attachments other than images
 - Opening linked local files
 - Resizing images
-- Viewing the list of assets
 - Editing `config.edn` and `custom.css` in the app
 - Org files
 

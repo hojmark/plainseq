@@ -13,6 +13,24 @@ const imageTypes: Record<string, string> = {
 
 export const imageType = (path: string): string | undefined => imageTypes[/\.(\w+)$/.exec(path)?.[1].toLowerCase() ?? ""];
 
+const mediaTypes: Record<"audio" | "video", Record<string, string>> = {
+  audio: { mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", m4a: "audio/mp4", flac: "audio/flac", opus: "audio/ogg" },
+  video: { mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime", mkv: "video/x-matroska", ogv: "video/ogg" },
+};
+
+const textTypes = /\.(txt|md|org|csv|tsv|json|edn|ya?ml|toml|xml|log)$/i;
+
+/** How the file can be shown. */
+export function assetType(path: string): { kind: "image" | "audio" | "video" | "text" | "other"; type?: string } {
+  const image = imageType(path);
+  if (image) return { kind: "image", type: image };
+  const extension = /\.(\w+)$/.exec(path)?.[1].toLowerCase() ?? "";
+  for (const kind of ["audio", "video"] as const) {
+    if (mediaTypes[kind][extension]) return { kind, type: mediaTypes[kind][extension] };
+  }
+  return { kind: textTypes.test(path) ? "text" : "other" };
+}
+
 /** The file in `assets/` that a link in a page or journal points to, or null if it points elsewhere. */
 export function assetPath(url: string): string | null {
   let decoded = url;

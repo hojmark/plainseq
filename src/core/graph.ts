@@ -1,7 +1,7 @@
 import { ednGet, ednSet } from "./edn";
 import { pageProperties, shownText, parseDoc, serialize, type Doc } from "./outline";
 import { fileFromTitle, formatDay, parseDay, readConfig, titleFromFile, type Config } from "./names";
-import { ConflictError, type Storage } from "./storage";
+import { ConflictError, type AssetInfo, type Storage } from "./storage";
 
 export interface Page {
   title: string;
@@ -43,6 +43,20 @@ function rank(title: string, needle: string, words: string[]): number | null {
   const gaps = at - first + 1 - letters.length;
   return 4 + gaps / (gaps + 1);
 }
+
+/** As written in a link, with `%20` and the like decoded. */
+const plain = (text: string) =>
+  text
+    .replace(/(%[0-9a-f]{2})+/gi, (encoded) => {
+      try {
+        return decodeURIComponent(encoded);
+      } catch {
+        return encoded;
+      }
+    })
+    .normalize("NFC");
+
+const fileName = (path: string) => path.slice(path.lastIndexOf("/") + 1).normalize("NFC");
 
 /** Parses files away from the main thread. A missing or null result is parsed here instead. */
 export interface Parser {
@@ -111,6 +125,26 @@ export class Graph {
     this.index();
   }
 
+  setAssets(on: boolean): Promise<void> {
+    return this.setting("logseq/config-plainseq.edn", (edn) => ednSet(edn, ":feature/enable-assets?", String(on)));
+  }
+
+  listAssets(): Promise<AssetInfo[]> {
+    return this.storage.listAssets();
+  }
+
+  /** The files that name each attachment, with their page title if they are a page. */
+  assetUses(paths: string[]): Map<string, { path: string; title: string | null }[]> {
+    const titles = new Map([...this.pages.values()].map((page) => [page.path, page.title]));
+    const texts = [...this.files].map(([path, { text }]) => ({ path, title: titles.get(path) ?? null, text: plain(text) }));
+    return new Map(
+      paths.map((asset) => {
+        const name = fileName(asset);
+        return [asset, texts.filter(({ text }) => text.includes(name)).map(({ path, title }) => ({ path, title }))];
+      }),
+    );
+  }
+
   readAsset(path: string): Promise<Uint8Array> {
     return this.storage.readAsset(path);
   }
@@ -125,17 +159,7 @@ export class Graph {
    */
   recycleAsset(path: string): Promise<string | null> {
     return this.enqueue(async () => {
-      const plain = (text: string) =>
-        text
-          .replace(/(%[0-9a-f]{2})+/gi, (encoded) => {
-            try {
-              return decodeURIComponent(encoded);
-            } catch {
-              return encoded;
-            }
-          })
-          .normalize("NFC");
-      const name = path.slice(path.lastIndexOf("/") + 1).normalize("NFC");
+      const name = fileName(path);
       // Read again where changed on disk. Failing to read a file keeps the attachment.
       for (const file of await this.storage.list()) {
         const known = this.files.get(file.path);
@@ -234,7 +258,10 @@ export class Graph {
   }
 
   private index() {
-    this.config = readConfig(this.files.get("logseq/config.edn")?.text ?? "");
+    this.config = readConfig(
+      this.files.get("logseq/config.edn")?.text ?? "",
+      this.files.get("logseq/config-plainseq.edn")?.text ?? "",
+    );
     this.pages.clear();
     const referenced: string[] = [];
     for (const [path, { doc }] of this.files) {

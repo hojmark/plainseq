@@ -4,6 +4,10 @@ export interface FileInfo {
   mtime: number;
 }
 
+export interface AssetInfo extends FileInfo {
+  size: number;
+}
+
 export class ConflictError extends Error {
   constructor() {
     super("The file changed on disk");
@@ -13,6 +17,8 @@ export class ConflictError extends Error {
 export interface Storage {
   list(): Promise<FileInfo[]>;
   read(path: string): Promise<string>;
+  /** Every file in `assets/`. */
+  listAssets(): Promise<AssetInfo[]>;
   /** A file in `assets/`. */
   readAsset(path: string): Promise<Uint8Array>;
   /** Adds a file in `assets/`. Fails if there already is one of that name. */
@@ -46,6 +52,14 @@ export class MemoryStorage implements Storage {
     const file = this.files.get(path);
     if (!file) throw new Error(`No such file: ${path}`);
     return file.content;
+  }
+
+  async listAssets() {
+    const added = [...this.assets].map(([path, content]) => ({ path, mtime: 0, size: content.length }));
+    const initial = [...this.files]
+      .filter(([path]) => path.startsWith("assets/"))
+      .map(([path, { content, mtime }]) => ({ path, mtime, size: new TextEncoder().encode(content).length }));
+    return [...initial, ...added];
   }
 
   async readAsset(path: string) {

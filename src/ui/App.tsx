@@ -11,6 +11,7 @@ import { TauriStorage } from "../tauri";
 import { applyAccent, type Accent } from "./accent";
 import { paintSystemBars } from "./android";
 import { AllGraphs } from "./AllGraphs";
+import { Assets } from "./Assets";
 import { FolderPicker } from "./FolderPicker";
 import { graphName, initialGraph, isAndroid, knownGraphs, newWindow, remember } from "./graphs";
 import { Outline } from "./Outline";
@@ -166,7 +167,7 @@ export function App() {
   );
 }
 
-type View = { type: "journals" } | { type: "page"; title: string; focus?: { block: number } };
+type View = { type: "journals" } | { type: "assets" } | { type: "page"; title: string; focus?: { block: number } };
 
 interface GraphViewProps {
   graph: Graph;
@@ -295,7 +296,8 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
 
   /** Expands everything shown if anything is collapsed, and otherwise collapses it all. */
   const toggleOpenBlocks = () => {
-    const pages = shownView.type === "journals" ? journals.slice(0, shown) : [graph.page(shownView.title)];
+    const pages =
+      shownView.type === "journals" ? journals.slice(0, shown) : shownView.type === "page" ? [graph.page(shownView.title)] : [];
     const collapse = !pages.some((page) => {
       const { blocks } = graph.doc(page);
       const depth = depths(blocks);
@@ -308,8 +310,9 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
 
   const journalsEnabled = graph.config.journals;
   // Without journals, Home is a page, as in Logseq.
+  const home: View = view.type === "assets" && !graph.config.assets ? { type: "journals" } : view;
   const shownView: View =
-    view.type === "journals" && !journalsEnabled ? { type: "page", title: graph.page(graph.config.homePage ?? "Contents").title } : view;
+    home.type === "journals" && !journalsEnabled ? { type: "page", title: graph.page(graph.config.homePage ?? "Contents").title } : home;
 
   const save = (saving: Promise<void>) => void saving.then(rerender, (e) => failed(e instanceof Error ? e.message : String(e)));
 
@@ -379,6 +382,8 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
               journals={journalView}
               atJournals={view.type === "journals"}
               journalsEnabled={journalsEnabled}
+              assets={graph.config.assets ? () => go({ type: "assets" }) : null}
+              atAssets={view.type === "assets"}
               open={openPage}
             />
           )}
@@ -416,6 +421,11 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
                   ))}
                   {journals.length > shown && <button onClick={() => setShown(shown + 7)}>Older entries</button>}
                 </>
+              ) : shownView.type === "assets" ? (
+                <>
+                  <h1 className="title">Assets</h1>
+                  <Assets graph={graph} folder={folder} open={openPage} failed={failed} />
+                </>
               ) : (
                 <>
                   <h1 className="title">{shownView.title}</h1>
@@ -437,6 +447,8 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
               setSpacing={setSpacing}
               journals={journalsEnabled}
               setJournals={(on) => save(graph.setJournals(on))}
+              assets={graph.config.assets}
+              setAssets={(on) => save(graph.setAssets(on))}
               homePage={graph.config.homePage}
               setHomePage={(title) => save(graph.setHomePage(title))}
               close={closeDialog}

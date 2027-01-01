@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { ConflictError, type FileInfo, type Storage } from "./core/storage";
+import { ConflictError, type AssetInfo, type FileInfo, type Storage } from "./core/storage";
 
 export class TauriStorage implements Storage {
   constructor(private root: string) {}
@@ -10,6 +10,10 @@ export class TauriStorage implements Storage {
 
   read(path: string) {
     return invoke<string>("read_file", { root: this.root, path });
+  }
+
+  listAssets() {
+    return invoke<AssetInfo[]>("list_assets", { root: this.root });
   }
 
   async readAsset(path: string) {

@@ -46,7 +46,7 @@ function size(metadata: string): React.CSSProperties {
 }
 
 /** The clipboard only takes PNG. */
-function png(image: HTMLImageElement): Promise<Blob> {
+export function png(image: HTMLImageElement): Promise<Blob> {
   const canvas = document.createElement("canvas");
   // An SVG file need not have a size of its own.
   canvas.width = image.naturalWidth || image.width;

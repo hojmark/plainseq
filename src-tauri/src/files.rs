@@ -11,13 +11,17 @@ pub struct FileInfo {
     mtime: u64,
 }
 
+/// Logseq's settings, and Plainseq's own.
+const CONFIGS: [&str; 2] = ["logseq/config.edn", "logseq/config-plainseq.edn"];
+
 /// Only the parts of a graph that the app uses are reachable.
 fn resolve(root: &str, path: &str) -> Result<PathBuf, String> {
     let plain = Path::new(path)
         .components()
         .all(|c| matches!(c, Component::Normal(_)));
-    let allowed =
-        path.starts_with("journals/") || path.starts_with("pages/") || path == "logseq/config.edn";
+    let allowed = path.starts_with("journals/")
+        || path.starts_with("pages/")
+        || CONFIGS.contains(&path);
     if plain && allowed {
         Ok(Path::new(root).join(path))
     } else {
@@ -83,11 +87,58 @@ pub async fn list_files(root: String) -> Result<Vec<FileInfo>, String> {
     let mut out = Vec::new();
     walk(&root.join("journals"), "journals/", &mut out)?;
     walk(&root.join("pages"), "pages/", &mut out)?;
-    let config = root.join("logseq/config.edn");
-    if config.is_file() {
-        out.push(FileInfo { path: "logseq/config.edn".into(), mtime: mtime(&config)? });
+    for name in CONFIGS {
+        let config = root.join(name);
+        if config.is_file() {
+            out.push(FileInfo { path: name.into(), mtime: mtime(&config)? });
+        }
     }
     Ok(out)
+}
+
+#[derive(serde::Serialize)]
+pub struct AssetInfo {
+    path: String,
+    mtime: u64,
+    size: u64,
+}
+
+fn walk_assets(dir: &Path, prefix: &str, out: &mut Vec<AssetInfo>) -> Result<(), String> {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(format!("{}: {e}", dir.display())),
+    };
+    for entry in entries {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let Ok(name) = entry.file_name().into_string() else {
+            continue;
+        };
+        if name.starts_with('.') {
+            continue;
+        }
+        let path = entry.path();
+        if path.is_dir() {
+            walk_assets(&path, &format!("{prefix}{name}/"), out)?;
+        } else if let (Ok(metadata), Ok(mtime)) = (fs::metadata(&path), mtime(&path)) {
+            out.push(AssetInfo { path: format!("{prefix}{name}"), mtime, size: metadata.len() });
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn list_assets(root: String) -> Result<Vec<AssetInfo>, String> {
+    let mut out = Vec::new();
+    walk_assets(&Path::new(&root).join("assets"), "assets/", &mut out)?;
+    Ok(out)
+}
+
+/// Opens an attachment in the app the system has for it.
+#[tauri::command]
+pub async fn open_asset(root: String, path: String) -> Result<(), String> {
+    let file = resolve_asset(&root, &path)?;
+    tauri_plugin_opener::open_path(file, None::<&str>).map_err(|e| e.to_string())
 }
 
 /// Names of the visible subfolders, for the folder browser on Android.
@@ -278,6 +329,16 @@ mod tests {
     }
 
     #[test]
+    fn lists_attachments_in_subfolders() {
+        let dir = std::env::temp_dir().join(format!("plainseq-list-{}", std::process::id()));
+        create(&dir.join("assets/b/a.pdf"), b"one").unwrap();
+        create(&dir.join("assets/.hidden"), b"").unwrap();
+        let listed = tauri::async_runtime::block_on(list_assets(dir.to_string_lossy().into_owned())).unwrap();
+        assert_eq!(listed.iter().map(|a| (a.path.as_str(), a.size)).collect::<Vec<_>>(), [("assets/b/a.pdf", 3)]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn reaches_only_assets_as_attachments() {
         assert!(resolve_asset("/g", "assets/a.png").is_ok());
         assert!(resolve_asset("/g", "assets/../pages/a.md").is_err());
@@ -288,6 +349,8 @@ mod tests {
     #[test]
     fn stays_inside_the_graph() {
         assert!(resolve("/g", "pages/a.md").is_ok());
+        assert!(resolve("/g", "logseq/config-plainseq.edn").is_ok());
+        assert!(resolve("/g", "logseq/other.edn").is_err());
         assert!(resolve("/g", "pages/../../a").is_err());
         assert!(resolve("/g", "/etc/passwd").is_err());
     }

@@ -10,6 +10,8 @@ export interface Config {
   fileFormat: string;
   favorites: string[];
   journals: boolean;
+  /** Plainseq's own, from `logseq/config-plainseq.edn`. */
+  assets: boolean;
   /** The page that Home opens when journals are switched off. */
   homePage: string | null;
   showBrackets: boolean;
@@ -30,7 +32,7 @@ function readShortcuts(edn: string): Record<string, string[]> {
   return Object.fromEntries([...entries].map(([, id, value]) => [id, strings(value)]));
 }
 
-export function readConfig(edn: string): Config {
+export function readConfig(edn: string, own = ""): Config {
   const active = edn.replace(/^\s*;.*$/gm, "");
   const string = (key: string) => new RegExp(`${key}\\s+"([^"]*)"`).exec(active)?.[1];
   const favorites = /:favorites\s+\[((?:\s|"(?:[^"\\]|\\.)*")*)\]/.exec(active)?.[1] ?? "";
@@ -41,6 +43,7 @@ export function readConfig(edn: string): Config {
     clockSeconds: !/:with-second-support\?\s+false/.test(active),
     favorites: strings(favorites),
     journals: ednGet(edn, ":feature/enable-journals?") !== "false",
+    assets: ednGet(own, ":feature/enable-assets?") === "true",
     homePage: strings(ednGet(ednGet(edn, ":default-home") ?? "", ":page") ?? "")[0] || null,
     shortcuts: readShortcuts(active),
     showBrackets: !/:ui\/show-brackets\?\s+false/.test(active),

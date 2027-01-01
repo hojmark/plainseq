@@ -56,7 +56,8 @@ install apps.
 - [x] Multiple graphs and windows
 - [x] Light and dark themes, system sync and accent colors
 - [ ] Dragging bullets
-- [ ] Other assets, such as PDFs and videos
+- [x] Assets page, off by default, to browse and clean up `assets/`
+- [ ] Other assets in notes, such as PDFs and videos
 - [ ] Task queries, and picking scheduled and deadline dates
 - [ ] Block references and embeds
 - [ ] Properties (only `title::`, `icon::` and `tags::` so far)
