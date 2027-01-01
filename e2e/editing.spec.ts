@@ -544,7 +544,7 @@ for (const recycle of [false, true]) {
     const image = page.getByRole("img", { name: "one" });
     const box = (await image.boundingBox())!;
     const content = (await page.locator(".content", { has: image }).boundingBox())!;
-    expect(Math.abs(box.x + box.width / 2 - content.x - content.width / 2)).toBeLessThan(1);
+    expect(Math.abs(box.x - content.x)).toBeLessThan(1);
     await image.hover();
     await page.getByRole("button", { name: "Delete image" }).click();
     const dialog = page.getByRole("dialog");

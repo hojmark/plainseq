@@ -206,14 +206,14 @@ button.marker { padding: 0; border: 0; background: none; }
 .done .task-title, .canceled .task-title, .cancelled .task-title { text-decoration: line-through; opacity: 0.6; }
 .priority { margin-right: 6px; opacity: 0.5; }
 .timestamp > span { font-weight: 500; opacity: 0.5; }
-.image-box { display: block; position: relative; width: fit-content; max-width: 100%; margin-inline: auto; }
+.image-box { display: block; position: relative; width: fit-content; max-width: 100%; }
 .image { max-width: 100%; height: auto; vertical-align: top; border-radius: 4px; cursor: zoom-in; -webkit-touch-callout: none; user-select: none; }
 .image-actions { position: absolute; top: 4px; right: 4px; display: flex; gap: 2px; opacity: 0; }
 .image-box:hover .image-actions, .image-actions:focus-within { opacity: 1; }
 .image-actions button { display: flex; padding: 3px; border: 0; background: #000a; color: white; }
 .image-actions svg { width: 18px; height: 18px; }
 /* Room for the buttons above a small image, so that they do not cover it. */
-@media (hover: hover) { .image-box { display: flex; justify-content: center; align-items: center; min-width: 8rem; min-height: 4.5rem; } }
+@media (hover: hover) { .image-box { display: flex; align-items: center; min-width: 8rem; min-height: 4.5rem; } }
 /* Without hovering they would be in the way, or pressed unseen. */
 @media (hover: none) {
   .image-actions { display: none; }
