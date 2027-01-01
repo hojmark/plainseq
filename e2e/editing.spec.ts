@@ -532,7 +532,7 @@ for (const recycle of [false, true]) {
     await page.getByRole("button", { name: "Delete image" }).click();
     const dialog = page.getByRole("dialog");
     if (recycle) await dialog.getByRole("checkbox").check();
-    await dialog.getByRole("button", { name: "Delete" }).click();
+    await dialog.getByRole("button", { name: "Remove" }).click();
     await expect.poll(async () => (await files(page))["pages/Test.md"]).toBe(page1.replace("- last\n", "- last \n"));
     await expect.poll(async () => Object.keys(await files(page))).toContain(recycle ? "logseq/.recycle/assets_a.svg" : "assets/a.svg");
     await expect(editor(page)).toHaveCount(0);
@@ -646,7 +646,7 @@ for (const delay of [0, 300]) {
     await block(page, "second").click();
     await give(page, "textarea", "paste");
     await editor(page).press("Escape");
-    await added(page, page1.replace("- second\n", delay ? "- second\n  LINK\n" : "- secondLINK\n"));
+    await added(page, page1.replace("- second\n", delay ? "- second\n  LINK\n" : "- second LINK\n"));
   });
 }
 

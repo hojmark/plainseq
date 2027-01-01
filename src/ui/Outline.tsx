@@ -446,8 +446,10 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     const element = textarea.current;
     if (element && target && current.current?.base === target.base) {
       return apply(element, (s) => {
-        const at = s.start + text.length;
-        return { text: s.text.slice(0, s.start) + text + s.text.slice(s.end), start: at, end: at };
+        // Right after a word, its "!" would be read as part of the word, leaving an ordinary link.
+        const inserted = /\S$/.test(s.text.slice(0, s.start)) ? ` ${text}` : text;
+        const at = s.start + inserted.length;
+        return { text: s.text.slice(0, s.start) + inserted + s.text.slice(s.end), start: at, end: at };
       });
     }
     await run((d) => {

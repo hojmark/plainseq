@@ -59,18 +59,21 @@ function Confirm({ file, remove, close }: { file: boolean; remove: (recycle: boo
   const [recycle, setRecycle] = useState(false);
   return (
     <div className="overlay" onClick={close}>
-      <div className="modal confirm" role="dialog" aria-label="Delete image" onClick={(e) => e.stopPropagation()}>
-        <p>Are you sure you want to delete this image?</p>
+      <div className="modal confirm" role="dialog" aria-label="Remove image" onClick={(e) => e.stopPropagation()}>
+        <p>Remove this image from the block?</p>
         {file && (
-          <label>
-            <input type="checkbox" checked={recycle} onChange={(e) => setRecycle(e.target.checked)} />
-            Also move the file to logseq/.recycle
-          </label>
+          <>
+            <label>
+              <input type="checkbox" checked={recycle} onChange={(e) => setRecycle(e.target.checked)} />
+              Also move the file to logseq/.recycle
+            </label>
+            <small>If unticked, the file stays in assets.</small>
+          </>
         )}
         <div className="actions">
           <button onClick={close}>Cancel</button>
           <button autoFocus onClick={() => remove(recycle)}>
-            Delete
+            Remove
           </button>
         </div>
       </div>
