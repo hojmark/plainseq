@@ -102,6 +102,7 @@ in part. The Markdown files are left as they are unless you edit them.
 - Resizing images
 - Editing `config.edn` and `custom.css` in the app
 - Org files
+- Backups in `logseq/bak/` of files that lose text, for example through sync
 
 ## Search and navigation
 
