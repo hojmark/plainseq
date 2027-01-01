@@ -126,6 +126,9 @@ section .title { cursor: pointer; }
 .block::before { content: ""; position: absolute; top: 0; bottom: -1px; right: 100%; width: calc(var(--depth, 0) * 29px); background: repeating-linear-gradient(to right, transparent 0 9px, var(--highlight) 9px 10px, transparent 10px 29px); pointer-events: none; }
 .bullet { position: relative; flex: none; width: 16px; }
 .dot::before { content: ""; position: absolute; top: 9px; left: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--bullet); opacity: 0.8; }
+.outline:focus { outline: none; }
+.outline.selecting { user-select: none; }
+.block.selected { background: var(--highlight); border-radius: 0; }
 .fold { position: absolute; top: 3px; left: -13px; display: flex; padding: 0; border: 0; background: none; opacity: 0; }
 .fold svg { width: 18px; height: 18px; }
 .block:hover .fold { opacity: 0.6; }

@@ -1,3 +1,4 @@
+import { extend, range, widen } from "../src/core/selection";
 import { complete, completion } from "../src/core/editing";
 import { assetPath, imageType, newAsset } from "../src/core/assets";
 import { describe, expect, it } from "vitest";
@@ -222,4 +223,17 @@ it("completes the link or tag being typed", () => {
   expect(typed("a #gar|", "garden")).toBe("a #garden");
   expect(typed("#ra|", "raised beds")).toBe("#[[raised beds]]");
   for (const text of ["# |", "## T|", "a#b|", "[[a]] b|", "`[[a|", "```\n[[a|"]) expect(typed(text, "x")).toBeNull();
+});
+
+it("selects blocks with their children, and climbs to the parents as Logseq does", () => {
+  const { blocks } = parseDoc("- a\n\t- b\n\t\t- c\n\t- d\n- e\n");
+  const hidden = blocks.map(() => false);
+  expect(range(blocks, { anchor: 1, head: 1 })).toEqual([1, 3]);
+  expect(widen(blocks, { anchor: 2, head: 2 })).toEqual({ anchor: 1, head: 1 });
+  expect(widen(blocks, { anchor: 1, head: 1 })).toEqual({ anchor: 0, head: 0 });
+  expect(widen(blocks, { anchor: 0, head: 0 })).toEqual({ anchor: 0, head: 4 });
+  const down = extend(blocks, hidden, { anchor: 1, head: 1 }, 1);
+  expect(range(blocks, down)).toEqual([1, 4]);
+  expect(range(blocks, extend(blocks, hidden, down, -1))).toEqual([1, 3]);
+  expect(range(blocks, extend(blocks, hidden, { anchor: 3, head: 3 }, -1))).toEqual([2, 4]);
 });

@@ -8,6 +8,7 @@ import { newAsset } from "../core/assets";
 import * as editor from "../core/editing";
 import { hasFence, indentCode, inFence } from "../core/fence";
 import { key, type Graph } from "../core/graph";
+import { range } from "../core/selection";
 import {
   ancestors,
   append,
@@ -36,6 +37,7 @@ import { ImageContext } from "./GraphImage";
 import { matches, type ShortcutId } from "./shortcuts";
 import { Suggestions, type Suggestion } from "./Suggestions";
 import { Toolbar } from "./Toolbar";
+import { useSelection } from "./useSelection";
 
 const commands: [ShortcutId, (selection: editor.Selection) => editor.Selection][] = [
   ["editor/bold", (s) => editor.toggleFormat(s, "**")],
@@ -112,6 +114,14 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
   // Set by the shortcut for the paste it causes.
   const plainPaste = useRef(false);
 
+  const picked = useSelection({
+    container: outline,
+    shortcuts: graph.config.shortcuts,
+    hidden: (d) => hiddenBlocks(d.blocks, revealed),
+    edit: (d, i) => edit(d, i),
+  });
+  const marked = picked.selection && range(picked.selection.doc.blocks, picked.selection);
+
   useEffect(() => {
     if (focus) setRevealed(new Set(ancestors(doc.blocks, focus.block)));
   }, [focus]);
@@ -138,6 +148,7 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
 
   const edit = (d: Doc, index: number, cursor?: number) => {
     const block = d.blocks[index];
+    picked.select(null);
     if (!block) return change(null);
     const draft = body(block);
     change({ index, draft, base: { raw: block.raw, marker: markerOf(draft) }, cursor: cursor ?? textEnd(draft) });
@@ -444,6 +455,17 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
     );
   };
 
+  /** Selects blocks, saving and leaving the editor if it is open. */
+  const selectBlocks = (anchor: number, head: number) => {
+    const from = current.current;
+    if (!from) return picked.select({ anchor, head, doc: picked.current.current?.doc ?? doc });
+    const { state } = settle(from);
+    change(null);
+    // What the page will be once saved, and then what it was saved as.
+    picked.select({ anchor, head, doc: setBody(doc, state.index, state.draft) });
+    void commit(state).then((d) => d && picked.current.current && picked.select({ ...picked.current.current, doc: d }));
+  };
+
   const followLink = async (at: number) => {
     const target = editor.linkAt(current.current!.draft, at);
     if (!target) return;
@@ -497,6 +519,26 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
     }
 
     plainPaste.current = is("editor/paste-text-in-one-block-at-point");
+    /** Shift+Up or Down selects the block once the cursor can go no further within it. */
+    const leaving = (by: -1 | 1) => {
+      const line = parseFloat(getComputedStyle(element).lineHeight);
+      if (element.scrollHeight < line * 1.5) return true;
+      return by < 0 ? selectionStart === 0 : selectionEnd >= textEnd(value);
+    };
+    const wholeBlock =
+      (is("editor/select-parent") && selectionStart === 0 && selectionEnd >= textEnd(value)) ||
+      is("editor/select-block-up") ||
+      is("editor/select-block-down") ||
+      (is("editor/select-up") && leaving(-1)) ||
+      (is("editor/select-down") && leaving(1)) ||
+      e.key === "Escape";
+    if (wholeBlock || is("editor/select-all-blocks")) {
+      e.preventDefault();
+      if (wholeBlock) selectBlocks(state.index, state.index);
+      else selectBlocks(0, doc.blocks.length - 1);
+      return;
+    }
+
     const command = commands.find(([id]) => is(id))?.[1];
     if (command) {
       e.preventDefault();
@@ -527,8 +569,6 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
     } else if (is("editor/follow-link")) {
       e.preventDefault();
       void followLink(selectionStart);
-    } else if (e.key === "Escape") {
-      element.blur();
     } else if (is("editor/backspace") && !value && depth[state.index + 1] !== depth[state.index] + 1) {
       e.preventDefault();
       void structural(
@@ -566,7 +606,10 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
   return (
     <div
       ref={outline}
-      className="outline"
+      className={picked.selection ? "outline selecting" : "outline"}
+      tabIndex={-1}
+      onKeyDown={picked.onKeyDown}
+      onBlur={picked.onBlur}
       onDragOver={(e) => e.dataTransfer.types.includes("Files") && e.preventDefault()}
       onDrop={onDrop}
     >
@@ -585,7 +628,13 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
         if (hidden[i]) return null;
         const closed = isCollapsed(block) && !revealed.has(i);
         return (
-          <div key={i} data-index={i} className="block" style={{ "--depth": depth[i] } as React.CSSProperties}>
+          <div
+            key={i}
+            data-index={i}
+            className={marked && i >= marked[0] && i < marked[1] ? "block selected" : "block"}
+            style={{ "--depth": depth[i] } as React.CSSProperties}
+            {...picked.mouse(i, editing?.index ?? null, selectBlocks)}
+          >
             <span className={`bullet${block.bullet ? " dot" : ""}${hasChildren(depth, i) && closed ? " collapsed" : ""}`}>
               {hasChildren(depth, i) && (
                 <button
@@ -622,7 +671,7 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
                 onBlur={() => onBlur(i)}
               />
             ) : (
-              <div className="content" onClick={() => edit(doc, i)}>
+              <div className="content" onClick={(e) => !e.shiftKey && !picked.dragged() && edit(doc, i)}>
                 <ImageContext.Provider value={{ remove: (...args) => void removeImage(i, ...args), failed }}>
                   <Markdown text={body(block)} open={open} task={(c) => void toggle(i, c)} />
                 </ImageContext.Provider>

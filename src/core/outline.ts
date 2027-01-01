@@ -109,7 +109,7 @@ export function depths(blocks: Block[]): number[] {
 }
 
 /** Index just past the last descendant of block `i`. */
-function subtreeEnd(depth: number[], i: number): number {
+export function subtreeEnd(depth: number[], i: number): number {
   let end = i + 1;
   while (end < depth.length && depth[end] > depth[i]) end++;
   return end;

@@ -17,6 +17,13 @@ const defaults = {
   "search/re-index": "mod+c mod+s",
   "window/close": "mod+w",
 
+  "editor/select-up": "shift+up",
+  "editor/select-down": "shift+down",
+  "editor/select-block-up": "alt+up",
+  "editor/select-block-down": "alt+down",
+  "editor/select-parent": "mod+a",
+  "editor/select-all-blocks": "mod+shift+a",
+  "editor/open-edit": "enter",
   "editor/new-block": "enter",
   "editor/new-line": "shift+enter",
   "editor/backspace": "backspace",

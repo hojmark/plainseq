@@ -813,3 +813,52 @@ test("one line, and a paste with Ctrl+Shift+V, are left to the editor", async ({
   await editor(page).dispatchEvent("keydown", { key: "V", ctrlKey: true, shiftKey: true });
   expect(await pasteText(page, "- x\n- y")).toBe(false);
 });
+
+/** The text of the selected blocks, by their first line. */
+const selected = (page: Page) => page.locator(".block.selected .content > p:first-child");
+const press = async (page: Page, ...keys: string[]) => {
+  for (const key of keys) await page.keyboard.press(key);
+};
+
+for (const delay of [0, 300]) {
+  test(`Ctrl+A climbs from the text to the block, its parent and everything with ${delay} ms writes`, async ({ page }) => {
+    await open(page, delay);
+    await block(page, "child").click();
+    await page.keyboard.type("!");
+    await press(page, "Control+a");
+    await expect(editor(page)).toBeFocused();
+    await press(page, "Control+a");
+    await expect(selected(page)).toHaveText(["child!"]);
+    await press(page, "Control+a");
+    await expect(selected(page)).toHaveText(["second", "child!"]);
+    await press(page, "Control+a");
+    await expect(page.locator(".block.selected")).toHaveCount(5);
+    await press(page, "Escape");
+    await expect(page.locator(".block.selected")).toHaveCount(0);
+    await saved(page, page1.replace("child", "child!"));
+  });
+}
+
+test("blocks are selected with Escape, the arrows and the mouse", async ({ page }) => {
+  await open(page);
+  await block(page, "first").click();
+  await press(page, "Escape");
+  await expect(selected(page)).toHaveText(["first"]);
+  await press(page, "Shift+ArrowDown");
+  await expect(selected(page)).toHaveText(["first", "second", "child"]);
+  await press(page, "Shift+ArrowUp", "ArrowDown", "Enter");
+  await expect(editor(page)).toHaveValue("second");
+  await press(page, "Shift+ArrowUp");
+  await expect(selected(page)).toHaveText(["second", "child"]);
+  await block(page, "last").click({ modifiers: ["Shift"] });
+  await expect(page.locator(".block.selected")).toHaveCount(4);
+  await block(page, "first").hover();
+  await page.mouse.down();
+  await block(page, "child").hover();
+  await page.mouse.up();
+  await expect(selected(page)).toHaveText(["first", "second", "child"]);
+  await expect(editor(page)).toHaveCount(0);
+  await page.locator("h1").click();
+  await expect(page.locator(".block.selected")).toHaveCount(0);
+  expect(await files(page)).toEqual(original);
+});
