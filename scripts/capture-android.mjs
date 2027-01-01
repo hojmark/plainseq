@@ -71,8 +71,16 @@ try {
 
   const folder = `plainseq-screenshot-${Date.now()}-${process.pid}`;
   const graph = `/sdcard/${folder}`;
-  shell(`mkdir -p ${graph}`);
-  adb("push", "sample-graphs/showcase/.", `${graph}/`);
+  // Shared storage can refuse writes for a while after the device reports that it has booted.
+  await until(
+    "shared storage",
+    () => {
+      shell(`rm -rf ${graph} && mkdir -p ${graph}`);
+      adb("push", "sample-graphs/showcase/.", `${graph}/`);
+      return true;
+    },
+    120_000,
+  );
   adb("install", "-r", apk);
   shell(`pm clear ${app}`);
   shell(`appops set --uid ${app} MANAGE_EXTERNAL_STORAGE allow`);
