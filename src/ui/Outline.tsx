@@ -3,8 +3,8 @@ import { isTauri } from "@tauri-apps/api/core";
 import {
   IconArrowDown,
   IconArrowUp,
-  IconChevronDown,
-  IconChevronRight,
+  IconCaretDownFilled,
+  IconCaretRightFilled,
   IconCopy,
   IconIndentDecrease,
   IconIndentIncrease,
@@ -682,20 +682,19 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
             style={{ "--depth": depth[i] } as React.CSSProperties}
             {...picked.mouse(i, editing?.index ?? null, selectBlocks)}
           >
-            <span className={`bullet${block.bullet ? " dot" : ""}${hasChildren(depth, i) && closed ? " collapsed" : ""}`}>
-              {hasChildren(depth, i) && (
-                <button
-                  className="fold"
-                  aria-label={closed ? "Expand" : "Collapse"}
-                  aria-expanded={!closed}
-                  // Keeps the focus, and with it the editor, where it is.
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => fold(i, !closed)}
-                >
-                  {closed ? <IconChevronRight /> : <IconChevronDown />}
-                </button>
-              )}
-            </span>
+            {hasChildren(depth, i) && (
+              <button
+                className="fold"
+                aria-label={closed ? "Expand" : "Collapse"}
+                aria-expanded={!closed}
+                // Keeps the focus, and with it the editor, where it is.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => fold(i, !closed)}
+              >
+                {closed ? <IconCaretRightFilled /> : <IconCaretDownFilled />}
+              </button>
+            )}
+            <span className={`bullet${block.bullet ? " dot" : ""}${hasChildren(depth, i) && closed ? " collapsed" : ""}`} />
             {editing?.index === i ? (
               <textarea
                 ref={textarea}

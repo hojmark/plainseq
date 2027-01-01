@@ -66,7 +66,7 @@ async function open(page: Page, delay = 0, title = "Test") {
     { files: original, delay },
   );
   await page.goto("/");
-  await page.locator(".sidebar").waitFor();
+  await page.locator(".bar").first().waitFor();
   await page.keyboard.press("Control+k");
   await page.keyboard.type(title);
   await page.keyboard.press("Enter");
@@ -306,7 +306,7 @@ test("an accent color changes the palette and is remembered", async ({ page }) =
   expect(await background()).not.toBe(classic);
   const chosen = await background();
   await page.reload();
-  await page.locator(".sidebar").waitFor();
+  await page.locator(".bar").first().waitFor();
   expect(await background()).toBe(chosen);
   await page.getByTitle("Settings").click();
   await page.getByRole("radio", { name: "Classic" }).click();
@@ -322,7 +322,7 @@ test("journal spacing is classic unless compact is chosen, and is remembered", a
   await page.getByLabel("Journal spacing").selectOption("compact");
   expect(await height()).toBeLessThan(250);
   await page.reload();
-  await page.locator(".sidebar").waitFor();
+  await page.locator(".bar").first().waitFor();
   expect(await height()).toBeLessThan(250);
 });
 
@@ -409,7 +409,7 @@ test("recent pages fill the height of the window", async ({ page }) => {
     localStorage.setItem("recent:/graph", JSON.stringify(Array.from({ length: 40 }, (_, i) => `Page ${i}`))),
   );
   await page.reload();
-  await page.locator(".sidebar").waitFor();
+  await page.locator(".bar").first().waitFor();
   await page.keyboard.press("Control+k");
 
   const dialog = page.getByRole("dialog", { name: "Search" });
@@ -979,5 +979,31 @@ test.describe("on a touch screen", () => {
     await expect(page.locator(".block.selected")).toHaveCount(0);
     await block(page, "last").tap();
     await expect(editor(page)).toHaveValue("last");
+  });
+});
+
+test("the collapse arrow only shows while hovering, left of the bullet", async ({ page }) => {
+  await open(page);
+  const arrow = page.getByRole("button", { name: "Collapse" });
+  await expect(arrow).toHaveCSS("opacity", "0");
+  await block(page, "second").hover();
+  await expect(arrow).toHaveCSS("opacity", "0.4");
+  await arrow.click();
+  await block(page, "last").hover();
+  await expect(page.getByRole("button", { name: "Expand" })).toHaveCSS("opacity", "0");
+});
+
+test.describe("on a phone", () => {
+  test.use({ userAgent: "Mozilla/5.0 (Linux; Android 16) Mobile", hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
+
+  test("the collapse arrow is always there, at the right of the row", async ({ page }) => {
+    await open(page);
+    const arrow = page.getByRole("button", { name: "Collapse" });
+    await expect(arrow).toHaveCSS("opacity", "0.2");
+    const text = (await block(page, "second").boundingBox())!;
+    expect((await arrow.boundingBox())!.x).toBeGreaterThanOrEqual(text.x + text.width - 1);
+    await arrow.tap();
+    await expect(block(page, "child")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Expand" }).locator("svg")).toHaveCSS("rotate", "180deg");
   });
 });
