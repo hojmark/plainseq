@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { extend, range, step, widen, type Span } from "../core/selection";
-import { outlineText, removeRange, type Doc } from "../core/outline";
+import { indentRange, outdentRange, outlineText, removeRange, type Doc } from "../core/outline";
 import { matches, type Overrides, type ShortcutId } from "./shortcuts";
 
 export interface Selection extends Span {
@@ -65,6 +65,16 @@ export function useSelection({ container, shortcuts, hidden, edit, write, remove
     if (selected && (await copy(selected)) && current.current === selected) await remove();
   };
 
+  const shift = async (back: boolean) => {
+    const selected = current.current;
+    if (!selected) return;
+    const { doc } = selected;
+    const next = (back ? outdentRange : indentRange)(doc, ...range(doc.blocks, selected));
+    if (next === doc) return;
+    select({ ...selected, doc: next });
+    if (!(await write(doc, next))) select(null);
+  };
+
   const onKeyDown = (e: React.KeyboardEvent) => {
     const selected = current.current;
     if (!selected || e.target !== container.current) return;
@@ -86,7 +96,8 @@ export function useSelection({ container, shortcuts, hidden, edit, write, remove
     else if (is("editor/open-edit")) {
       select(null);
       edit(doc, selected.head);
-    } else if (is("editor/delete-selection")) void remove();
+    } else if (is("editor/indent") || is("editor/outdent")) void shift(is("editor/outdent"));
+    else if (is("editor/delete-selection")) void remove();
     else if (is("editor/copy")) void copy(selected);
     else if (is("editor/cut")) void cut();
     else if (e.key === "Escape") select(null);
@@ -120,6 +131,7 @@ export function useSelection({ container, shortcuts, hidden, edit, write, remove
     select,
     onKeyDown,
     mouse,
+    shift: (back: boolean) => void shift(back),
     copy: () => current.current && void copy(current.current),
     cut: () => void cut(),
     remove: () => void remove(),

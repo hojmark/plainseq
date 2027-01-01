@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Graph } from "../src/core/graph";
 import { readConfig } from "../src/core/names";
-import { append, body, changeTask, depths, indent, outdent, parseDoc, paste, pastedBlocks, remove, removeLink, serialize, setBody, split, hasChildren, isCollapsed, setAllCollapsed, setCollapsed, type Doc, outlineText, removeRange, subtreeEnd } from "../src/core/outline";
+import { append, body, changeTask, depths, indent, outdent, parseDoc, paste, pastedBlocks, remove, removeLink, serialize, setBody, split, hasChildren, isCollapsed, setAllCollapsed, setCollapsed, type Doc, outlineText, removeRange, subtreeEnd, indentRange, outdentRange } from "../src/core/outline";
 import { MemoryStorage } from "../src/core/storage";
 import { fixtures } from "./fixtures";
 
@@ -67,6 +67,19 @@ describe.each(Object.entries(fixtures))("%s", (_, text) => {
     const original = replaced ? before(doc, i) + after(doc, i) : text;
     expect(out.replace(inserted, "").replace(/[\r\n]+$/, "")).toBe(original.replace(/[\r\n]+$/, ""));
     expect(result.doc.blocks.length).toBe(doc.blocks.length + (replaced ? 1 : 2));
+  });
+
+  it.each(each)("indenting and outdenting from block %i to the end of its sibling keeps the text", (i) => {
+    const open = setAllCollapsed(doc, false);
+    const opened = serialize(open);
+    const end = subtreeEnd(depth, Math.min(subtreeEnd(depth, i), doc.blocks.length - 1));
+    for (const operation of [indentRange, outdentRange]) {
+      const next = operation(open, i, end);
+      expect(content(serialize(next))).toEqual(content(opened));
+      expect(next.blocks.length).toBe(doc.blocks.length);
+      expect(before(next, i)).toBe(before(open, i));
+      expect(raws(next).slice(end)).toEqual(raws(open).slice(end));
+    }
   });
 
   it.each(each)("deleting block %i with its children removes exactly their lines", (i) => {

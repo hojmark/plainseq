@@ -904,3 +904,15 @@ test.describe("with the clipboard", () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("- first");
   });
 });
+
+for (const delay of [0, 300]) {
+  test(`Tab and Shift+Tab move the selected blocks together with ${delay} ms writes`, async ({ page }) => {
+    await open(page, delay);
+    await block(page, "second").click();
+    await press(page, "Escape", "Shift+ArrowDown", "Tab");
+    const indented = page1.replace("- second\n\t- child\n- ```\n  code\n  ```\n", "\t- second\n\t\t- child\n\t- ```\n\t  code\n\t  ```\n");
+    await saved(page, indented);
+    await press(page, "Shift+Tab");
+    await saved(page, page1);
+  });
+}

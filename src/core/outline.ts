@@ -400,15 +400,18 @@ export function remove(doc: Doc, i: number): Doc {
   return rebuild(doc.preamble, doc.blocks.filter((_, n) => n !== i));
 }
 
-function reindent(doc: Doc, i: number, end: number, indent: string): Doc {
-  const old = doc.blocks[i].indent;
-  const blocks = doc.blocks.map((block, n) => {
+/** Gives blocks `[i, end)`, a block and its children, the indentation of `indent` instead of its own. */
+function shifted(blocks: Block[], i: number, end: number, indent: string): Block[] {
+  const old = blocks[i].indent;
+  return blocks.map((block, n) => {
     if (n < i || n >= end) return block;
     const raw = block.raw.replace(/^.*$/gm, (line) => (line.startsWith(old) && line.trim() ? indent + line.slice(old.length) : line));
     return withRaw(block, raw);
   });
-  return rebuild(doc.preamble, blocks);
 }
+
+const reindent = (doc: Doc, i: number, end: number, indent: string): Doc =>
+  rebuild(doc.preamble, shifted(doc.blocks, i, end, indent));
 
 export function indent(doc: Doc, i: number): Doc {
   const depth = depths(doc.blocks);
@@ -430,4 +433,45 @@ export function outdent(doc: Doc, i: number): Doc {
   const next = reindent(doc, i, end, doc.blocks[parent].indent);
   // Blocks that became its children by this must stay visible.
   return subtreeEnd(depths(next.blocks), i) > end ? setCollapsed(next, i, false) : next;
+}
+
+/** The blocks in `[from, end)` that are not inside another one there. */
+function topLevel(depth: number[], from: number, end: number): number[] {
+  const out: number[] = [];
+  for (let i = from; i < end; i = subtreeEnd(depth, i)) out.push(i);
+  return out;
+}
+
+/** Tab on a selection. Nothing happens unless every block has one above it to go into. */
+export function indentRange(doc: Doc, from: number, end: number): Doc {
+  const depth = depths(doc.blocks);
+  const tops = topLevel(depth, from, end);
+  const parents = new Set<number>();
+  let blocks = doc.blocks;
+  for (const i of tops) {
+    let sibling = i - 1;
+    while (sibling >= 0 && (depth[sibling] > depth[i] || tops.includes(sibling))) sibling--;
+    if (sibling < 0 || depth[sibling] !== depth[i]) return doc;
+    parents.add(sibling);
+    const child = hasChildren(depth, sibling) ? doc.blocks[sibling + 1].indent : doc.blocks[sibling].indent + "\t";
+    blocks = shifted(blocks, i, subtreeEnd(depth, i), child);
+  }
+  const next = rebuild(doc.preamble, blocks);
+  if (next.blocks.length !== doc.blocks.length) return doc;
+  return [...parents].reduce((d, i) => setCollapsed(d, i, false), next);
+}
+
+/** Shift+Tab on a selection. Nothing happens if a block is at the top already. */
+export function outdentRange(doc: Doc, from: number, end: number): Doc {
+  const depth = depths(doc.blocks);
+  const tops = topLevel(depth, from, end);
+  if (tops.some((i) => depth[i] === 0)) return doc;
+  let blocks = doc.blocks;
+  for (const i of tops) {
+    blocks = shifted(blocks, i, subtreeEnd(depth, i), doc.blocks[ancestors(doc.blocks, i)[0]].indent);
+  }
+  const next = rebuild(doc.preamble, blocks);
+  if (next.blocks.length !== doc.blocks.length) return doc;
+  const last = tops[tops.length - 1];
+  return subtreeEnd(depths(next.blocks), last) > subtreeEnd(depth, last) ? setCollapsed(next, last, false) : next;
 }
