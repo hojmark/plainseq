@@ -108,6 +108,8 @@ button.nav {
 .nav.heading { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; opacity: 0.5; }
 button.nav.heading { padding-block: 4px; font-size: 0.6875rem; }
 .nav.heading span { flex: 1; }
+.nav-section { padding-block: 4px; }
+.nav-section > .heading + .entry { margin-top: 4px; }
 .nav.entry { gap: 4px; padding-block: 4px; padding-left: 2rem; font-weight: 400; opacity: 0.8; }
 .page-icon { display: flex; flex: none; justify-content: center; width: 20px; }
 .page-icon svg { opacity: 0.7; }

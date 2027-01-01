@@ -56,7 +56,7 @@ function Section(props: { id: string; title: string; icon: ReactNode; pages: Pag
     setExpanded(!expanded);
   };
   return (
-    <div>
+    <div className="nav-section">
       <button className="nav heading" onClick={toggle} aria-expanded={expanded}>
         {props.icon}
         <span>{props.title}</span>
