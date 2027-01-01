@@ -55,7 +55,7 @@ main() {
   local version="${1:-}"
   local data="${XDG_DATA_HOME:-$HOME/.local/share}"
   local bin="$HOME/.local/bin/plainseq"
-  local binary icon
+  local binary icons size
 
   [[ "$(uname -sm)" == "Linux x86_64" ]] || fail "only Linux x86_64 is supported"
 
@@ -68,7 +68,7 @@ main() {
     local root
     root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
     binary="$root/src-tauri/target/release/plainseq"
-    icon="$root/src-tauri/icons/128x128@2x.png"
+    icons="$root/src-tauri/icons"
     [[ -x "$binary" ]] || fail "no build found, run: npm run tauri build -- --no-bundle"
   else
     require curl tar gzip sha256sum
@@ -86,15 +86,22 @@ main() {
     tar -xzf "$tmp/$archive" -C "$tmp" plainseq
 
     binary="$tmp/plainseq"
-    icon="$tmp/plainseq.png"
-    curl -fsSL -o "$icon" "https://raw.githubusercontent.com/$REPO/$version/src-tauri/icons/128x128@2x.png" ||
-      fail "could not download the icon"
+    icons="$tmp"
+    local raw="https://raw.githubusercontent.com/$REPO/$version/src-tauri/icons"
+    curl -fsSL -o "$icons/128x128@2x.png" "$raw/128x128@2x.png" || fail "could not download the icon"
+    # Older releases have no icon drawn for small sizes.
+    if curl -fsSL -o "$tmp/16x16.png" "$raw/16x16.png" 2>/dev/null; then
+      curl -fsSL -o "$tmp/32x32.png" "$raw/32x32.png" || fail "could not download the icon"
+    fi
   fi
 
   check_libraries "$binary"
 
   install -Dm755 "$binary" "$bin"
-  install -Dm644 "$icon" "$data/icons/hicolor/256x256/apps/plainseq.png"
+  install -Dm644 "$icons/128x128@2x.png" "$data/icons/hicolor/256x256/apps/plainseq.png"
+  for size in 16x16 32x32; do
+    [[ ! -f "$icons/$size.png" ]] || install -Dm644 "$icons/$size.png" "$data/icons/hicolor/$size/apps/plainseq.png"
+  done
   # An existing icon cache hides new icons unless it is older than this directory.
   touch "$data/icons/hicolor"
   mkdir -p "$data/applications"
