@@ -143,6 +143,22 @@ describe("graph", () => {
     expect(graph.search("met").blocks).toHaveLength(1);
   });
 
+  it("ranks pages, matching letters in order, and finds blocks by all words", async () => {
+    const graph = new Graph(new MemoryStorage({
+      "pages/opdragelse.md": "- a\n",
+      "pages/Page.md": "title:: Page\n\n- soil for the raised bed\n- bed\n",
+      "pages/Pages to read.md": "- b\n",
+      "pages/My page.md": "- c\n",
+      "pages/Garden.md": "- d\n",
+    }));
+    await graph.refresh();
+    expect(graph.search("page").pages.map((p) => p.title)).toEqual(["Page", "Pages to read", "My page", "opdragelse"]);
+    expect(graph.search("read pages").pages.map((p) => p.title)).toEqual(["Pages to read"]);
+    expect(graph.search("BED soil").blocks.map((b) => [b.page.title, b.index])).toEqual([["Page", 0]]);
+    expect(graph.search("title").blocks.map((b) => b.index)).toEqual([null]);
+    expect(graph.search("  ")).toEqual({ pages: [], blocks: [] });
+  });
+
   it("creates files for new pages and journals", async () => {
     const storage = new MemoryStorage(files);
     const graph = new Graph(storage);

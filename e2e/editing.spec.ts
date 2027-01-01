@@ -342,3 +342,73 @@ test("settings show the licenses of third parties", async ({ page }) => {
   await expect(notices).toContainText("SIL OPEN FONT LICENSE");
   await expect(notices).toContainText("tauri 2.");
 });
+
+test("search groups results, shows more of them and jumps to a block", async ({ page }) => {
+  await open(page);
+  const lines = Array.from({ length: 60 }, (_, i) => `- line ${i}\n`).join("");
+  await page.evaluate((text) => ((window as any).state.files["pages/Long.md"] = text), lines);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("line");
+
+  const dialog = page.getByRole("dialog", { name: "Search" });
+  await expect(dialog.getByRole("heading")).toHaveText(["Create", "Blocks"]);
+  await expect(dialog.locator(".row")).toHaveCount(6);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Control+ArrowDown");
+  await expect(dialog.locator(".row")).toHaveCount(61);
+  await page.keyboard.press("Control+ArrowUp");
+  await expect(dialog.locator(".row")).toHaveCount(6);
+  await dialog.getByRole("button", { name: "Show more" }).click();
+  await expect(dialog.locator("input")).toBeFocused();
+
+  await page.keyboard.type(" 45");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("h1.title")).toHaveText("Long");
+  const target = page.locator(".block", { hasText: "line 45" });
+  await expect(target).toBeInViewport();
+  const fading = () => target.evaluate((element) => element.getAnimations().length);
+  expect(await fading()).toBe(1);
+  await expect.poll(fading).toBe(0);
+});
+
+test("an empty search lists the pages opened last", async ({ page }) => {
+  await open(page);
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog", { name: "Search" });
+  await expect(dialog.getByRole("heading")).toHaveText(["Recent"]);
+  await expect(dialog.locator(".row")).toHaveText(["Test"]);
+});
+
+test("recent pages fill the height of the window", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 600 });
+  await open(page);
+  await page.evaluate(() =>
+    localStorage.setItem("recent:/graph", JSON.stringify(Array.from({ length: 40 }, (_, i) => `Page ${i}`))),
+  );
+  await page.reload();
+  await page.locator(".sidebar").waitFor();
+  await page.keyboard.press("Control+k");
+
+  const dialog = page.getByRole("dialog", { name: "Search" });
+  const results = dialog.locator(".results");
+  const overflow = () => results.evaluate((element) => element.scrollHeight - element.clientHeight);
+  await expect.poll(overflow).toBeLessThanOrEqual(0);
+  const small = await dialog.locator(".row").count();
+  expect(small).toBeGreaterThan(5);
+  const box = (await dialog.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(540);
+
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await expect.poll(() => dialog.locator(".row").count()).toBeGreaterThan(small);
+  await expect.poll(overflow).toBeLessThanOrEqual(0);
+});
+
+test("search offers to create a page that does not exist", async ({ page }) => {
+  await open(page);
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("Brand new");
+  await page.getByRole("button", { name: /Create page/ }).click();
+  await expect(page.locator("h1.title")).toHaveText("Brand new");
+});

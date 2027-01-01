@@ -162,7 +162,7 @@ export function App() {
   );
 }
 
-type View = { type: "journals" } | { type: "page"; title: string };
+type View = { type: "journals" } | { type: "page"; title: string; focus?: { block: number } };
 
 interface GraphViewProps {
   graph: Graph;
@@ -213,12 +213,12 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
     window.scrollTo(0, 0);
   };
   const journalView = () => go({ type: "journals" });
-  const openPage = (title: string) => {
+  const openPage = (title: string, block?: number) => {
     const page = graph.page(title);
-    const next = [page.title, ...recent.filter((t) => t !== page.title)].slice(0, 15);
+    const next = [page.title, ...recent.filter((t) => t !== page.title)].slice(0, 50);
     localStorage.setItem(recentKey, JSON.stringify(next));
     setRecent(next);
-    go({ type: "page", title: page.title });
+    go({ type: "page", title: page.title, focus: block === undefined ? undefined : { block } });
   };
 
   useEffect(() => {
@@ -267,8 +267,8 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
   const today = toDay(new Date());
   const journals = [graph.journal(today), ...graph.journals().filter((p) => p.day! < today)];
 
-  const outline = (page: Page) => (
-    <Outline key={page.title} graph={graph} title={page.title} open={openPage} saved={rerender} failed={failed} />
+  const outline = (page: Page, focus?: { block: number }) => (
+    <Outline key={page.title} graph={graph} title={page.title} open={openPage} saved={rerender} failed={failed} focus={focus} />
   );
 
   // Titles as the pages spell them; favorites in the config are often lower case.
@@ -295,7 +295,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
           root={folder}
           actions={actions}
           favorites={graph.config.favorites.map(link)}
-          recent={recent.map(link)}
+          recent={recent.slice(0, 15).map(link)}
           toggle={toggleSidebar}
           search={() => setDialog("search")}
           journals={journalView}
@@ -339,13 +339,13 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
           ) : (
             <>
               <h1 className="title">{view.title}</h1>
-              {outline(graph.page(view.title))}
+              {outline(graph.page(view.title), view.focus)}
               <Backlinks graph={graph} title={view.title} open={openPage} />
             </>
           )}
         </main>
       </div>
-      {dialog === "search" && <Search graph={graph} open={openPage} close={closeDialog} />}
+      {dialog === "search" && <Search graph={graph} recent={recent} open={openPage} close={closeDialog} />}
       {dialog === "settings" && (
         <Settings
           theme={theme}

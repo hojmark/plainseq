@@ -17,6 +17,32 @@ interface File {
 
 export const key = (title: string) => title.normalize("NFC").toLowerCase();
 
+export interface BlockMatch {
+  page: Page;
+  text: string;
+  /** Position in the page's blocks, or null for the text above the first one. */
+  index: number | null;
+}
+
+/** How well a title matches, lower being better, or null if it does not. Both are `key`s. */
+function rank(title: string, needle: string, words: string[]): number | null {
+  if (title === needle) return 0;
+  if (title.startsWith(needle)) return 1;
+  if (title.includes(needle)) return 2;
+  if (words.every((word) => title.includes(word))) return 3;
+  // Fuzzy: the letters in order, ranked by how far apart they are.
+  let first = -1;
+  let at = -1;
+  const letters = [...words.join("")];
+  for (const letter of letters) {
+    at = title.indexOf(letter, at + 1);
+    if (at < 0) return null;
+    if (first < 0) first = at;
+  }
+  const gaps = at - first + 1 - letters.length;
+  return 4 + gaps / (gaps + 1);
+}
+
 /** Parses files away from the main thread. A missing or null result is parsed here instead. */
 export interface Parser {
   parse(texts: string[]): Promise<(Doc | null)[]>;
@@ -236,17 +262,26 @@ export class Graph {
     );
   }
 
-  search(query: string, limit = 30) {
+  search(query: string): { pages: Page[]; blocks: BlockMatch[] } {
     const needle = key(query.trim());
-    if (!needle) return { pages: [] as Page[], blocks: [] as { page: Page; text: string }[] };
-    const pages = this.sorted().filter((p) => key(p.title).includes(needle)).slice(0, limit);
-    const blocks: { page: Page; text: string }[] = [];
-    for (const page of this.sorted()) {
+    if (!needle) return { pages: [], blocks: [] };
+    const words = needle.split(/\s+/);
+    const sorted = this.sorted();
+    const pages = sorted
+      .flatMap((page) => {
+        const score = rank(key(page.title), needle, words);
+        return score === null ? [] : [{ page, score }];
+      })
+      .sort((a, b) => a.score - b.score)
+      .map(({ page }) => page);
+    const blocks: BlockMatch[] = [];
+    for (const page of sorted) {
       if (!page.path) continue;
       const doc = this.doc(page);
-      for (const text of [doc.preamble, ...doc.blocks.map(body)]) {
-        if (blocks.length < limit && key(text).includes(needle)) blocks.push({ page, text });
-      }
+      [doc.preamble, ...doc.blocks.map(body)].forEach((text, i) => {
+        const haystack = key(text);
+        if (words.every((word) => haystack.includes(word))) blocks.push({ page, text, index: i ? i - 1 : null });
+      });
     }
     return { pages, blocks };
   }

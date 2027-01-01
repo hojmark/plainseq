@@ -29,15 +29,30 @@ interface Props {
   open: (title: string) => void;
   saved: () => void;
   failed: (message: string) => void;
+  /** A block to scroll to and highlight briefly. A new object asks again. */
+  focus?: { block: number };
 }
 
-export function Outline({ graph, title, open, saved, failed }: Props) {
+export function Outline({ graph, title, open, saved, failed, focus }: Props) {
   const doc = graph.doc(graph.page(title));
   const depth = depths(doc.blocks);
   const [editing, setEditing] = useState<Editing | null>(null);
   const current = useRef(editing);
   current.current = editing;
   const textarea = useRef<HTMLTextAreaElement>(null);
+
+  const outline = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const block = focus && outline.current?.querySelectorAll(".block")[focus.block];
+    if (!block) return;
+    block.scrollIntoView({ block: "center" });
+    const fade = block.animate(
+      [{ backgroundColor: "transparent" }, { backgroundColor: "var(--highlight)", offset: 0.08 }, { backgroundColor: "transparent" }],
+      { duration: 2000, easing: "ease-out" },
+    );
+    return () => fade.cancel();
+  }, [focus]);
 
   const change = (next: Editing | null) => {
     const previous = current.current;
@@ -261,7 +276,7 @@ export function Outline({ graph, title, open, saved, failed }: Props) {
   };
 
   return (
-    <div className="outline">
+    <div ref={outline} className="outline">
       {doc.preamble.trim() && (
         <div className="preamble">
           <Markdown text={doc.preamble} open={open} />

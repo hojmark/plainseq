@@ -1,32 +1,123 @@
-import { useEffect, useRef, useState } from "react";
+import { IconFile, IconFilePlus, IconHistory, IconPointFilled } from "@tabler/icons-react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { key, type Graph } from "../core/graph";
 
-export function Search({ graph, open, close }: { graph: Graph; open: (title: string) => void; close: () => void }) {
+type Group = "Recent" | "Pages" | "Create" | "Blocks";
+
+interface Row {
+  group: Group;
+  title: string;
+  label: string;
+  context?: string;
+  block?: number;
+}
+
+const collapsed = 5;
+/** A common letter can match thousands of blocks, too many to draw. */
+const expandedMax = 100;
+
+const icons = { Recent: IconHistory, Pages: IconFile, Create: IconFilePlus, Blocks: IconPointFilled };
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function highlight(text: string, words: string[]) {
+  if (!words.length) return text;
+  // With a capture group, the matches are at the odd positions.
+  const parts = text.split(new RegExp(`(${words.map(escape).join("|")})`, "gi"));
+  return parts.map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part));
+}
+
+/** A single line of the text, starting shortly before the first match. */
+function snippet(text: string, words: string[]) {
+  const line = text.normalize("NFC").replace(/\s+/g, " ").trim();
+  const found = words.map((word) => line.toLowerCase().indexOf(word)).filter((at) => at >= 0);
+  const start = found.length ? Math.max(Math.min(...found) - 40, 0) : 0;
+  return (start ? "…" : "") + line.slice(start, start + 200);
+}
+
+interface Props {
+  graph: Graph;
+  /** Titles of the pages opened last, listed while nothing is typed. */
+  recent: string[];
+  open: (title: string, block?: number) => void;
+  close: () => void;
+}
+
+export function Search({ graph, recent, open, close }: Props) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
+  const [expanded, setExpanded] = useState<Partial<Record<Group, boolean>>>({});
   const list = useRef<HTMLDivElement>(null);
+  /** How many recent pages fit in the window. Null until measured, with all of them drawn. */
+  const [fit, setFit] = useState<number | null>(null);
 
   const text = query.trim();
+  const words = key(text).split(/\s+/).filter(Boolean);
   const found = graph.search(text);
-  const results = [
-    ...found.pages.map((page) => ({ title: page.title, label: page.title, context: "" })),
+  const totals = { Recent: text ? 0 : recent.length, Pages: found.pages.length, Create: 0, Blocks: found.blocks.length };
+  const limit = (group: Group) => (group === "Recent" ? (fit ?? totals.Recent) : collapsed);
+  const shown = (group: Group, all = !!expanded[group]) => Math.min(totals[group], all ? expandedMax : limit(group));
+  const rows: Row[] = [
+    ...recent.slice(0, shown("Recent")).map((name) => {
+      const { title } = graph.page(name);
+      return { group: "Recent" as const, title, label: title };
+    }),
+    ...found.pages.slice(0, shown("Pages")).map(({ title }) => ({ group: "Pages" as const, title, label: title })),
     ...(text && !found.pages.some((p) => key(p.title) === key(text))
-      ? [{ title: text, label: `Create page “${text}”`, context: "" }]
+      ? [{ group: "Create" as const, title: text, label: "Create page" }]
       : []),
-    ...found.blocks.map(({ page, text }) => ({ title: page.title, label: text.slice(0, 200), context: page.title })),
+    ...found.blocks.slice(0, shown("Blocks")).map(({ page, text, index }) => ({
+      group: "Blocks" as const,
+      title: page.title,
+      label: snippet(text, words),
+      context: page.title,
+      block: index ?? undefined,
+    })),
   ];
 
+  useLayoutEffect(() => {
+    if (fit !== null || text || !list.current) return;
+    const bottom = list.current.getBoundingClientRect().bottom;
+    const rows = [...list.current.querySelectorAll(".row")];
+    setFit(Math.max(rows.filter((row) => row.getBoundingClientRect().bottom <= bottom).length, 1));
+  }, [fit, text]);
+
   useEffect(() => {
-    list.current?.children[selected]?.scrollIntoView({ block: "nearest" });
+    const measure = () => {
+      setFit(null);
+      setSelected(0);
+      setExpanded({});
+    };
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+
+  useEffect(() => {
+    list.current?.querySelector(".selected")?.scrollIntoView({ block: "nearest" });
   }, [selected]);
+
+  /** Shows more or fewer of a group, keeping the selection on the same row if it is still there. */
+  const expand = (group: Group, all: boolean) => {
+    const start = rows.findIndex((row) => row.group === group);
+    const before = shown(group);
+    const after = shown(group, all);
+    if (selected >= start + before) setSelected(selected + after - before);
+    else if (selected >= start + after) setSelected(start + after - 1);
+    setExpanded({ ...expanded, [group]: all });
+  };
+
+  const choose = (row: Row) => open(row.title, row.block);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") close();
-    else if (e.key === "Enter" && results[selected]) open(results[selected].title);
+    else if (e.key === "Enter" && rows[selected]) choose(rows[selected]);
     else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      const step = e.key === "ArrowDown" ? 1 : -1;
-      setSelected((selected + step + results.length) % (results.length || 1));
+      const down = e.key === "ArrowDown";
+      if (e.ctrlKey || e.metaKey) {
+        const group = rows[selected]?.group;
+        if (group && totals[group] > limit(group)) expand(group, down);
+      } else setSelected((selected + (down ? 1 : -1) + rows.length) % (rows.length || 1));
     }
   };
 
@@ -40,17 +131,52 @@ export function Search({ graph, open, close }: { graph: Graph; open: (title: str
           onChange={(e) => {
             setQuery(e.target.value);
             setSelected(0);
+            setExpanded({});
           }}
           onKeyDown={onKeyDown}
         />
-        <div ref={list} className="results">
-          {results.map((result, i) => (
-            <button key={i} className={i === selected ? "selected" : ""} onClick={() => open(result.title)}>
-              {result.context && <small>{result.context}</small>}
-              {result.label}
-            </button>
-          ))}
-        </div>
+        {rows.length > 0 && (
+          <div ref={list} className="results">
+            {rows.map((row, i) => {
+              const Icon = icons[row.group];
+              return (
+                <Fragment key={i}>
+                  {row.group !== rows[i - 1]?.group && (
+                    <div className="group">
+                      <h2>{row.group}</h2>
+                      {totals[row.group] > 0 && <span>{totals[row.group]}</span>}
+                      <span className="spacer" />
+                      {totals[row.group] > limit(row.group) && (
+                        // Keeps the focus, and with it the keyboard, in the input.
+                        <button
+                          className="more"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => expand(row.group, !expanded[row.group])}
+                        >
+                          {expanded[row.group] ? "Show less" : "Show more"}
+                          <kbd>Ctrl {expanded[row.group] ? "↑" : "↓"}</kbd>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  <button className={i === selected ? "row selected" : "row"} onClick={() => choose(row)}>
+                    <Icon size={18} />
+                    <span>
+                      {row.context && <small>{row.context}</small>}
+                      {row.group === "Create" ? (
+                        <>
+                          {row.label} <small className="hint">— Create page called “{row.title}”</small>
+                        </>
+                      ) : (
+                        highlight(row.label, words)
+                      )}
+                    </span>
+                  </button>
+                </Fragment>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
