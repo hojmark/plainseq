@@ -1,6 +1,7 @@
 import { IconFile, IconFilePlus, IconHistory, IconPointFilled } from "@tabler/icons-react";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { key, type Graph } from "../core/graph";
+import { label, matches, type ShortcutId } from "./shortcuts";
 
 type Group = "Recent" | "Pages" | "Create" | "Blocks";
 
@@ -108,16 +109,23 @@ export function Search({ graph, recent, open, close }: Props) {
 
   const choose = (row: Row) => open(row.title, row.block);
 
+  const { shortcuts } = graph.config;
+
   const onKeyDown = (e: React.KeyboardEvent) => {
+    const is = (id: ShortcutId) => matches(e, id, shortcuts);
+    const more = is("search/show-more");
     if (e.key === "Escape") close();
-    else if (e.key === "Enter" && rows[selected]) choose(rows[selected]);
-    else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    else if (is("auto-complete/complete")) {
       e.preventDefault();
-      const down = e.key === "ArrowDown";
-      if (e.ctrlKey || e.metaKey) {
-        const group = rows[selected]?.group;
-        if (group && totals[group] > limit(group)) expand(group, down);
-      } else setSelected((selected + (down ? 1 : -1) + rows.length) % (rows.length || 1));
+      if (rows[selected]) choose(rows[selected]);
+    } else if (more || is("search/show-less")) {
+      e.preventDefault();
+      const group = rows[selected]?.group;
+      if (group && totals[group] > limit(group)) expand(group, more);
+    } else if (is("auto-complete/next") || is("auto-complete/prev")) {
+      e.preventDefault();
+      const by = is("auto-complete/next") ? 1 : -1;
+      setSelected((selected + by + rows.length) % (rows.length || 1));
     }
   };
 
@@ -154,7 +162,9 @@ export function Search({ graph, recent, open, close }: Props) {
                           onClick={() => expand(row.group, !expanded[row.group])}
                         >
                           {expanded[row.group] ? "Show less" : "Show more"}
-                          <kbd>Ctrl {expanded[row.group] ? "↑" : "↓"}</kbd>
+                          <kbd>
+                            {label(expanded[row.group] ? "search/show-less" : "search/show-more", shortcuts).replaceAll("+", " ")}
+                          </kbd>
                         </button>
                       )}
                     </div>

@@ -49,6 +49,15 @@ header.bar { background: var(--bg); }
 button.icon { display: flex; padding: 0.3rem; border: 0; background: none; opacity: 0.7; }
 button.icon:hover { opacity: 1; background: var(--bg-3); }
 
+/* The shortcut of a button, shown on hover. */
+@media (hover: hover) {
+  [data-keys] { position: relative; }
+  [data-keys]:hover::after { content: attr(data-keys); position: absolute; z-index: 3; padding: 2px 8px; background: var(--bg); color: var(--title); border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 4px 10px #0004; font-size: 0.8rem; line-height: 20px; white-space: nowrap; pointer-events: none; }
+  [data-side="bottom"]:hover::after { top: calc(100% + 4px); left: 0; }
+  [data-side="right"]:hover::after { left: calc(100% + 4px); }
+  [data-side="left"]:hover::after { right: calc(100% + 4px); }
+}
+
 .sidebar {
   position: sticky;
   top: 0;
@@ -193,6 +202,8 @@ kbd { font: inherit; opacity: 0.6; }
 .settings h2 { margin: 0; color: var(--title); }
 .settings label, .settings .row { display: flex; align-items: center; gap: 1rem; }
 .settings label > span:first-child, .settings .row > span:first-child { flex: none; width: 8rem; }
+.settings .keys { margin-left: auto; white-space: nowrap; }
+@media (hover: none) { .settings .keys { display: none; } }
 .swatches { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .swatches button { width: 1.5rem; height: 1.5rem; padding: 0; border: 0; border-radius: 50%; }
 .swatches button[aria-checked="true"] { outline: 3px solid var(--title); outline-offset: 2px; }

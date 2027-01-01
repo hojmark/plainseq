@@ -37,7 +37,6 @@ These are missing features that also hide text. The file is unchanged, and the t
 - Autocomplete for `((block))` references
 - Autocomplete for properties, templates and emoji
 - Automatic pairing of brackets, quotes and formatting characters
-- Shortcuts for bold, italic, highlight, strikethrough and links
 - Formatting toolbar for selected text
 - Turning a pasted URL on selected text into a link
 - Converting pasted HTML to Markdown
@@ -154,8 +153,9 @@ These are missing features that also hide text. The file is unchanged, and the t
 
 ## Settings and customization
 
-- Custom keyboard shortcuts
-- Vim-like navigation and most other keyboard shortcuts
+- Editing keyboard shortcuts in the app, and shortcuts from Logseq's global `config.edn` (the graph's
+  `:shortcuts` are read)
+- Vim-like navigation
 - Many `config.edn` options, such as `:default-home`, `:hidden`, `:default-templates` and `:macros`
 - Choosing the date format, preferred workflow and other graph settings in the app
 - Custom fonts and wide mode

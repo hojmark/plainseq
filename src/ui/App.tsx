@@ -2,7 +2,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as pickFolder } from "@tauri-apps/plugin-dialog";
 import { IconDots, IconHome, IconMenu2, IconSearch } from "@tabler/icons-react";
-import { useCallback, useEffect, useReducer, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { Graph, type Page } from "../core/graph";
 import { toDay } from "../core/names";
 import { MemoryStorage } from "../core/storage";
@@ -16,6 +16,7 @@ import { Outline } from "./Outline";
 import { parsePool } from "./parsePool";
 import { Search } from "./Search";
 import { Settings, type Spacing, type Theme } from "./Settings";
+import { label, sequenceReader, type ShortcutId } from "./shortcuts";
 import { Sidebar } from "./Sidebar";
 import { useDailyCheck } from "./update";
 import { UpdateNotice } from "./Updates";
@@ -221,21 +222,6 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
     go({ type: "page", title: page.title, focus: block === undefined ? undefined : { block } });
   };
 
-  useEffect(() => {
-    let prefix = 0;
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setDialog((d) => (d === "search" ? null : "search"));
-      } else if (!typing(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        if (e.key === "l" && Date.now() - prefix < 1000) toggleSidebar();
-        prefix = e.key === "t" ? Date.now() : 0;
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [toggleSidebar]);
-
   const check = useCallback(
     () => void graph.refresh().then((changed) => changed && rerender(), (e) => failed(String(e))),
     [graph, failed],
@@ -277,6 +263,46 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
     return { title, icon: graph.icon(title) };
   };
 
+  const { shortcuts } = graph.config;
+
+  const global: Partial<Record<ShortcutId, () => void>> = {
+    "go/search": () => setDialog((d) => (d === "search" ? null : "search")),
+    "go/home": journalView,
+    "go/journals": journalView,
+    "ui/toggle-left-sidebar": toggleSidebar,
+    "ui/toggle-settings": () => setDialog((d) => (d === "settings" ? null : "settings")),
+    "ui/toggle-theme": () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"),
+    // The colors are picked in the settings.
+    "ui/accent-colors-picker": () => setDialog("settings"),
+    "ui/accent-color-reset": () => setAccent("logseq"),
+    "search/re-index": () => {
+      // Leaving the editor saves it, which has to finish before the files are read again.
+      (document.activeElement as HTMLElement | null)?.blur();
+      void graph.settled().then(reindex);
+    },
+    ...(add && {
+      "go/all-graphs": () => setDialog("graphs"),
+      "graph/open": () => setDialog("graphs"),
+    }),
+    ...(isTauri() && !isAndroid() && { "window/close": () => void getCurrentWindow().close() }),
+  };
+
+  const [read] = useState(sequenceReader);
+  const onKey = useRef((_: KeyboardEvent) => {});
+  onKey.current = (e) => {
+    // Already used by the editor or a dialog.
+    if (e.defaultPrevented || e.repeat || e.isComposing) return;
+    const id = read(e, Object.keys(global) as ShortcutId[], shortcuts, typing(e.target));
+    if (!id) return;
+    e.preventDefault();
+    global[id]!();
+  };
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => onKey.current(e);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
+
   const actions = {
     switchTo,
     add,
@@ -293,6 +319,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
       {sidebar && (
         <Sidebar
           root={folder}
+          shortcuts={shortcuts}
           actions={actions}
           favorites={graph.config.favorites.map(link)}
           recent={recent.slice(0, 15).map(link)}
@@ -307,16 +334,16 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
         <header className="bar">
           {!sidebar && (
             <>
-              <button className="icon" onClick={toggleSidebar} title="Toggle left sidebar (t l)">
+              <button className="icon" onClick={toggleSidebar} aria-label="Toggle left sidebar" data-keys={label("ui/toggle-left-sidebar", shortcuts) || undefined} data-side="bottom">
                 <IconMenu2 />
               </button>
-              <button className="icon" onClick={() => setDialog("search")} title="Search (Ctrl+K)">
+              <button className="icon" onClick={() => setDialog("search")} aria-label="Search" data-keys={label("go/search", shortcuts) || undefined} data-side="right">
                 <IconSearch />
               </button>
             </>
           )}
           <span className="spacer" />
-          <button className="icon" onClick={journalView} title="Home">
+          <button className="icon" onClick={journalView} aria-label="Home" data-keys={label("go/home", shortcuts) || undefined} data-side="left">
             <IconHome />
           </button>
           <button className="icon" onClick={() => setDialog("settings")} title="Settings">
@@ -348,6 +375,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
       {dialog === "search" && <Search graph={graph} recent={recent} open={openPage} close={closeDialog} />}
       {dialog === "settings" && (
         <Settings
+          shortcuts={shortcuts}
           theme={theme}
           setTheme={setTheme}
           accent={accent}

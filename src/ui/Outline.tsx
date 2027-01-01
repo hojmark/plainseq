@@ -1,11 +1,32 @@
+import { isTauri } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import * as editor from "../core/editing";
 import { hasFence, indentCode, inFence } from "../core/fence";
 import type { Graph } from "../core/graph";
 import { append, body, changeTask, depths, indent, outdent, remove, setBody, split, type Doc } from "../core/outline";
 import { ConflictError } from "../core/storage";
 import { cycleMarker, follow, markerOf, splice, trackTime, type Splice, type TaskChange } from "../core/tasks";
 import { Markdown } from "./Markdown";
+import { matches, type ShortcutId } from "./shortcuts";
+
+const commands: [ShortcutId, (selection: editor.Selection) => editor.Selection][] = [
+  ["editor/bold", (s) => editor.toggleFormat(s, "**")],
+  ["editor/italics", (s) => editor.toggleFormat(s, "*")],
+  ["editor/highlight", (s) => editor.toggleFormat(s, "==")],
+  ["editor/strike-through", (s) => editor.toggleFormat(s, "~~")],
+  ["editor/insert-link", editor.insertLink],
+  ["editor/clear-block", editor.clearBlock],
+  ["editor/kill-line-before", editor.killLineBefore],
+  ["editor/kill-line-after", editor.killLineAfter],
+  ["editor/beginning-of-block", editor.beginningOfBlock],
+  ["editor/end-of-block", editor.endOfBlock],
+  ["editor/forward-word", editor.forwardWord],
+  ["editor/backward-word", editor.backwardWord],
+  ["editor/forward-kill-word", editor.forwardKillWord],
+  ["editor/backward-kill-word", editor.backwardKillWord],
+];
 
 interface Editing {
   index: number;
@@ -225,41 +246,91 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
     }
   };
 
+  /** Applies a text editing command to the draft. */
+  const apply = (element: HTMLTextAreaElement, command: (selection: editor.Selection) => editor.Selection) => {
+    const state = current.current!;
+    const next = command({ text: element.value, start: element.selectionStart, end: element.selectionEnd });
+    flushSync(() => change({ ...state, draft: next.text, cursor: next.start }));
+    element.setSelectionRange(next.start, next.end);
+  };
+
+  const followLink = async (at: number) => {
+    const target = editor.linkAt(current.current!.draft, at);
+    if (!target) return;
+    if ("url" in target) {
+      if (isTauri()) void openUrl(target.url);
+      else window.open(target.url, "_blank", "noreferrer");
+      return;
+    }
+    const { state } = settle(current.current!);
+    change(null);
+    // The editor is gone after this, so the text must be saved first.
+    if (await commit(state)) open(target.page);
+  };
+
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    const { selectionStart, selectionEnd, value } = e.currentTarget;
+    const element = e.currentTarget;
+    const { selectionStart, selectionEnd, value } = element;
     const state = current.current;
     if (!state || e.nativeEvent.isComposing) return;
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+    const is = (id: ShortcutId) => matches(e, id, graph.config.shortcuts);
+    const newLine = () => {
+      const draft = `${value.slice(0, selectionStart)}\n${value.slice(selectionEnd)}`;
+      flushSync(() => change({ ...state, draft, cursor: selectionStart + 1 }));
+      element.setSelectionRange(selectionStart + 1, selectionStart + 1);
+    };
+    /** Arrows move within the text by themselves, other keys bound to the same have to be moved. */
+    const vertical = (by: -1 | 1) => {
+      const arrow = e.key === (by < 0 ? "ArrowUp" : "ArrowDown");
+      const within = arrow ? null : editor.lineMove(value, selectionStart, by);
+      if (within !== null) {
+        e.preventDefault();
+        element.setSelectionRange(within, within);
+        return;
+      }
+      if (arrow && selectionStart !== (by < 0 ? 0 : value.length)) return;
       e.preventDefault();
-      cycle(e.currentTarget);
-    } else if (e.key === "Enter" && !e.shiftKey) {
+      const to = state.index + by;
+      if (to >= 0 && to < doc.blocks.length) go(state, to, by > 0 ? 0 : undefined);
+    };
+
+    const command = commands.find(([id]) => is(id))?.[1];
+    if (command) {
+      e.preventDefault();
+      apply(element, command);
+    } else if (is("editor/cycle-todo")) {
+      e.preventDefault();
+      cycle(element);
+    } else if (is("editor/new-block")) {
       e.preventDefault();
       // Inside an open code fence, Enter adds a line rather than a block.
-      if (inFence(value.slice(0, selectionStart))) {
-        const draft = `${value.slice(0, selectionStart)}\n${value.slice(selectionEnd)}`;
-        change({ ...state, draft, cursor: selectionStart + 1 });
-      } else enter(selectionStart);
-    } else if (e.key === "Tab") {
+      if (inFence(value.slice(0, selectionStart))) newLine();
+      else enter(selectionStart);
+    } else if (is("editor/new-line")) {
       e.preventDefault();
-      const splices = indentCode(value, selectionStart, selectionEnd, e.shiftKey);
-      if (splices) rewrite(e.currentTarget, splices);
-      else move(e.shiftKey ? outdent : indent);
+      newLine();
+    } else if (is("editor/indent") || is("editor/outdent")) {
+      e.preventDefault();
+      const back = is("editor/outdent");
+      const splices = indentCode(value, selectionStart, selectionEnd, back);
+      if (splices) rewrite(element, splices);
+      else move(back ? outdent : indent);
+    } else if (is("editor/follow-link")) {
+      e.preventDefault();
+      void followLink(selectionStart);
     } else if (e.key === "Escape") {
-      e.currentTarget.blur();
-    } else if (e.key === "Backspace" && !value && depth[state.index + 1] !== depth[state.index] + 1) {
+      element.blur();
+    } else if (is("editor/backspace") && !value && depth[state.index + 1] !== depth[state.index] + 1) {
       e.preventDefault();
       void structural(
         state,
         (d) => remove(d, state.index),
         () => [Math.max(state.index - 1, 0), undefined],
       );
-    } else if (e.key === "ArrowUp" && selectionStart === 0 && state.index > 0) {
-      e.preventDefault();
-      go(state, state.index - 1);
-    } else if (e.key === "ArrowDown" && selectionStart === value.length && state.index < doc.blocks.length - 1) {
-      e.preventDefault();
-      go(state, state.index + 1, 0);
-    }
+    } else if (is("editor/up")) vertical(-1);
+    else if (is("editor/down")) vertical(1);
+    // Otherwise Tab would leave the editor.
+    else if (e.key === "Tab") e.preventDefault();
   };
 
   const onBlur = (index: number) => {

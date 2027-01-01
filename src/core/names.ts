@@ -12,6 +12,17 @@ export interface Config {
   workflow: "now" | "todo";
   timeTracking: boolean;
   clockSeconds: boolean;
+  /** Bindings by shortcut id. An empty list disables one. */
+  shortcuts: Record<string, string[]>;
+}
+
+const quoted = /"((?:[^"\\]|\\.)*)"/g;
+const strings = (text: string) => [...text.matchAll(quoted)].map((m) => m[1].replace(/\\(.)/g, "$1"));
+
+function readShortcuts(edn: string): Record<string, string[]> {
+  const map = /:shortcuts\s+\{((?:[^{}"]|"(?:[^"\\]|\\.)*")*)\}/.exec(edn)?.[1] ?? "";
+  const entries = map.matchAll(/:([^\s"]+)\s+(false|"(?:[^"\\]|\\.)*"|\[(?:\s|"(?:[^"\\]|\\.)*")*\])/g);
+  return Object.fromEntries([...entries].map(([, id, value]) => [id, strings(value)]));
 }
 
 export function readConfig(edn: string): Config {
@@ -23,7 +34,8 @@ export function readConfig(edn: string): Config {
     workflow: workflow && !/now/i.test(workflow) ? "todo" : "now",
     timeTracking: !/:feature\/enable-timetracking\?\s+false/.test(active),
     clockSeconds: !/:with-second-support\?\s+false/.test(active),
-    favorites: [...favorites.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1].replace(/\\(.)/g, "$1")),
+    favorites: strings(favorites),
+    shortcuts: readShortcuts(active),
     showBrackets: !/:ui\/show-brackets\?\s+false/.test(active),
     nameFormat: /:file\/name-format\s+:triple-lowbar/.test(active) ? "triple-lowbar" : "legacy",
     titleFormat: string(":journal/page-title-format") ?? "MMM do, yyyy",

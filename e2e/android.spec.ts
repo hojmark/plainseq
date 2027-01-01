@@ -42,14 +42,14 @@ test("a folder is chosen with the built-in browser", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Up" })).toHaveCount(0);
   await page.getByRole("button", { name: "Cancel" }).click();
   await addGraph(page);
-  await page.getByTitle("Toggle left sidebar (t l)").click();
+  await page.getByRole("button", { name: "Toggle left sidebar" }).click();
   await expect(page.locator(".graph-menu")).toContainText("notes");
 });
 
 test("the folder browser is shown above the sidebar and the graph list", async ({ page }) => {
   await open(page);
   await addGraph(page);
-  await page.getByTitle("Toggle left sidebar (t l)").click();
+  await page.getByRole("button", { name: "Toggle left sidebar" }).click();
   // Clicking fails if something else covers the button.
   for (const via of ["Add new graph", "All graphs"]) {
     await page.locator(".graph-menu > .nav").click();
@@ -64,20 +64,20 @@ test("tapping beside the sidebar closes it and does nothing else", async ({ page
   await open(page);
   await addGraph(page);
   const title = (await page.locator("h1.title").first().boundingBox())!;
-  await page.getByTitle("Toggle left sidebar (t l)").click();
+  await page.getByRole("button", { name: "Toggle left sidebar" }).click();
   await page.touchscreen.tap(page.viewportSize()!.width - 10, title.y + title.height / 2);
   await expect(page.locator(".sidebar")).toHaveCount(0);
   // Tapping the title itself would have opened the page, which has no journal sections.
-  await expect(page.getByTitle("Home")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Home" })).toBeVisible();
   await expect(page.locator("main section")).not.toHaveCount(0);
 });
 
 test("the sidebar starts closed, closes on navigation and offers no new window", async ({ page }) => {
   await open(page);
   await addGraph(page);
-  await expect(page.getByTitle("Home")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Home" })).toBeVisible();
   await expect(page.locator(".sidebar")).toHaveCount(0);
-  await page.getByTitle("Toggle left sidebar (t l)").click();
+  await page.getByRole("button", { name: "Toggle left sidebar" }).click();
   await page.locator(".graph-menu > .nav").click();
   await expect(page.getByRole("menuitem", { name: "Add new graph" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "New window" })).toHaveCount(0);

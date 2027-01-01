@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 // Part of the frontend, so that every build, including the Android app, comes with a copy.
 import license from "../../LICENSE?raw";
 import { accents, swatch, type Accent } from "./accent";
+import { label, type Overrides, type ShortcutId } from "./shortcuts";
 import { canUpdate } from "./update";
 import { UpdateSettings } from "./Updates";
 import { Version } from "./Version";
@@ -10,6 +11,7 @@ export type Theme = "system" | "dark" | "light";
 export type Spacing = "logseq" | "compact";
 
 interface Props {
+  shortcuts: Overrides;
   theme: Theme;
   setTheme: (theme: Theme) => void;
   accent: Accent;
@@ -19,7 +21,7 @@ interface Props {
   close: () => void;
 }
 
-export function Settings({ theme, setTheme, accent, setAccent, spacing, setSpacing, close }: Props) {
+export function Settings({ shortcuts, theme, setTheme, accent, setAccent, spacing, setSpacing, close }: Props) {
   const [notices, setNotices] = useState("");
   // Loaded when first asked for, as it is large.
   const loadNotices = () => import("virtual:third-party-notices").then((module) => setNotices(module.default));
@@ -29,6 +31,11 @@ export function Settings({ theme, setTheme, accent, setAccent, spacing, setSpaci
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [close]);
+
+  const keys = (id: ShortcutId) => {
+    const text = label(id, shortcuts);
+    return text && <kbd className="keys">{text}</kbd>;
+  };
 
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && close()}>
@@ -43,6 +50,7 @@ export function Settings({ theme, setTheme, accent, setAccent, spacing, setSpaci
             <option value="dark">Dark</option>
             <option value="light">Light</option>
           </select>
+          {keys("ui/toggle-theme")}
         </label>
         <div className="row">
           <span>Accent color</span>
@@ -59,6 +67,7 @@ export function Settings({ theme, setTheme, accent, setAccent, spacing, setSpaci
               />
             ))}
           </div>
+          {keys("ui/accent-colors-picker")}
         </div>
         <label>
           <span>Journal spacing</span>

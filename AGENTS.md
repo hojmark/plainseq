@@ -97,10 +97,15 @@ made with the release workflow's `VITE_RELEASE` and `VITE_REPOSITORY` variables;
 ## Conventions
 
 - Logseq behaviour follows [Logseq OG](https://github.com/logseq/og), not the database version.
-- Code ported from Logseq (AGPL-3.0) keeps a header naming the source, the license and the year it was modified. Do not use Logseq's name as part of the product's name, or its logo.
+- Code or data (such as key bindings) ported from Logseq (AGPL-3.0) keeps a header naming the source, the license
+  and the year it was modified. Take the year from today's date, not from neighbouring files. Do not use Logseq's
+  name as part of the product's name, or its logo.
 - The license is AGPL-3.0; keep `LICENSE` as it is.
 - Comment only what is not obvious from the code.
 - The journal in `sample/` always shows all currently supported functionality. Update it when adding functionality.
+- When adding a feature, also add the relevant Logseq OG keyboard shortcuts, with the same ids and bindings. Look
+  them up in `src/main/frontend/modules/shortcut/config.cljs` in [Logseq OG](https://github.com/logseq/og). All
+  shortcuts are defined in `src/ui/shortcuts.ts`.
 - `docs/gaps.md` lists what is missing compared with Logseq OG. When you implement a feature, remove it from the list,
   or reword the entry if it is only partly done.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org), for example `fix: ...` or

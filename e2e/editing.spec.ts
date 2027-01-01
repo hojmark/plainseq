@@ -294,7 +294,7 @@ test("an accent color changes the palette and is remembered", async ({ page }) =
 
 test("journal spacing is classic unless compact is chosen, and is remembered", async ({ page }) => {
   await open(page);
-  await page.getByTitle("Home").click();
+  await page.getByRole("button", { name: "Home" }).click();
   const height = async () => (await page.locator("section").first().boundingBox())!.height;
   expect(await height()).toBeGreaterThanOrEqual(500);
   await page.getByTitle("Settings").click();
@@ -411,4 +411,49 @@ test("search offers to create a page that does not exist", async ({ page }) => {
   await page.keyboard.type("Brand new");
   await page.getByRole("button", { name: /Create page/ }).click();
   await expect(page.locator("h1.title")).toHaveText("Brand new");
+});
+
+for (const delay of [0, 300]) {
+  test(`shortcuts edit and save with ${delay} ms writes`, async ({ page }) => {
+    await open(page, delay);
+    await block(page, "last").click();
+    await editor(page).press("Control+b");
+    await page.keyboard.type("bold");
+    await editor(page).press("Alt+a");
+    await page.keyboard.type("a ");
+    await editor(page).press("Escape");
+    await saved(page, page1.replace("- last\n", "- a last**bold**\n"));
+  });
+}
+
+test("following a link saves the text first", async ({ page }) => {
+  await open(page, 300);
+  await block(page, "last").click();
+  await page.keyboard.type(" [[Other]]");
+  await editor(page).press("Control+o");
+  await expect(page.locator("h1.title")).toHaveText("Other");
+  await saved(page, page1.replace("- last\n", "- last [[Other]]\n"));
+});
+
+test("sequences work outside the editor only", async ({ page }) => {
+  await open(page);
+  await block(page, "last").click();
+  await page.keyboard.type(" tl");
+  await expect(page.locator(".sidebar")).toBeVisible();
+  await editor(page).press("Escape");
+  await page.keyboard.press("t");
+  await page.keyboard.press("l");
+  await expect(page.locator(".sidebar")).toBeHidden();
+  await page.keyboard.press("t");
+  await page.keyboard.press("s");
+  await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
+});
+
+test("buttons and settings show their shortcuts", async ({ page }) => {
+  await open(page);
+  const toggle = page.getByRole("button", { name: "Toggle left sidebar" });
+  await expect(toggle).toHaveAttribute("data-keys", "t l");
+  await expect(toggle).not.toHaveAttribute("title");
+  await page.getByTitle("Settings").click();
+  await expect(page.locator(".settings .keys")).toHaveText(["t t", "c c"]);
 });

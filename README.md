@@ -49,6 +49,7 @@ install apps.
 - [x] Outline editing
 - [x] Tasks
 - [x] Search
+- [x] Logseq's keyboard shortcuts, including your own from the graph's config
 - [x] Favorites from the graph's config and recent pages
 - [x] Multiple graphs and windows
 - [x] Light and dark themes, system sync and accent colors

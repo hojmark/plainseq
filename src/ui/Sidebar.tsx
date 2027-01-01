@@ -3,6 +3,7 @@ import {
 } from "@tabler/icons-react";
 import { useState, type ReactNode } from "react";
 import { GraphMenu, type GraphActions } from "./GraphMenu";
+import { label, type Overrides } from "./shortcuts";
 
 export interface PageLink {
   title: string;
@@ -11,6 +12,7 @@ export interface PageLink {
 
 interface Props {
   root: string;
+  shortcuts: Overrides;
   actions: GraphActions;
   favorites: PageLink[];
   recent: PageLink[];
@@ -21,14 +23,14 @@ interface Props {
   open: (title: string) => void;
 }
 
-export function Sidebar({ root, actions, favorites, recent, toggle, search, journals, atJournals, open }: Props) {
+export function Sidebar({ root, shortcuts, actions, favorites, recent, toggle, search, journals, atJournals, open }: Props) {
   return (
     <nav className="sidebar">
       <div className="bar">
-        <button className="icon" onClick={toggle} title="Toggle left sidebar (t l)">
+        <button className="icon" onClick={toggle} aria-label="Toggle left sidebar" data-keys={label("ui/toggle-left-sidebar", shortcuts) || undefined} data-side="bottom">
           <IconMenu2 />
         </button>
-        <button className="icon" onClick={search} title="Search (Ctrl+K)">
+        <button className="icon" onClick={search} aria-label="Search" data-keys={label("go/search", shortcuts) || undefined} data-side="right">
           <IconSearch />
         </button>
       </div>
