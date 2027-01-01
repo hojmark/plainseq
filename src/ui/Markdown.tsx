@@ -155,6 +155,7 @@ function inline(nodes: any[], open: Open): ReactNode[] {
           return (
             <a
               key={i}
+              className="external-link"
               href={href}
               target="_blank"
               rel="noreferrer"

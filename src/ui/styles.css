@@ -1,5 +1,5 @@
 /* Colors and spacing from Logseq OG (github.com/logseq/og, AGPL-3.0): packages/ui/src/vars-classic.css,
-   src/main/frontend/common.css and src/main/frontend/components. Modified in 2026. */
+   src/main/frontend/common.css and src/main/frontend/components. Modified in 2027. */
 /* The font Logseq ships. */
 @font-face { font-family: "Inter var"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("../../node_modules/inter-ui/variable/InterVariable.woff2") format("woff2"); }
 @font-face { font-family: "Inter var"; font-style: italic; font-weight: 100 900; font-display: swap; src: url("../../node_modules/inter-ui/variable/InterVariable-Italic.woff2") format("woff2"); }
@@ -12,6 +12,7 @@
   --text: #a4b5b6;
   --title: #dfdfdf;
   --link: #8abbbb;
+  --link-hover: #d0e8e8;
   --border: #0e5263;
   --bullet: #608e91;
   --sidebar-text: #dee4ea;
@@ -29,6 +30,7 @@
   --text: #433f38;
   --title: #222222;
   --link: #106ba3;
+  --link-hover: #1a537c;
   --border: #dddddd;
   --bullet: #aaaaaa;
   --sidebar-text: #0f1419;
@@ -40,6 +42,7 @@ body { margin: 0; background: var(--bg); color: var(--text); }
 button, input, select { font: inherit; color: inherit; }
 button, select { background: var(--bg-2); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
 a { color: var(--link); text-decoration: none; }
+.external-link { cursor: alias; }
 
 .layout { display: flex; min-height: 100vh; }
 .page { flex: 1; min-width: 0; }
@@ -50,6 +53,7 @@ button.icon { display: flex; padding: 0.3rem; border: 0; background: none; opaci
 
 /* Only where there is a pointer: a touch screen keeps the hover style on what was tapped last. */
 @media (hover: hover) {
+  a:hover { color: var(--link-hover); }
   button.icon:hover { opacity: 1; background: var(--bg-3); }
   button.nav:hover { background: var(--highlight); color: var(--title); opacity: 1; }
   .menu button:hover { background: var(--highlight); color: var(--title); opacity: 1; }
@@ -133,7 +137,7 @@ section .title { cursor: pointer; }
 /* A guide line under the bullet of each ancestor. */
 .block::before { content: ""; position: absolute; top: 0; bottom: -1px; right: 100%; width: calc(var(--depth, 0) * 29px); background: repeating-linear-gradient(to right, transparent 0 9px, var(--highlight) 9px 10px, transparent 10px 29px); pointer-events: none; }
 .bullet { position: relative; flex: none; width: 16px; }
-.dot::before { content: ""; position: absolute; top: 9px; left: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--bullet); opacity: 0.8; }
+.dot::before { content: ""; position: absolute; top: calc(9px + var(--heading-shift, 0px)); left: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--bullet); opacity: 0.8; }
 .outline:focus { outline: none; }
 .outline.selecting { user-select: none; }
 /* A long press selects blocks, not text. */
@@ -142,7 +146,7 @@ section .title { cursor: pointer; }
 /* The guide lines, and under them the part of a selected parent's box that is left of this block. */
 .block.selected::before { background: repeating-linear-gradient(to right, transparent 0 9px, var(--border) 9px 10px, transparent 10px 29px), linear-gradient(to left, var(--highlight) calc(var(--outdent, 0) * 29px), transparent 0); }
 /* As in Logseq: left of the bullet while hovering, and on a phone always, at the right edge. */
-.fold { position: absolute; top: 5px; left: -17px; z-index: 1; display: flex; padding: 0; border: 0; background: none; opacity: 0; }
+.fold { position: absolute; top: calc(5px + var(--heading-shift, 0px)); left: -17px; z-index: 1; display: flex; padding: 0; border: 0; background: none; opacity: 0; }
 .fold svg { width: 14px; height: 14px; margin: 2px; }
 .block:hover > .fold { opacity: 0.4; }
 /* Approaching from the left shows it before the pointer is on it. */
@@ -151,7 +155,7 @@ section .title { cursor: pointer; }
 /* A wide touch screen has nothing to reveal it with. */
 @media (hover: none) { .fold { opacity: 0.4; } }
 @media (hover: none) and (max-width: 640px) {
-  .fold { top: 0; right: -14px; left: auto; padding: 5px 4px; opacity: 0.2; }
+  .fold { top: var(--heading-shift, 0px); right: -14px; left: auto; padding: 5px 4px; opacity: 0.2; }
   .block > .fold:active { opacity: 1; }
   .fold[aria-expanded="false"] svg { rotate: 180deg; }
   .block:has(> .fold) > :is(.content, textarea) { margin-right: 14px; }
@@ -159,6 +163,12 @@ section .title { cursor: pointer; }
 .dot.collapsed::before { box-shadow: 0 0 0 4px var(--highlight); }
 .content { flex: 1; min-width: 0; min-height: 1.5em; overflow-wrap: anywhere; cursor: text; }
 .content > *, .preamble > * { margin: 0; }
+:is(.content, .preamble) > :is(h1, h2, h3, h4, h5, h6) { font-weight: 600; }
+:is(.content, .preamble) > :is(h1, h2) { margin: 0.125em 0; padding-bottom: 0.125em; border-bottom: 1px solid var(--highlight); }
+/* Keeps the bullet and the fold button level with the text of a heading. */
+.block:has(> .content > h1:first-child) { --heading-shift: 16px; }
+.block:has(> .content > h2:first-child) { --heading-shift: 9px; }
+.block:has(> .content > h3:first-child) { --heading-shift: 2px; }
 button.add-block { display: flex; width: 100%; margin: 4px 0 0; padding: 1px; border: 0; border-radius: 4px; background: none; opacity: 0.4; }
 /* Touch screens cannot hover, so the button stays faintly visible there. */
 @media (hover: hover) { button.add-block { opacity: 0; } }
@@ -252,10 +262,10 @@ button.marker { padding: 0; border: 0; background: none; }
 table { border-collapse: collapse; }
 th, td { padding: 4px 12px; border: 1px solid var(--border); text-align: left; }
 th { background: var(--bg-2); color: var(--title); }
-ul, ol { margin: 0; padding-left: 1.5rem; }
+ul { list-style: circle; }
+ul, ol { margin: 0; padding-left: 1.2em; }
 li > p { margin: 0; }
 li > p:first-of-type { display: inline; }
-li.checkbox { list-style: none; }
 li.checkbox > input { margin-right: 6px; vertical-align: -2px; }
 hr { border: 0; border-top: 1px solid var(--border); margin: 0.75rem 0; }
 .spent { float: right; margin-left: 8px; font-size: 0.875rem; font-weight: 400; opacity: 0.5; }
