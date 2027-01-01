@@ -1038,3 +1038,15 @@ for (const delay of [0, 300]) {
     await expect(page.locator(".search")).not.toContainText("collapsed::");
   });
 }
+
+test("the arrows edit the first or last of the selected blocks", async ({ page }) => {
+  await open(page);
+  await block(page, "first").click();
+  await press(page, "Escape", "Shift+ArrowDown", "ArrowRight");
+  // The child is selected along with its parent.
+  await expect(editor(page)).toHaveValue("child");
+  expect(await editor(page).evaluate((e: HTMLTextAreaElement) => e.selectionStart)).toBe(5);
+  await press(page, "Escape", "Shift+ArrowUp", "ArrowLeft");
+  await expect(editor(page)).toHaveValue("second");
+  expect(await editor(page).evaluate((e: HTMLTextAreaElement) => e.selectionStart)).toBe(0);
+});

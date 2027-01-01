@@ -26,6 +26,8 @@ const defaults = {
   "editor/move-block-up": "alt+shift+up",
   "editor/move-block-down": "alt+shift+down",
   "editor/open-edit": "enter",
+  "editor/left": "left",
+  "editor/right": "right",
   "editor/delete-selection": ["backspace", "delete"],
   "editor/copy": "mod+c",
   "editor/cut": "mod+x",

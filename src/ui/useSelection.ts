@@ -13,7 +13,7 @@ interface Options {
   shortcuts: Overrides;
   hidden: (doc: Doc) => boolean[];
   /** Starts editing a block. */
-  edit: (doc: Doc, index: number) => void;
+  edit: (doc: Doc, index: number, cursor?: number) => void;
   /** Saves `next`, unless the page is no longer `before`. Returns whether it did. */
   write: (before: Doc, next: Doc) => Promise<boolean>;
   removed: (before: Doc, after: Doc, count: number) => void;
@@ -118,6 +118,12 @@ export function useSelection({ container, shortcuts, hidden, edit, write, remove
     else if (is("editor/open-edit")) {
       select(null);
       edit(doc, selected.head);
+    } else if (is("editor/left") || is("editor/right")) {
+      // The first block from its start, or the last one shown from its end.
+      const [from, end] = range(doc.blocks, selected);
+      const last = is("editor/right") ? (step(hidden(doc), end, -1) ?? from) : from;
+      select(null);
+      edit(doc, last, is("editor/right") ? undefined : 0);
     } else if (is("editor/indent") || is("editor/outdent")) void shift(is("editor/outdent"));
     else if (is("editor/delete-selection")) void remove();
     else if (is("editor/copy")) void copy(selected);

@@ -136,7 +136,7 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     container: outline,
     shortcuts: graph.config.shortcuts,
     hidden: (d) => hiddenBlocks(d.blocks, revealed),
-    edit: (d, i) => edit(d, i),
+    edit: (d, i, cursor) => edit(d, i, cursor),
     write: async (before, next) => {
       const expected = serialize(before);
       const result = await run((d) => (serialize(d) === expected ? next : d));
