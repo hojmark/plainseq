@@ -71,6 +71,10 @@ export class Graph {
     return this.storage.readAsset(path);
   }
 
+  addAsset(path: string, content: Uint8Array): Promise<void> {
+    return this.enqueue(() => this.storage.writeAsset(path, content));
+  }
+
   /** Resolves when the reads and writes asked for so far have finished. */
   settled(): Promise<unknown> {
     return this.queue;

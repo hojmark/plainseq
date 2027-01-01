@@ -49,7 +49,7 @@ install apps.
 - [x] Outline editing
 - [x] Tasks
 - [x] Search
-- [x] Pictures
+- [x] Pictures, added by paste, drag and drop, or from the phone
 - [x] Logseq's keyboard shortcuts, including your own from the graph's config
 - [x] Favorites from the graph's config and recent pages
 - [x] Multiple graphs and windows

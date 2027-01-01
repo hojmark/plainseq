@@ -10,6 +10,7 @@ pub fn run() {
             files::list_dirs,
             files::read_file,
             files::read_asset,
+            files::write_asset,
             files::write_file
         ])
         .run(tauri::generate_context!())

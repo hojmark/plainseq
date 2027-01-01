@@ -10,7 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{ "title": "Plainseq", "width": 1000, "height": 750 }],
+    "windows": [{ "title": "Plainseq", "width": 1000, "height": 750, "dragDropEnabled": false }],
     "security": {
       "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: https:; connect-src ipc: http://ipc.localhost"
     }

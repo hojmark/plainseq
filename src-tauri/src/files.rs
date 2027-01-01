@@ -115,6 +115,39 @@ pub async fn read_asset(root: String, path: String) -> Result<tauri::ipc::Respon
     Ok(tauri::ipc::Response::new(bytes))
 }
 
+/// The body is a line of JSON with `root` and `path`, followed by the file.
+#[tauri::command]
+pub async fn write_asset(request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    #[derive(serde::Deserialize)]
+    struct Header {
+        root: String,
+        path: String,
+    }
+    // Android cannot pass raw bytes, and sends them as a list of numbers.
+    let from_json;
+    let body: &[u8] = match request.body() {
+        tauri::ipc::InvokeBody::Raw(bytes) => bytes,
+        tauri::ipc::InvokeBody::Json(value) => {
+            from_json = serde_json::from_value::<Vec<u8>>(value.clone()).map_err(|e| e.to_string())?;
+            &from_json
+        }
+    };
+    let end = body.iter().position(|&b| b == b'\n').ok_or("Invalid request")?;
+    let header: Header = serde_json::from_slice(&body[..end]).map_err(|e| e.to_string())?;
+    create(&resolve_asset(&header.root, &header.path)?, &body[end + 1..])
+}
+
+/// Writes a new file, and never over an existing one.
+fn create(path: &Path, content: &[u8]) -> Result<(), String> {
+    fs::create_dir_all(path.parent().ok_or("Invalid path")?).map_err(|e| e.to_string())?;
+    let mut file = fs::File::create_new(path).map_err(|e| e.to_string())?;
+    let result = file.write_all(content).and_then(|()| file.sync_all());
+    if result.is_err() {
+        let _ = fs::remove_file(path);
+    }
+    result.map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub async fn write_file(
     root: String,
@@ -196,6 +229,16 @@ mod tests {
         fs::write(dir.join("file.md"), "").unwrap();
         let listed = tauri::async_runtime::block_on(list_dirs(dir.to_string_lossy().into_owned()));
         assert_eq!(listed.unwrap(), ["Alpha", "beta"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn adds_attachments_without_overwriting() {
+        let dir = std::env::temp_dir().join(format!("plainseq-assets-{}", std::process::id()));
+        let path = dir.join("assets/a.png");
+        create(&path, b"one").unwrap();
+        assert!(create(&path, b"two").is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"one");
         fs::remove_dir_all(dir).unwrap();
     }
 

@@ -109,7 +109,7 @@ in part. The Markdown files are left as they are unless you edit them.
 
 ## Assets and files
 
-- Adding attachments by drag and drop, paste or file picker
+- Adding attachments other than pictures
 - Opening linked local files
 - Resizing images
 - Viewing the list of assets

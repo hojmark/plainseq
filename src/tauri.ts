@@ -16,6 +16,19 @@ export class TauriStorage implements Storage {
     return new Uint8Array(await invoke<ArrayBuffer>("read_asset", { root: this.root, path }));
   }
 
+  async writeAsset(path: string, content: Uint8Array) {
+    // One binary message: a line of JSON, then the file.
+    const header = new TextEncoder().encode(`${JSON.stringify({ root: this.root, path })}\n`);
+    const message = new Uint8Array(header.length + content.length);
+    message.set(header);
+    message.set(content, header.length);
+    try {
+      await invoke("write_asset", message);
+    } catch (error) {
+      throw new Error(String(error));
+    }
+  }
+
   async write(path: string, expected: string | null, content: string) {
     try {
       return await invoke<number>("write_file", { root: this.root, path, expected, content });

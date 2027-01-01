@@ -15,6 +15,8 @@ export interface Storage {
   read(path: string): Promise<string>;
   /** A file in `assets/`. */
   readAsset(path: string): Promise<Uint8Array>;
+  /** Adds a file in `assets/`. Fails if there already is one of that name. */
+  writeAsset(path: string, content: Uint8Array): Promise<void>;
   /** Fails with ConflictError unless the file still contains `expected` (null: does not exist). */
   write(path: string, expected: string | null, content: string): Promise<number>;
 }
@@ -22,6 +24,7 @@ export interface Storage {
 export class MemoryStorage implements Storage {
   private files = new Map<string, { content: string; mtime: number }>();
   private clock = 0;
+  readonly assets = new Map<string, Uint8Array>();
 
   constructor(initial: Record<string, string> = {}) {
     for (const [path, content] of Object.entries(initial)) this.put(path, content);
@@ -43,7 +46,13 @@ export class MemoryStorage implements Storage {
   }
 
   async readAsset(path: string) {
-    return new TextEncoder().encode(await this.read(path));
+    // The sample's pictures are among the files it starts with.
+    return this.assets.get(path) ?? new TextEncoder().encode(await this.read(path));
+  }
+
+  async writeAsset(path: string, content: Uint8Array) {
+    if (this.assets.has(path) || this.files.has(path)) throw new Error(`Already exists: ${path}`);
+    this.assets.set(path, content);
   }
 
   async write(path: string, expected: string | null, content: string) {

@@ -1,4 +1,4 @@
-import { assetPath, imageType } from "../src/core/assets";
+import { assetPath, imageType, newAsset } from "../src/core/assets";
 import { describe, expect, it } from "vitest";
 import { Graph } from "../src/core/graph";
 import { fileFromTitle, formatDay, parseDay, readConfig, titleFromFile } from "../src/core/names";
@@ -189,4 +189,21 @@ it("only files in assets are pictures of the graph", () => {
   }
   expect(imageType("a.JPG")).toBe("image/jpeg");
   expect(imageType("a.pdf")).toBeUndefined();
+});
+
+it("new pictures are named as in Logseq, safely for a link", () => {
+  expect(newAsset("My photo (1).JPG", "image/jpeg", 5)).toEqual({
+    path: "assets/My_photo_1__5_0.jpg",
+    link: "![My_photo_1_.jpg](../assets/My_photo_1__5_0.jpg)",
+  });
+  expect(newAsset("", "image/png", 5, 1).path).toBe("assets/image_5_1.png");
+  expect(newAsset("..", "image/gif", 5).path).toBe("assets/image_5_0.gif");
+});
+
+it("never writes over an attachment", async () => {
+  const storage = new MemoryStorage({ "assets/a.svg": "one" });
+  await expect(storage.writeAsset("assets/a.svg", new Uint8Array())).rejects.toThrow();
+  await storage.writeAsset("assets/b.png", new Uint8Array([1]));
+  await expect(storage.writeAsset("assets/b.png", new Uint8Array())).rejects.toThrow();
+  expect(await storage.list()).toEqual([]);
 });

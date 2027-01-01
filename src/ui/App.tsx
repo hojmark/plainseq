@@ -252,6 +252,17 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
     return () => void listening.then((unlisten) => unlisten());
   }, [graph]);
 
+  // A file dropped beside the notes would otherwise be opened in place of the app.
+  useEffect(() => {
+    const ignore = (e: DragEvent) => e.dataTransfer?.types.includes("Files") && e.preventDefault();
+    window.addEventListener("dragover", ignore);
+    window.addEventListener("drop", ignore);
+    return () => {
+      window.removeEventListener("dragover", ignore);
+      window.removeEventListener("drop", ignore);
+    };
+  }, []);
+
   const today = toDay(new Date());
   const journals = [graph.journal(today), ...graph.journals().filter((p) => p.day! < today)];
 

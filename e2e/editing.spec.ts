@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+declare const Buffer: any;
+
 const original: Record<string, string> = {
   "journals/2026_01_01.md": "- old day\n",
   "pages/Test.md": "title:: Test\n\n- first\n  id:: 1\n- second\n\t- child\n- ```\n  code\n  ```\n- last\n",
@@ -34,6 +36,15 @@ async function open(page: Page, delay = 0, title = "Test") {
             if (cmd === "read_asset") {
               if (!(a.path in state.files)) throw "No such file";
               return new TextEncoder().encode(state.files[a.path]).buffer;
+            }
+            if (cmd === "write_asset") {
+              const bytes = a as unknown as Uint8Array;
+              const end = bytes.indexOf(10);
+              const { path } = JSON.parse(new TextDecoder().decode(bytes.subarray(0, end)));
+              await new Promise((resolve) => setTimeout(resolve, delay));
+              if (path in state.files) throw "File exists";
+              state.files[path] = new TextDecoder().decode(bytes.subarray(end + 1));
+              return null;
             }
             if (cmd === "write_file") {
               await new Promise((resolve) => setTimeout(resolve, delay));
@@ -507,4 +518,66 @@ test("the add button appends a block, and is hidden while the last one is empty"
   await editor(page).press("Escape");
   await expect(add).toBeVisible();
   await saved(page, `${page1}- new\n`);
+});
+
+/** Pastes or drops a picture on an element, as the system would. */
+const give = (page: Page, selector: string, type: "paste" | "drop") =>
+  page.locator(selector).first().evaluate((element, type) => {
+    const data = new DataTransfer();
+    data.items.add(new File(["<svg/>"], "my photo.svg", { type: "image/svg+xml" }));
+    const init = { bubbles: true, cancelable: true };
+    element.dispatchEvent(
+      type === "paste"
+        ? new ClipboardEvent("paste", { ...init, clipboardData: data })
+        : new DragEvent("drop", { ...init, dataTransfer: data }),
+    );
+  }, type);
+
+const link = /!\[my_photo\.svg\]\(\.\.\/assets\/my_photo_\d+_0\.svg\)/.source;
+
+/** The page is saved as `expected`, with `LINK` standing for the link, and the picture with it. */
+async function added(page: Page, expected: string) {
+  const pattern = new RegExp(`^${expected.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("LINK", link)}$`);
+  await expect.poll(async () => (await files(page))["pages/Test.md"]).toMatch(pattern);
+  const assets = Object.entries(await files(page)).filter(([path]) => path.startsWith("assets/"));
+  expect(assets.map(([, content]) => content)).toEqual(["<svg/>"]);
+}
+
+for (const delay of [0, 300]) {
+  test(`pasting a picture saves it and links to it with ${delay} ms writes`, async ({ page }) => {
+    await open(page, delay);
+    await block(page, "second").click();
+    await page.keyboard.type(" ");
+    await give(page, "textarea", "paste");
+    await added(page, page1.replace("second", "second LINK"));
+  });
+
+  test(`a picture pasted just before leaving is not lost with ${delay} ms writes`, async ({ page }) => {
+    await open(page, delay);
+    await block(page, "second").click();
+    await give(page, "textarea", "paste");
+    await editor(page).press("Escape");
+    await added(page, page1.replace("- second\n", delay ? "- second\n  LINK\n" : "- secondLINK\n"));
+  });
+}
+
+test("a picture dropped on a block is added to it", async ({ page }) => {
+  await open(page);
+  await block(page, "second").waitFor();
+  await give(page, ".block[data-index='1'] .content", "drop");
+  await added(page, page1.replace("- second\n", "- second\n  LINK\n"));
+});
+
+test.describe("on Android", () => {
+  test.use({ userAgent: "Mozilla/5.0 (Linux; Android 16)", hasTouch: true });
+
+  test("the toolbar adds a chosen picture at the cursor", async ({ page }) => {
+    await open(page);
+    await block(page, "second").click();
+    await page.keyboard.type(" ");
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Add picture" }).click();
+    await (await chooser).setFiles({ name: "my photo.svg", mimeType: "image/svg+xml", buffer: Buffer.from("<svg/>") });
+    await added(page, page1.replace("second", "second LINK"));
+  });
 });

@@ -23,3 +23,15 @@ export function assetPath(url: string): string | null {
   if (!rest || rest.split("/").some((part) => !part || part === "." || part === "..")) return null;
   return `assets/${rest}`;
 }
+
+// Naming follows Logseq OG (github.com/logseq/og, AGPL-3.0): src/main/frontend/handler/editor.cljs.
+// Modified in 2027.
+/** A new file in `assets/` for a picture, and the Markdown that shows it from a page or journal. */
+export function newAsset(name: string, type: string, now = Date.now(), index = 0): { path: string; link: string } {
+  const dot = name.lastIndexOf(".");
+  const known = Object.keys(imageTypes).find((ext) => imageTypes[ext] === type);
+  const extension = dot > 0 && imageType(name) ? name.slice(dot + 1).toLowerCase() : (known ?? "png");
+  const stem = (dot > 0 ? name.slice(0, dot) : name).replace(/[\s\[\](){}<>#?%*:"|/\\]+/g, "_").replace(/^\.+/, "") || "image";
+  const file = `${stem}_${now}_${index}.${extension}`;
+  return { path: `assets/${file}`, link: `![${stem}.${extension}](../assets/${file})` };
+}

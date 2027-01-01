@@ -3,14 +3,17 @@ import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { newAsset } from "../core/assets";
 import * as editor from "../core/editing";
 import { hasFence, indentCode, inFence } from "../core/fence";
 import type { Graph } from "../core/graph";
 import { append, body, changeTask, depths, indent, outdent, remove, setBody, split, type Doc } from "../core/outline";
 import { ConflictError } from "../core/storage";
 import { cycleMarker, follow, markerOf, splice, trackTime, type Splice, type TaskChange } from "../core/tasks";
+import { isAndroid } from "./graphs";
 import { Markdown } from "./Markdown";
 import { matches, type ShortcutId } from "./shortcuts";
+import { Toolbar } from "./Toolbar";
 
 const commands: [ShortcutId, (selection: editor.Selection) => editor.Selection][] = [
   ["editor/bold", (s) => editor.toggleFormat(s, "**")],
@@ -43,6 +46,14 @@ interface Editing {
   cursor: number;
 }
 
+/** The block a picture is meant for, which may have been left by the time the file is saved. */
+interface Target {
+  index: number;
+  base: { raw: string | null };
+}
+
+const pictures = (data: DataTransfer | null) => [...(data?.files ?? [])].filter((f) => f.type.startsWith("image/"));
+
 const firstLine = (raw: string) => raw.split("\n", 1)[0].replace(/\r$/, "");
 
 interface Props {
@@ -64,6 +75,8 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
   const textarea = useRef<HTMLTextAreaElement>(null);
 
   const outline = useRef<HTMLDivElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const picking = useRef<Target | null>(null);
 
   useEffect(() => {
     const block = focus && outline.current?.querySelectorAll(".block")[focus.block];
@@ -255,6 +268,55 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
     element.setSelectionRange(next.start, next.end);
   };
 
+  /** Saves the files to `assets/` and then links to them. */
+  const addPictures = async (files: File[], target: Target | null) => {
+    const links: string[] = [];
+    const now = Date.now();
+    try {
+      for (const [i, file] of files.entries()) {
+        const { path, link } = newAsset(file.name, file.type, now, i);
+        await graph.addAsset(path, new Uint8Array(await file.arrayBuffer()));
+        links.push(link);
+      }
+    } catch (error) {
+      failed(`Could not add the picture: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    if (!links.length) return;
+    const text = links.join("\n");
+    const element = textarea.current;
+    if (element && target && current.current?.base === target.base) {
+      return apply(element, (s) => {
+        const at = s.start + text.length;
+        return { text: s.text.slice(0, s.start) + text + s.text.slice(s.end), start: at, end: at };
+      });
+    }
+    await run((d) => {
+      const block = target && d.blocks[target.index];
+      if (!block || block.raw !== target.base.raw) return append(d, text);
+      const before = body(block);
+      return setBody(d, target.index, before ? `${before}\n${text}` : text);
+    });
+  };
+
+  const onDrop = (e: React.DragEvent) => {
+    const files = pictures(e.dataTransfer);
+    if (!files.length) return;
+    e.preventDefault();
+    const element = (e.target as HTMLElement).closest<HTMLElement>(".block");
+    const index = element ? Number(element.dataset.index) : -1;
+    const block = doc.blocks[index];
+    const state = current.current;
+    void addPictures(files, state?.index === index ? state : block ? { index, base: { raw: block.raw } } : null);
+  };
+
+  const onPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const files = pictures(e.clipboardData);
+    // Some apps copy text along with a picture of it.
+    if (!files.length || e.clipboardData.getData("text/plain")) return;
+    e.preventDefault();
+    void addPictures(files, current.current);
+  };
+
   const followLink = async (at: number) => {
     const target = editor.linkAt(current.current!.draft, at);
     if (!target) return;
@@ -352,7 +414,12 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
   const addable = !editing && !(last?.bullet && !body(last));
 
   return (
-    <div ref={outline} className="outline">
+    <div
+      ref={outline}
+      className="outline"
+      onDragOver={(e) => e.dataTransfer.types.includes("Files") && e.preventDefault()}
+      onDrop={onDrop}
+    >
       {doc.preamble.trim() && (
         <div className="preamble">
           <Markdown text={doc.preamble} open={open} />
@@ -365,7 +432,7 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
         </div>
       )}
       {doc.blocks.map((block, i) => (
-        <div key={i} className="block" style={{ "--depth": depth[i] } as React.CSSProperties}>
+        <div key={i} data-index={i} className="block" style={{ "--depth": depth[i] } as React.CSSProperties}>
           <span className={block.bullet ? "bullet dot" : "bullet"} />
           {editing?.index === i ? (
             <textarea
@@ -375,6 +442,7 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
               value={editing.draft}
               onChange={(e) => change({ ...editing, draft: e.target.value, cursor: e.target.selectionStart })}
               onKeyDown={onKeyDown}
+              onPaste={onPaste}
               onBlur={() => onBlur(i)}
             />
           ) : (
@@ -389,6 +457,27 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
           <IconCirclePlus size={18} stroke={1.5} />
         </button>
       )}
+      {editing && isAndroid() && (
+        <Toolbar
+          picture={() => {
+            picking.current = current.current;
+            picker.current?.click();
+          }}
+        />
+      )}
+      {/* Outside the toolbar, which is gone if the editor closes while a file is being chosen. */}
+      <input
+        ref={picker}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = "";
+          if (files.length) void addPictures(files, picking.current);
+        }}
+      />
     </div>
   );
 }

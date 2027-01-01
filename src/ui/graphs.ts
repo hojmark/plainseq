@@ -49,6 +49,8 @@ export function newWindow(root: string, failed: (message: string) => void) {
     title: "Plainseq",
     width: 1000,
     height: 750,
+    // The page handles dropped files itself.
+    dragDropEnabled: false,
   });
   void window.once("tauri://error", (e) => failed(String(e.payload)));
 }
