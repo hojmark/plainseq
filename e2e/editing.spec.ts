@@ -474,6 +474,14 @@ test("buttons and settings show their shortcuts", async ({ page }) => {
   const toggle = page.getByRole("button", { name: "Toggle left sidebar" });
   await expect(toggle).toHaveAttribute("data-keys", "t l");
   await expect(toggle).not.toHaveAttribute("title");
+  await toggle.hover();
+  const tip = () =>
+    toggle.evaluate((e) => {
+      const style = getComputedStyle(e, "::after");
+      return [style.visibility, style.fontFamily.includes("monospace")];
+    });
+  expect(await tip()).toEqual(["hidden", true]);
+  await expect.poll(tip).toEqual(["visible", true]);
   await page.getByTitle("Settings").click();
   await expect(page.locator(".settings .keys")).toHaveText(["t t", "c c"]);
 });
