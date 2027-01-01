@@ -43,9 +43,7 @@ in part. The Markdown files are left as they are unless you edit them.
 
 ## Pages
 
-- Renaming pages, with links updated
-- Deleting pages
-- Merging pages
+- Merging pages, also by renaming one to the name of another
 - All pages view
 - Namespace hierarchy on a page
 - Page menu, for example to copy a page or open its file

@@ -16,6 +16,7 @@ import { FolderPicker } from "./FolderPicker";
 import { graphName, initialGraph, isAndroid, knownGraphs, newWindow, remember } from "./graphs";
 import { Outline } from "./Outline";
 import { assetCache, AssetsContext, FolderContext } from "./GraphImage";
+import { PageTitle } from "./PageTitle";
 import { parsePool } from "./parsePool";
 import { RemovedNotice, type Removal } from "./Removed";
 import { Search } from "./Search";
@@ -282,6 +283,34 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
     }
   };
 
+  const remember = (titles: string[]) => {
+    localStorage.setItem(recentKey, JSON.stringify(titles));
+    setRecent(titles);
+  };
+
+  const renamePage = async (from: string, to: string) => {
+    try {
+      const { title, stale } = await graph.rename(from, to);
+      remember(recent.map((t) => graph.page(t === from ? title : t).title));
+      go({ type: "page", title });
+      if (stale.length) failed(`Renamed, but these files changed meanwhile and have the old name: ${stale.join(", ")}`);
+    } catch (error) {
+      rerender();
+      failed(`Not renamed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+
+  const deletePage = async (title: string) => {
+    try {
+      await graph.delete(title);
+      remember(recent.filter((t) => t !== title));
+      journalView();
+    } catch (error) {
+      failed(`Not deleted: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    rerender();
+  };
+
   const outline = (page: Page, focus?: { block: number }) => (
     <Outline key={page.title} graph={graph} title={page.title} open={openPage} saved={rerender} failed={failed} focus={focus} removed={setRemoval} />
   );
@@ -428,7 +457,12 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
                 </>
               ) : (
                 <>
-                  <h1 className="title">{shownView.title}</h1>
+                  <PageTitle
+                    key={`title ${shownView.title}`}
+                    title={shownView.title}
+                    rename={graph.page(shownView.title).day ? null : (to) => renamePage(shownView.title, to)}
+                    remove={graph.page(shownView.title).path ? () => deletePage(shownView.title) : null}
+                  />
                   {outline(graph.page(shownView.title), shownView.focus)}
                   <Backlinks graph={graph} title={shownView.title} open={openPage} />
                 </>

@@ -14,6 +14,8 @@ pub fn run() {
             files::recycle_asset,
             files::list_assets,
             files::open_asset,
+            files::recycle_file,
+            files::rename_file,
             files::write_file
         ])
         .run(tauri::generate_context!())

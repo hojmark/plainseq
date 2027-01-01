@@ -1,6 +1,7 @@
 import { pdfOf } from "./assets";
 import { ednGet, ednSet } from "./edn";
 import { pageProperties, shownText, parseDoc, serialize, type Doc } from "./outline";
+import { editFavorites, renameRefs, setTitle, type Renames } from "./rename";
 import { fileFromTitle, formatDay, parseDay, readConfig, titleFromFile, type Config } from "./names";
 import { ConflictError, type AssetInfo, type Storage } from "./storage";
 
@@ -185,72 +186,74 @@ export class Graph {
 
   /** Reads files that are new or changed on disk. Returns whether anything changed. */
   refresh(progress?: (done: number, total: number) => void): Promise<boolean> {
-    return this.enqueue(async () => {
-      const listed = await this.storage.list();
-      let changed = false;
-      const seen = new Set(listed.map((f) => f.path));
-      for (const path of this.files.keys()) {
-        if (!seen.has(path)) changed = this.files.delete(path);
-      }
-      const stale = listed.filter(({ path, mtime }) => this.files.get(path)?.mtime !== mtime);
-      const pool = stale.length >= parallelFrom ? this.parser?.() : undefined;
-      const read: { path: string; mtime: number; text: string; doc?: Doc | null }[] = [];
-      const parsing: Promise<void>[] = [];
-      let batch: typeof read = [];
-      let done = listed.length - stale.length;
-      let painted = Date.now();
+    return this.enqueue(() => this.load(progress));
+  }
 
-      const paint = async () => {
-        if (!progress || Date.now() - painted <= 50) return;
-        progress(done, listed.length);
-        // Parsing is synchronous, so give the UI a chance to repaint.
-        await new Promise((resolve) => setTimeout(resolve));
-        painted = Date.now();
-      };
+  private async load(progress?: (done: number, total: number) => void): Promise<boolean> {
+    const listed = await this.storage.list();
+    let changed = false;
+    const seen = new Set(listed.map((f) => f.path));
+    for (const path of this.files.keys()) {
+      if (!seen.has(path)) changed = this.files.delete(path);
+    }
+    const stale = listed.filter(({ path, mtime }) => this.files.get(path)?.mtime !== mtime);
+    const pool = stale.length >= parallelFrom ? this.parser?.() : undefined;
+    const read: { path: string; mtime: number; text: string; doc?: Doc | null }[] = [];
+    const parsing: Promise<void>[] = [];
+    let batch: typeof read = [];
+    let done = listed.length - stale.length;
+    let painted = Date.now();
 
-      const send = () => {
-        const files = batch;
-        batch = [];
-        if (!pool || !files.length) return;
-        parsing.push(
-          pool.parse(files.map((f) => f.text)).then((docs) => {
-            files.forEach((f, i) => (f.doc = docs[i]));
-            done += files.length;
-            progress?.(done, listed.length);
-          }),
-        );
-      };
+    const paint = async () => {
+      if (!progress || Date.now() - painted <= 50) return;
+      progress(done, listed.length);
+      // Parsing is synchronous, so give the UI a chance to repaint.
+      await new Promise((resolve) => setTimeout(resolve));
+      painted = Date.now();
+    };
 
-      try {
-        for (const { path, mtime } of stale) {
-          await paint();
-          try {
-            const file = { path, mtime, text: await this.storage.read(path) };
-            read.push(file);
-            if (pool && path.endsWith(".md")) {
-              batch.push(file);
-              if (batch.length === batchSize) send();
-            } else done++;
-          } catch (error) {
-            done++;
-            console.warn(`Skipping ${path}`, error);
-          }
+    const send = () => {
+      const files = batch;
+      batch = [];
+      if (!pool || !files.length) return;
+      parsing.push(
+        pool.parse(files.map((f) => f.text)).then((docs) => {
+          files.forEach((f, i) => (f.doc = docs[i]));
+          done += files.length;
+          progress?.(done, listed.length);
+        }),
+      );
+    };
+
+    try {
+      for (const { path, mtime } of stale) {
+        await paint();
+        try {
+          const file = { path, mtime, text: await this.storage.read(path) };
+          read.push(file);
+          if (pool && path.endsWith(".md")) {
+            batch.push(file);
+            if (batch.length === batchSize) send();
+          } else done++;
+        } catch (error) {
+          done++;
+          console.warn(`Skipping ${path}`, error);
         }
-        send();
-        await Promise.all(parsing);
-      } finally {
-        pool?.close();
       }
+      send();
+      await Promise.all(parsing);
+    } finally {
+      pool?.close();
+    }
 
-      // In listed order, which decides between files that claim the same title.
-      for (const { path, mtime, text, doc } of read) {
-        if (!doc) await paint();
-        this.set(path, text, mtime, doc);
-        changed = true;
-      }
-      if (changed) this.index();
-      return changed;
-    });
+    // In listed order, which decides between files that claim the same title.
+    for (const { path, mtime, text, doc } of read) {
+      if (!doc) await paint();
+      this.set(path, text, mtime, doc);
+      changed = true;
+    }
+    if (changed) this.index();
+    return changed;
   }
 
   private set(path: string, text: string, mtime: number, parsed?: Doc | null) {
@@ -337,6 +340,117 @@ export class Graph {
       if (next === doc) return doc;
       await this.save(path, file?.text ?? null, serialize(next), next);
       return next;
+    });
+  }
+
+  /**
+   * Renames a page, the pages in its namespace, and what points at them. Returns the files that
+   * changed meanwhile and so still have the old name.
+   */
+  rename(from: string, to: string): Promise<{ title: string; stale: string[] }> {
+    return this.enqueue(async () => {
+      await this.load();
+      const page = this.page(from);
+      const title = to.trim().normalize("NFC");
+      if (page.day) throw new Error("Journals cannot be renamed");
+      if (!title || /\[\[|\]\]|[\r\n]|^\/|\/$/.test(title)) throw new Error("That is not a valid page name");
+      if (parseDay(title, this.config.titleFormat)) throw new Error("That name belongs to a journal");
+      if (title === page.title) return { title, stale: [] };
+
+      const old = key(page.title);
+      const renames = new Map([[old, title]]);
+      for (const [name, other] of this.pages) {
+        if (name.startsWith(`${old}/`)) renames.set(name, title + other.title.slice(page.title.length));
+        else if (name.includes(`[[${old}]]`)) {
+          const inner: Renames = new Map([[old, title]]);
+          renames.set(name, other.title.replace(/\[\[([^[\]]+)\]\]/g, (whole, n) => (inner.has(key(n)) ? `[[${title}]]` : whole)));
+        }
+      }
+
+      const moves = new Map<string, string>();
+      const titles = new Map<string, string>();
+      for (const [name, next] of renames) {
+        if (key(next) !== name && this.pages.get(key(next))?.path) {
+          throw new Error(`A page called “${next}” already exists. Merging pages is not supported`);
+        }
+        const path = this.pages.get(name)?.path;
+        if (!path) continue;
+        const target = path.replace(/[^/]+$/, () => `${fileFromTitle(next, this.config)}.md`);
+        if (target !== path && this.files.has(target)) throw new Error(`There already is a file ${target}`);
+        if (target !== path) moves.set(path, target);
+        titles.set(path, next);
+      }
+
+      const texts = new Map<string, string>();
+      for (const [path, file] of this.files) {
+        if (!/^(journals|pages)\/.*\.md$/.test(path)) continue;
+        let text = renameRefs(file.text, renames);
+        const next = titles.get(path);
+        if (next !== undefined) {
+          const named = /^title:: *\S/m.test(pageProperties(file.doc));
+          const stem = fileFromTitle(next, this.config);
+          if (named || titleFromFile(stem, this.config) !== next) text = setTitle(text, next);
+        }
+        if (text !== file.text) texts.set(path, text);
+      }
+      const config = this.files.get("logseq/config.edn");
+      if (config) {
+        const text = editFavorites(config.text, (name) => renames.get(key(name)) ?? name);
+        if (text !== config.text) texts.set("logseq/config.edn", text);
+      }
+
+      // Files first: should one of them fail, nothing else has changed yet.
+      const moved: [string, string][] = [];
+      try {
+        for (const [path, target] of moves) {
+          await this.storage.rename(path, target, this.files.get(path)!.text);
+          moved.push([path, target]);
+        }
+      } catch (error) {
+        for (const [path, target] of moved) await this.storage.rename(target, path, this.files.get(path)!.text);
+        await this.load();
+        throw error;
+      }
+
+      const stale: string[] = [];
+      for (const path of new Set([...moves.keys(), ...texts.keys()])) {
+        const { text } = this.files.get(path)!;
+        const target = moves.get(path) ?? path;
+        const next = texts.get(path);
+        try {
+          // An unknown mtime makes the next refresh read the file again.
+          const mtime = next === undefined ? -1 : await this.storage.write(target, text, next);
+          this.files.delete(path);
+          this.set(target, next ?? text, mtime);
+        } catch (error) {
+          console.warn(`Could not update ${target}`, error);
+          this.files.delete(path);
+          stale.push(target);
+        }
+      }
+      this.index();
+      await this.load();
+      return { title, stale };
+    });
+  }
+
+  /** Moves a page's file to the recycle folder. Links to the page stay. */
+  delete(title: string): Promise<void> {
+    return this.enqueue(async () => {
+      await this.load();
+      const { path } = this.page(title);
+      if (!path) return;
+      await this.storage.recycle(path, this.files.get(path)!.text);
+      this.files.delete(path);
+      const config = this.files.get("logseq/config.edn");
+      if (config) {
+        const text = editFavorites(config.text, (name) => (key(name) === key(title) ? null : name));
+        if (text !== config.text) {
+          const mtime = await this.storage.write("logseq/config.edn", config.text, text);
+          this.set("logseq/config.edn", text, mtime);
+        }
+      }
+      this.index();
     });
   }
 

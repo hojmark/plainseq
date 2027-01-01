@@ -47,6 +47,17 @@ async function open(page: Page, delay = 0, title = "Test") {
               delete state.files[a.path];
               return null;
             }
+            if (cmd === "rename_file" || cmd === "recycle_file") {
+              const { from, to, path, expected } = a as unknown as Record<string, string>;
+              const source = from ?? path;
+              await new Promise((resolve) => setTimeout(resolve, delay));
+              if (state.files[source] !== expected) throw "conflict";
+              const target = to ?? `logseq/.recycle/${path.replaceAll("/", "_")}`;
+              if (target in state.files) throw "File exists";
+              state.files[target] = state.files[source];
+              delete state.files[source];
+              return null;
+            }
             if (cmd === "write_asset") {
               const bytes = a as unknown as Uint8Array;
               const end = bytes.indexOf(10);
@@ -1036,7 +1047,7 @@ test.describe("on a touch screen", () => {
     await page.getByRole("button", { name: "Move down" }).tap();
     const moved = page1.replace("- first\n  id:: 1\n- second\n\t- child\n", "- second\n\t- child\n- first\n  id:: 1\n");
     await saved(page, moved);
-    await page.getByRole("button", { name: "Delete" }).tap();
+    await page.getByRole("button", { name: "Delete", exact: true }).tap();
     await saved(page, page1.replace("- first\n  id:: 1\n", ""));
     await page.getByRole("button", { name: "Done" }).tap();
     await expect(page.locator(".block.selected")).toHaveCount(0);
@@ -1140,4 +1151,35 @@ test("the highlight of a selected parent covers the room left of its children", 
   const child = page.locator(".block.selected", { hasText: "child" });
   await expect(child).toHaveCSS("--outdent", "1");
   await expect(page.locator(".block.selected", { hasText: "second" })).toHaveCSS("--outdent", "0");
+});
+
+for (const delay of [0, 300]) {
+  test(`renames a page and the links to it with ${delay} ms writes`, async ({ page }) => {
+    await open(page, delay);
+    // Typed and then left at once, so that its save is still under way.
+    await block(page, "last").click();
+    await page.keyboard.type("!");
+    await page.getByRole("heading", { name: "Test" }).click();
+    await page.getByRole("textbox", { name: "Page name" }).fill("Renamed");
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "Rename", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Renamed" })).toBeVisible();
+    await expect.poll(async () => (await files(page))["pages/Renamed.md"]).toBe(page1.replace("title:: Test", "title:: Renamed").replace("- last", "- last!"));
+    const after = await files(page);
+    expect(after["pages/Test.md"]).toBeUndefined();
+    expect(after["pages/Other.md"]).toBe("- untouched [[Renamed]]\n");
+  });
+}
+
+test("deletes a page into the recycle folder", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Delete page" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Delete page" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Test" })).toHaveCount(0);
+  const after = await files(page);
+  expect(after["pages/Test.md"]).toBeUndefined();
+  expect(after["logseq/.recycle/pages_Test.md"]).toBe(page1);
 });

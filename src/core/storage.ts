@@ -25,6 +25,10 @@ export interface Storage {
   writeAsset(path: string, content: Uint8Array): Promise<void>;
   /** Moves a file in `assets/` to `logseq/.recycle/`, never over one that is there. */
   recycleAsset(path: string): Promise<void>;
+  /** Moves a page or journal to another path. Fails if there is a file there, or on a conflict. */
+  rename(from: string, to: string, expected: string): Promise<void>;
+  /** Moves a page or journal to `logseq/.recycle/`, never over one that is there. Fails on a conflict. */
+  recycle(path: string, expected: string): Promise<void>;
   /** Fails with ConflictError unless the file still contains `expected` (null: does not exist). */
   write(path: string, expected: string | null, content: string): Promise<number>;
 }
@@ -72,8 +76,23 @@ export class MemoryStorage implements Storage {
     this.assets.set(path, content);
   }
 
+  async rename(from: string, to: string, expected: string) {
+    if (this.files.get(from)?.content !== expected) throw new ConflictError();
+    if (this.files.has(to)) throw new Error(`Already exists: ${to}`);
+    this.files.delete(from);
+    this.put(to, expected);
+  }
+
+  async recycle(path: string, expected: string) {
+    if (this.files.get(path)?.content !== expected) throw new ConflictError();
+    this.discard(path, new TextEncoder().encode(expected));
+  }
+
   async recycleAsset(path: string) {
-    const content = await this.readAsset(path);
+    this.discard(path, await this.readAsset(path));
+  }
+
+  private discard(path: string, content: Uint8Array) {
     const flat = path.replaceAll("/", "_");
     let name = flat;
     for (let n = 1; this.recycled.has(name); n++) name = `${n}_${flat}`;

@@ -41,6 +41,22 @@ export class TauriStorage implements Storage {
     }
   }
 
+  private async change(command: string, args: Record<string, string>) {
+    try {
+      await invoke(command, { root: this.root, ...args });
+    } catch (error) {
+      throw error === "conflict" ? new ConflictError() : new Error(String(error));
+    }
+  }
+
+  rename(from: string, to: string, expected: string) {
+    return this.change("rename_file", { from, to, expected });
+  }
+
+  recycle(path: string, expected: string) {
+    return this.change("recycle_file", { path, expected });
+  }
+
   async write(path: string, expected: string | null, content: string) {
     try {
       return await invoke<number>("write_file", { root: this.root, path, expected, content });

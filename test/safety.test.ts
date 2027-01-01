@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ednGet, ednSet } from "../src/core/edn";
-import { Graph } from "../src/core/graph";
+import { Graph, key } from "../src/core/graph";
 import { readConfig } from "../src/core/names";
 import { append, body, changeTask, depths, indent, outdent, parseDoc, paste, pastedBlocks, remove, removeLink, serialize, setBody, split, hasChildren, isCollapsed, setAllCollapsed, setCollapsed, type Doc, outlineText, removeRange, subtreeEnd, join, setDraft, shownText, fullText, indentRange, outdentRange, moveRange } from "../src/core/outline";
-import { MemoryStorage } from "../src/core/storage";
+import { ConflictError, MemoryStorage } from "../src/core/storage";
+import { parse, refs } from "../src/core/parse";
+import { renameRefs, setTitle } from "../src/core/rename";
 import { fixtures } from "./fixtures";
 
 const raws = (doc: Doc) => doc.blocks.map((b) => b.raw);
@@ -495,5 +497,308 @@ describe("changing a setting", () => {
     expect(graph.config.journals).toBe(false);
     await graph.setHomePage('A "b"');
     expect(graph.config.homePage).toBe('A "b"');
+  });
+});
+
+describe("renaming and deleting pages", () => {
+  const files = {
+    "pages/Old.md": "- about [[Old]]\n",
+    "pages/Old___sub.md": "- child\n",
+    "pages/Taken.md": "- taken\n",
+    "journals/2026_01_01.md":
+      "- [[old]] #Old, [[Old/sub]] [x]([[Old]]) #[[Old]] {{embed [[Old]]}}\r\n  tags:: a, Old\r\n- `[[Old]]` and #Older\r\n- ```\r\n  [[Old]]\r\n  ```\r\n\t- end [[Old]]",
+    "logseq/config.edn": '{:file/name-format :triple-lowbar\n :favorites ["Old" "Taken"]}\n',
+  };
+  const setup = async () => {
+    const storage = new MemoryStorage(files);
+    const graph = new Graph(storage);
+    await graph.refresh();
+    return { storage, graph };
+  };
+
+  it("changes only the links, tags and favorites that point to the page", async () => {
+    const { storage, graph } = await setup();
+    expect(await graph.rename("Old", "New name")).toEqual({ title: "New name", stale: [] });
+    expect(await storage.read("pages/New name.md")).toBe("- about [[New name]]\n");
+    expect(await storage.read("pages/New name___sub.md")).toBe("- child\n");
+    expect(await storage.read("journals/2026_01_01.md")).toBe(
+      "- [[New name]] #[[New name]], [[New name/sub]] [x]([[New name]]) #[[New name]] {{embed [[New name]]}}\r\n  tags:: a, New name\r\n- `[[Old]]` and #Older\r\n- ```\r\n  [[Old]]\r\n  ```\r\n\t- end [[New name]]",
+    );
+    expect(await storage.read("logseq/config.edn")).toContain(':favorites ["New name" "Taken"]');
+    await expect(storage.read("pages/Old.md")).rejects.toThrow();
+  });
+
+  it("writes nothing over another page", async () => {
+    for (const name of ["Taken", "taken", "", "a]]b", "Jan 1st, 2027"]) {
+      const { storage, graph } = await setup();
+      await expect(graph.rename("Old", name)).rejects.toThrow();
+      for (const [path, text] of Object.entries(files)) expect(await storage.read(path)).toBe(text);
+    }
+  });
+
+  it("renames by case only", async () => {
+    const { storage, graph } = await setup();
+    await graph.rename("Taken", "TAKEN");
+    expect(await storage.read("pages/TAKEN.md")).toBe("- taken\n");
+  });
+
+  it("keeps a name that a file name cannot hold in `title::`", async () => {
+    // Under the legacy format a dot in a file name stands for a slash.
+    const storage = new MemoryStorage({ "pages/Taken.md": "- taken\n" });
+    const graph = new Graph(storage);
+    await graph.refresh();
+    await graph.rename("Taken", "v1.2");
+    expect(graph.page("v1.2").path).toBeTruthy();
+    expect(await storage.read(graph.page("v1.2").path!)).toBe("title:: v1.2\n- taken\n");
+  });
+
+  it("recycles a deleted page and leaves the links", async () => {
+    const { storage, graph } = await setup();
+    await graph.delete("Old");
+    expect(storage.recycled.has("pages_Old.md")).toBe(true);
+    expect(await storage.read("journals/2026_01_01.md")).toBe(files["journals/2026_01_01.md"]);
+    expect(await storage.read("logseq/config.edn")).toContain(':favorites ["Taken"]');
+    expect(graph.page("Old").path).toBeNull();
+  });
+});
+
+describe("rewriting links", () => {
+  const renames = new Map([["old", "New name"]]);
+
+  /** Text that mentions the page without linking to it, or only looks as if it did. */
+  const untouched = [
+    "Old, old and Older",
+    "[[Older]] [[Bold]] [[ Old ]] [Old] [[Old",
+    "#Older #Bold a#Old #Old! (#Old) #Old:x #Old,x \\#Old",
+    "https://example.com/#Old http://example.com/Old",
+    "[Old](Old) ![Old](../assets/Old.png) [x](#Old)",
+    "`[[Old]]` and `#Old` and ``a ` [[Old]]``",
+    "Old:: value",
+    "related:: Old",
+    "```\n[[Old]] #Old\ntags:: Old\n```",
+    "~~~js\n[[Old]]\n~~~",
+    "``` clojure\n;; [[Old]]\n```",
+    "TODO ```\n[[Old]]\n```",
+    "> ```\n> [[Old]]\n> ```",
+    "#+BEGIN_SRC clojure\n[[Old]]\n#+END_SRC",
+    "#+BEGIN_EXAMPLE\n#Old\n#+END_EXAMPLE",
+  ];
+
+  /** Text with links, and what it should become. */
+  const changed: [string, string][] = [
+    ["[[Old]][[old]] [[OLD]]", "[[New name]][[New name]] [[New name]]"],
+    ["#Old, #old. #OLD", "#[[New name]], #[[New name]]. #[[New name]]"],
+    ["#[[Old]] [label]([[Old]])", "#[[New name]] [label]([[New name]])"],
+    ["**[[Old]]** ~~[[Old]]~~ ==#Old ==", "**[[New name]]** ~~[[New name]]~~ ==#Old =="],
+    ["tags:: Old, Older, [[Old]]", "tags:: New name, Older, [[New name]]"],
+    ["related:: [[Old]], #Old", "related:: [[New name]], #[[New name]]"],
+    ["{{embed [[Old]]}} {{query (and [[Old]] #Old )}}", "{{embed [[New name]]}} {{query (and [[New name]] #[[New name]] )}}"],
+    ["#+BEGIN_QUERY\n{:inputs [\"old\"] :query [[Old]]}\n#+END_QUERY", "#+BEGIN_QUERY\n{:inputs [\"old\"] :query [[New name]]}\n#+END_QUERY"],
+    ["`code` [[Old]] `more`", "`code` [[New name]] `more`"],
+    ["[[plans for [[Old]]]]", "[[plans for [[New name]]]]"],
+    ["```\ncode\n```\n[[Old]]", "```\ncode\n```\n[[New name]]"],
+    ["| [[Old]] | b |", "| [[New name]] | b |"],
+    ["SCHEDULED: <2027-01-01 Fri>\n:LOGBOOK:\n[[Old]]\n:END:", "SCHEDULED: <2027-01-01 Fri>\n:LOGBOOK:\n[[New name]]\n:END:"],
+  ];
+
+  const cases: [string, string][] = [...untouched.map((t): [string, string] => [t, t]), ...changed];
+
+  /** The cases as one file of nested blocks. */
+  const page = (side: 0 | 1, eol: string, ended: boolean, start: number) =>
+    cases
+      .map((_, n) => cases[(n + start) % cases.length][side])
+      .map((text, n) => {
+        const indent = "\t".repeat(n % 3);
+        return `${indent}- ${text.split("\n").join(`${eol}${indent}  `)}`;
+      })
+      .join(eol) + (ended ? eol : "");
+
+  it.each(cases)("%j", (from, to) => {
+    expect(renameRefs(`- ${from.replace(/\n/g, "\n  ")}\n`, renames)).toBe(`- ${to.replace(/\n/g, "\n  ")}\n`);
+  });
+
+  it.each(cases.map((_, n) => n))("keeps every other byte, with the cases starting at %i", (start) => {
+    for (const eol of ["\n", "\r\n"]) {
+      for (const ended of [true, false]) {
+        expect(renameRefs(page(0, eol, ended, start), renames)).toBe(page(1, eol, ended, start));
+      }
+    }
+  });
+
+  const samples = import.meta.glob("../sample/**/*.{md,edn}", { query: "?raw", import: "default", eager: true });
+  const corpus = [...Object.entries(fixtures), ...Object.entries(samples)] as [string, string][];
+  const shape = (text: string) => parseDoc(text).blocks.map((b) => [b.indent, b.bullet]);
+
+  it.each(corpus)("%s: a rename of some other page changes nothing", (_, text) => {
+    expect(renameRefs(text, new Map([["no such page", "x"]]))).toBe(text);
+    expect(renameRefs(text, new Map())).toBe(text);
+  });
+
+  it.each(corpus)("%s: renaming every page it links to changes only those links", (_, text) => {
+    const names = [...new Set(parseDoc(text).refs.map(key))].filter((n) => !/[[\]]/.test(n));
+    const all = new Map(names.map((name, i) => [name, `zz${i}zz`]));
+    const next = renameRefs(text, all);
+    expect(shape(next)).toEqual(shape(text));
+    // No link is left pointing at an old name.
+    expect(parseDoc(next).refs.map(key).filter((ref) => all.has(ref))).toEqual([]);
+    // With the names put back, the text is what it was, apart from their case.
+    const restored = next.replace(/zz(\d+)zz/g, (_, i) => names[Number(i)]);
+    expect(restored.toLowerCase()).toBe(text.toLowerCase());
+  });
+
+  /** What `mldoc` reads as code. */
+  const code = (node: unknown, out: string[] = []): string[] => {
+    if (Array.isArray(node) && (node[0] === "Src" || node[0] === "Code" || node[0] === "Example")) out.push(JSON.stringify(node));
+    else if (node && typeof node === "object") Object.values(node).forEach((child) => code(child, out));
+    return out;
+  };
+
+  /** The same numbers every run. */
+  const numbers = () => {
+    let seed = 1;
+    return (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+  };
+  const back = (text: string) => text.replace(/Zzz/g, "Old");
+
+  /** What must hold for any input. Returns what went wrong. */
+  const damage = (page: string) => {
+    const next = renameRefs(page, new Map([["old", "Zzz"]]));
+    if (back(next) !== page) return "other bytes changed";
+    const read = () => JSON.stringify(code(parse(page)));
+    const before = read();
+    // `mldoc` reads some runs of backticks differently from one call to the next. There is no code to
+    // compare with then.
+    if (read() !== before) return null;
+    const now = code(parse(next));
+    if (back(JSON.stringify(now)) !== before) return "code changed";
+    return now.some((c) => c.includes("Zzz")) ? "renamed in code" : null;
+  };
+
+  it("changes nothing but links, and no code, in thousands of broken pages", () => {
+    const pieces = [
+      "[[Old]]", "#Old", "text", " ", " ", "\n", "\n", "`", "``", "```", "~~~", "> ", "- ", "  ", "\t", "TODO ", "## ",
+      "#+BEGIN_SRC\n", "#+END_SRC\n", "#+BEGIN_QUERY\n", "#+END_QUERY\n", "tags:: ", "| ", "**", "(", "]]", "[[", "é ",
+    ];
+    const random = numbers();
+    const failures: string[] = [];
+    for (let run = 0; run < 20000 && failures.length < 5; run++) {
+      const text = Array.from({ length: 1 + random(24) }, () => pieces[random(pieces.length)]).join("");
+      const page = `- ${text}\n- [[Old]]\n`;
+      const wrong = damage(page);
+      if (wrong) failures.push(`${wrong}: ${JSON.stringify(page)}`);
+    }
+    expect(failures).toEqual([]);
+  }, 60_000);
+
+  it("leaves no link behind in thousands of well-formed pages", () => {
+    const blocks = [
+      "[[Old]]", "a #Old b", "TODO [#A] [[Old]]", "## [[Old]]", "> [[Old]] quoted", "`[[Old]]` then [[Old]]",
+      "```\n[[Old]]\n```", "```js\n#Old\n```\nafter [[Old]]", "> ```\n> [[Old]]\n> ```", "| [[Old]] |\n|---|",
+      "#+BEGIN_QUERY\n{:query [[Old]]}\n#+END_QUERY", "#+BEGIN_SRC\n[[Old]]\n#+END_SRC", "tags:: Old, x", "plain",
+      "[x]([[Old]]) **#Old** {{embed [[Old]]}}", "SCHEDULED: <2027-01-01 Fri>\n[[Old]]",
+    ];
+    const random = numbers();
+    const failures: string[] = [];
+    for (let run = 0; run < 3000 && failures.length < 5; run++) {
+      const page = Array.from({ length: 1 + random(6) }, () => {
+        const indent = "\t".repeat(random(3));
+        return `${indent}- ${blocks[random(blocks.length)].replace(/\n/g, `\n${indent}  `)}\n`;
+      }).join("");
+      const left = parse(renameRefs(page, new Map([["old", "Zzz"]]))).flatMap(([node]) => refs(node));
+      const wrong = damage(page) ?? (left.includes("Old") ? "link left" : null);
+      if (wrong) failures.push(`${wrong}: ${JSON.stringify(page)}`);
+    }
+    expect(failures).toEqual([]);
+  }, 60_000);
+
+  it("adds `title::` without disturbing what the file starts with", () => {
+    expect(setTitle("- a\n", "T $1")).toBe("title:: T $1\n- a\n");
+    expect(setTitle("\ufeff- a\n", "T")).toBe("\ufefftitle:: T\n- a\n");
+    expect(setTitle("---\nk: v\n---\n- a\n", "T")).toBe("---\nk: v\n---\ntitle:: T\n- a\n");
+    expect(setTitle("title:: Was\r\nicon:: x\r\n- title:: not this\r\n", "T")).toBe("title:: T\r\nicon:: x\r\n- title:: not this\r\n");
+    expect(setTitle("- icon:: x\n- a\n", "T")).toBe("- title:: T\n  icon:: x\n- a\n");
+    expect(setTitle("- title:: Was\n- a\n", "T")).toBe("- title:: T\n- a\n");
+    expect(setTitle("- a\n  title:: of a book\n", "T")).toBe("title:: T\n- a\n  title:: of a book\n");
+    expect(setTitle("", "T")).toBe("title:: T\n");
+  });
+});
+
+describe("renaming when files get in the way", () => {
+  const files = { "pages/Old.md": "- a\n", "pages/Old%2Fsub.md": "- b\n", "pages/x.md": "- [[Old]]\n", "pages/y.md": "- [[Old]]\n" };
+
+  const setup = async (storage = new MemoryStorage(files)) => {
+    const graph = new Graph(storage);
+    await graph.refresh();
+    return { storage, graph };
+  };
+  const all = async (storage: MemoryStorage) =>
+    Object.fromEntries(await Promise.all((await storage.list()).map(async ({ path }) => [path, await storage.read(path)])));
+
+  it("leaves a file that changed meanwhile as it is, and says so", async () => {
+    class Racing extends MemoryStorage {
+      async write(path: string, expected: string | null, content: string) {
+        // Syncthing brings in a change just before the write.
+        if (path === "pages/x.md") this.put(path, "- [[Old]] from elsewhere\n");
+        return super.write(path, expected, content);
+      }
+    }
+    const { storage, graph } = await setup(new Racing(files));
+    expect((await graph.rename("Old", "New")).stale).toEqual(["pages/x.md"]);
+    expect(await all(storage)).toEqual({
+      "pages/New.md": "- a\n",
+      "pages/New%2Fsub.md": "- b\n",
+      "pages/x.md": "- [[Old]] from elsewhere\n",
+      "pages/y.md": "- [[New]]\n",
+    });
+    expect(graph.doc(graph.page("x")).blocks[0].raw).toBe("- [[Old]] from elsewhere\n");
+  });
+
+  it("moves back what it has moved if a later file cannot be", async () => {
+    class Failing extends MemoryStorage {
+      async rename(from: string, to: string, expected: string) {
+        if (from === "pages/Old%2Fsub.md") throw new ConflictError();
+        return super.rename(from, to, expected);
+      }
+    }
+    const { storage, graph } = await setup(new Failing(files));
+    await expect(graph.rename("Old", "New")).rejects.toThrow(ConflictError);
+    expect(await all(storage)).toEqual(files);
+    expect(graph.page("Old").path).toBe("pages/Old.md");
+  });
+
+  it("refuses to move a page onto a file that another page claims", async () => {
+    const taken = { ...files, "pages/New.md": "title:: Something else\n" };
+    const { storage, graph } = await setup(new MemoryStorage(taken));
+    await expect(graph.rename("Old", "New")).rejects.toThrow("pages/New.md");
+    expect(await all(storage)).toEqual(taken);
+  });
+
+  it("reads what changed on disk before rewriting", async () => {
+    const { storage, graph } = await setup();
+    storage.put("pages/x.md", "- [[Old]] edited elsewhere\n");
+    storage.put("pages/z.md", "- new [[Old]]\n");
+    await graph.rename("Old", "New");
+    expect(await storage.read("pages/x.md")).toBe("- [[New]] edited elsewhere\n");
+    expect(await storage.read("pages/z.md")).toBe("- new [[New]]\n");
+  });
+
+  it("writes only the files that mention the page", async () => {
+    const written: string[] = [];
+    class Watching extends MemoryStorage {
+      async write(path: string, expected: string | null, content: string) {
+        written.push(path);
+        return super.write(path, expected, content);
+      }
+    }
+    const { graph } = await setup(new Watching({ ...files, "pages/other.md": "- [[Older]] `[[Old]]`\n" }));
+    await graph.rename("Old", "New");
+    expect(written.sort()).toEqual(["pages/x.md", "pages/y.md"]);
+  });
+
+  it("can be undone by renaming back", async () => {
+    const { storage, graph } = await setup();
+    await graph.rename("Old", "New");
+    await graph.rename("New", "Old");
+    expect(await all(storage)).toEqual(files);
   });
 });

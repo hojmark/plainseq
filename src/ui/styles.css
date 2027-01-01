@@ -124,6 +124,10 @@ section:first-of-type { min-height: 500px; margin-top: 0; padding-top: 0; border
 progress { width: min(20rem, 80vw); accent-color: var(--link); }
 .title { margin: 0 0 1rem; font-size: 2rem; font-weight: 500; color: var(--title); }
 section .title { cursor: pointer; }
+.page-title { display: flex; align-items: flex-start; gap: 0.5rem; }
+.page-title .title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.page-title input.title { padding: 0; border: 0; border-bottom: 1px solid var(--border); outline: 0; background: none; font-family: inherit; }
+.title.renamable { cursor: text; }
 .block { position: relative; display: flex; gap: 8px; padding: 2px 0; border-bottom: 1px solid transparent; border-radius: 4px; margin-left: calc(var(--depth, 0) * 29px); }
 /* A guide line under the bullet of each ancestor. */
 .block::before { content: ""; position: absolute; top: 0; bottom: -1px; right: 100%; width: calc(var(--depth, 0) * 29px); background: repeating-linear-gradient(to right, transparent 0 9px, var(--highlight) 9px 10px, transparent 10px 29px); pointer-events: none; }

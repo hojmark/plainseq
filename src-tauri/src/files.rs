@@ -206,7 +206,53 @@ pub async fn recycle_asset(root: String, path: String) -> Result<(), String> {
 
 /// Moves an attachment to `logseq/.recycle/`, named as Logseq does, but never over an existing file.
 fn recycle(root: &str, path: &str) -> Result<(), String> {
-    let source = resolve_asset(root, path)?;
+    discard(root, path, resolve_asset(root, path)?)
+}
+
+#[tauri::command]
+pub async fn recycle_file(root: String, path: String, expected: String) -> Result<(), String> {
+    remove(&root, &path, &expected)
+}
+
+/// Pages and journals can be moved, but not the config.
+fn note(root: &str, path: &str, expected: Option<&str>) -> Result<PathBuf, String> {
+    let file = resolve(root, path)?;
+    if !path.ends_with(".md") {
+        return Err(format!("Path not allowed: {path}"));
+    }
+    if let Some(expected) = expected {
+        if fs::read_to_string(&file).ok().as_deref() != Some(expected) {
+            return Err("conflict".into());
+        }
+    }
+    Ok(file)
+}
+
+fn remove(root: &str, path: &str, expected: &str) -> Result<(), String> {
+    discard(root, path, note(root, path, Some(expected))?)
+}
+
+#[tauri::command]
+pub async fn rename_file(root: String, from: String, to: String, expected: String) -> Result<(), String> {
+    rename(&root, &from, &to, &expected)
+}
+
+fn rename(root: &str, from: &str, to: &str, expected: &str) -> Result<(), String> {
+    use std::os::unix::fs::MetadataExt;
+    let source = note(root, from, Some(expected))?;
+    let target = note(root, to, None)?;
+    if let Ok(there) = target.symlink_metadata() {
+        // Where names ignore case, as on Android, a change of case finds the file itself.
+        let here = source.symlink_metadata().map_err(|e| e.to_string())?;
+        let itself = from.to_lowercase() == to.to_lowercase() && (here.dev(), here.ino()) == (there.dev(), there.ino());
+        if !itself {
+            return Err(format!("Already exists: {to}"));
+        }
+    }
+    fs::rename(source, target).map_err(|e| e.to_string())
+}
+
+fn discard(root: &str, path: &str, source: PathBuf) -> Result<(), String> {
     let dir = Path::new(root).join("logseq/.recycle");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let flat = path.replace('/', "_");
@@ -335,6 +381,24 @@ mod tests {
         create(&dir.join("assets/.hidden"), b"").unwrap();
         let listed = tauri::async_runtime::block_on(list_assets(dir.to_string_lossy().into_owned())).unwrap();
         assert_eq!(listed.iter().map(|a| (a.path.as_str(), a.size)).collect::<Vec<_>>(), [("assets/b/a.pdf", 3)]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn moves_notes_without_overwriting() {
+        let dir = std::env::temp_dir().join(format!("plainseq-move-{}", std::process::id()));
+        let root = dir.to_str().unwrap();
+        write(&dir.join("pages/a.md"), None, "a").unwrap();
+        write(&dir.join("pages/b.md"), None, "b").unwrap();
+        assert!(rename(root, "pages/a.md", "pages/b.md", "a").is_err());
+        assert_eq!(rename(root, "pages/a.md", "pages/c.md", "stale"), Err("conflict".into()));
+        rename(root, "pages/a.md", "pages/c.md", "a").unwrap();
+        assert_eq!(fs::read_to_string(dir.join("pages/c.md")).unwrap(), "a");
+        assert_eq!(remove(root, "pages/c.md", "stale"), Err("conflict".into()));
+        remove(root, "pages/c.md", "a").unwrap();
+        assert!(!dir.join("pages/c.md").exists());
+        assert_eq!(fs::read_to_string(dir.join("logseq/.recycle/pages_c.md")).unwrap(), "a");
+        assert!(remove(root, "logseq/config.edn", "").is_err());
         fs::remove_dir_all(dir).unwrap();
     }
 
