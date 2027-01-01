@@ -1,6 +1,8 @@
 // Text editing commands, ported from Logseq (github.com/logseq/og, AGPL-3.0):
 // src/main/frontend/handler/editor.cljs, util.cljc, util/cursor.cljs and config.cljs. Modified in 2027.
 
+import { inFence } from "./fence";
+
 /** The text of the editor and its selection. */
 export interface Selection {
   text: string;
@@ -130,4 +132,30 @@ export function linkAt(text: string, at: number): Target | null {
     if (!best || distance < best.distance) best = { distance, target };
   }
   return best?.target ?? null;
+}
+
+/** A page link or tag that is being typed. */
+export interface Completion {
+  query: string;
+  /** Where the part to replace begins: after the `[[`, or at the `#`. */
+  from: number;
+  tag: boolean;
+}
+
+export function completion(text: string, at: number): Completion | null {
+  const before = text.slice(0, at);
+  const line = before.slice(before.lastIndexOf("\n") + 1);
+  // Neither is a link in code.
+  if (inFence(before) || (line.split("`").length - 1) % 2) return null;
+  const link = /\[\[([^[\]]*)$/.exec(line);
+  if (link) return { query: link[1], from: at - link[1].length, tag: false };
+  const tag = /(?:^|\s)#([^\s#[\](),;"]+)$/.exec(line);
+  return tag ? { query: tag[1], from: at - tag[1].length - 1, tag: true } : null;
+}
+
+export function complete(text: string, at: number, { from, tag }: Completion, title: string): Selection {
+  const plain = /^[^\s#[\](),;"]*[^\s#[\](),;".!?:']$/.test(title);
+  const insert = !tag ? `${title}]]` : plain ? `#${title}` : `#[[${title}]]`;
+  const rest = !tag && text.startsWith("]]", at) ? at + 2 : at;
+  return caret(replace(text, from, rest, insert), from + insert.length);
 }

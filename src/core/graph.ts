@@ -270,18 +270,25 @@ export class Graph {
     );
   }
 
+  /** Pages whose title matches, best first. All of them for an empty query. */
+  matchingPages(query: string): Page[] {
+    const needle = key(query.trim());
+    const words = needle.split(/\s+/);
+    return this.sorted()
+      .flatMap((page) => {
+        const score = needle ? rank(key(page.title), needle, words) : 0;
+        return score === null ? [] : [{ page, score }];
+      })
+      .sort((a, b) => a.score - b.score)
+      .map(({ page }) => page);
+  }
+
   search(query: string): { pages: Page[]; blocks: BlockMatch[] } {
     const needle = key(query.trim());
     if (!needle) return { pages: [], blocks: [] };
     const words = needle.split(/\s+/);
     const sorted = this.sorted();
-    const pages = sorted
-      .flatMap((page) => {
-        const score = rank(key(page.title), needle, words);
-        return score === null ? [] : [{ page, score }];
-      })
-      .sort((a, b) => a.score - b.score)
-      .map(({ page }) => page);
+    const pages = this.matchingPages(query);
     const blocks: BlockMatch[] = [];
     for (const page of sorted) {
       if (!page.path) continue;

@@ -49,6 +49,7 @@ install apps.
 - [x] Outline editing, with indent and outdent buttons on Android
 - [x] Tasks
 - [x] Search
+- [x] Autocomplete for links and tags
 - [x] Pictures, added by paste, drag and drop, or from the phone
 - [x] Logseq's keyboard shortcuts, including your own from the graph's config
 - [x] Favorites from the graph's config and recent pages

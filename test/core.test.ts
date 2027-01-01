@@ -1,3 +1,4 @@
+import { complete, completion } from "../src/core/editing";
 import { assetPath, imageType, newAsset } from "../src/core/assets";
 import { describe, expect, it } from "vitest";
 import { Graph } from "../src/core/graph";
@@ -206,4 +207,19 @@ it("never writes over an attachment", async () => {
   await storage.writeAsset("assets/b.png", new Uint8Array([1]));
   await expect(storage.writeAsset("assets/b.png", new Uint8Array())).rejects.toThrow();
   expect(await storage.list()).toEqual([]);
+});
+
+it("completes the link or tag being typed", () => {
+  const typed = (text: string, title: string) => {
+    const at = text.indexOf("|");
+    const draft = text.replace("|", "");
+    const found = completion(draft, at);
+    return found && complete(draft, at, found, title).text;
+  };
+  expect(typed("a [[An| b", "Anna")).toBe("a [[Anna]] b");
+  expect(typed("[[An|]] b", "Anna")).toBe("[[Anna]] b");
+  expect(typed("#[[ra|", "raised beds")).toBe("#[[raised beds]]");
+  expect(typed("a #gar|", "garden")).toBe("a #garden");
+  expect(typed("#ra|", "raised beds")).toBe("#[[raised beds]]");
+  for (const text of ["# |", "## T|", "a#b|", "[[a]] b|", "`[[a|", "```\n[[a|"]) expect(typed(text, "x")).toBeNull();
 });

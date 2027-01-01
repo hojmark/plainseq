@@ -6,13 +6,14 @@ import { flushSync } from "react-dom";
 import { newAsset } from "../core/assets";
 import * as editor from "../core/editing";
 import { hasFence, indentCode, inFence } from "../core/fence";
-import type { Graph } from "../core/graph";
+import { key, type Graph } from "../core/graph";
 import { append, body, changeTask, depths, indent, outdent, remove, setBody, split, type Doc } from "../core/outline";
 import { ConflictError } from "../core/storage";
 import { cycleMarker, follow, markerOf, splice, trackTime, type Splice, type TaskChange } from "../core/tasks";
 import { isAndroid } from "./graphs";
 import { Markdown } from "./Markdown";
 import { matches, type ShortcutId } from "./shortcuts";
+import { Suggestions, type Suggestion } from "./Suggestions";
 import { Toolbar } from "./Toolbar";
 
 const commands: [ShortcutId, (selection: editor.Selection) => editor.Selection][] = [
@@ -75,6 +76,10 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
   const textarea = useRef<HTMLTextAreaElement>(null);
 
   const outline = useRef<HTMLDivElement>(null);
+  // Suggestions are only offered for what is being typed, at `at`.
+  const [typed, setTyped] = useState<{ base: Editing["base"]; at: number } | null>(null);
+  const [selected, setSelected] = useState(0);
+  const [dismissed, setDismissed] = useState<number | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const picking = useRef<Target | null>(null);
 
@@ -206,6 +211,22 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
     if (!current.current) return;
     const { state, cursor } = settle(current.current, textarea.current?.selectionStart);
     void structural(state, (d) => operation(d, state.index), () => [state.index, cursor]);
+  };
+
+  const completing = editing && typed?.base === editing.base ? editor.completion(editing.draft, typed.at) : null;
+  const suggestions: Suggestion[] = [];
+  if (completing && completing.from !== dismissed) {
+    const query = completing.query.trim();
+    const pages = graph.matchingPages(query).slice(0, 10);
+    suggestions.push(...pages.map((page) => ({ title: page.title })));
+    if (query && !pages.some((page) => key(page.title) === key(query))) suggestions.push({ title: query, isNew: true });
+  }
+
+  const choose = (title: string) => {
+    const element = textarea.current;
+    if (!element || !completing || !typed) return;
+    apply(element, (s) => editor.complete(s.text, typed.at, completing, title));
+    setTyped(null);
   };
 
   /** Tab and Shift+Tab: code lines within a fence, otherwise the block. */
@@ -364,6 +385,17 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
       if (to >= 0 && to < doc.blocks.length) go(state, to, by > 0 ? 0 : undefined);
     };
 
+    if (suggestions.length) {
+      const by = is("auto-complete/prev") ? -1 : is("auto-complete/next") ? 1 : 0;
+      if (by || is("auto-complete/complete") || e.key === "Escape") {
+        e.preventDefault();
+        if (by) setSelected((selected + by + suggestions.length) % suggestions.length);
+        else if (e.key === "Escape") setDismissed(completing!.from);
+        else choose(suggestions[selected].title);
+        return;
+      }
+    }
+
     const command = commands.find(([id]) => is(id))?.[1];
     if (command) {
       e.preventDefault();
@@ -444,7 +476,17 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
               rows={1}
               className={hasFence(editing.draft) ? "code" : undefined}
               value={editing.draft}
-              onChange={(e) => change({ ...editing, draft: e.target.value, cursor: e.target.selectionStart })}
+              onChange={(e) => {
+                const at = e.target.selectionStart;
+                change({ ...editing, draft: e.target.value, cursor: at });
+                setTyped({ base: editing.base, at });
+                setSelected(0);
+                if (editor.completion(e.target.value, at)?.from !== dismissed) setDismissed(null);
+              }}
+              onSelect={(e) => {
+                const at = e.currentTarget.selectionStart;
+                setTyped((t) => (t && t.at !== at ? { ...t, at } : t));
+              }}
               onKeyDown={onKeyDown}
               onPaste={onPaste}
               onBlur={() => onBlur(i)}
@@ -453,6 +495,9 @@ export function Outline({ graph, title, open, saved, failed, focus }: Props) {
             <div className="content" onClick={() => edit(doc, i)}>
               <Markdown text={body(block)} open={open} task={(c) => void toggle(i, c)} />
             </div>
+          )}
+          {editing?.index === i && suggestions.length > 0 && (
+            <Suggestions suggestions={suggestions} selected={selected} choose={choose} />
           )}
         </div>
       ))}

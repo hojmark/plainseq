@@ -592,3 +592,20 @@ test.describe("on Android", () => {
     await added(page, page1.replace("second", "second LINK"));
   });
 });
+
+for (const delay of [0, 300]) {
+  test(`links and tags are completed from the pages with ${delay} ms writes`, async ({ page }) => {
+    await open(page, delay);
+    await block(page, "last").click();
+    await page.keyboard.type(" [[oth");
+    await expect(page.getByRole("option").first()).toHaveText("Other");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type(" #cho");
+    await page.getByRole("option", { name: "Chores", exact: true }).click();
+    await page.keyboard.type(" [[new");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(editor(page)).toBeFocused();
+    await saved(page, page1.replace("last", "last [[Other]] #Chores [[new"));
+  });
+}

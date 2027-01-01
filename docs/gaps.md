@@ -23,7 +23,6 @@ in part. The Markdown files are left as they are unless you edit them.
 
 - `/` slash commands
 - `<` commands for inserting `#+BEGIN_...` blocks
-- Autocomplete for `[[page]]` links and `#tags`
 - Autocomplete for `((block))` references
 - Autocomplete for properties, templates and emoji
 - Automatic pairing of brackets, quotes and formatting characters
