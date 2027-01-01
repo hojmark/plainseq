@@ -189,7 +189,7 @@ pre[data-language]::before { content: attr(data-language); float: right; margin-
 .hljs-emphasis { font-style: italic; }
 .hljs-strong { font-weight: 700; }
 .unsupported { font-family: inherit; }
-blockquote { margin: 0; padding: 8px 20px; border-left: 4px solid var(--bg-2); background: var(--bg-2); }
+blockquote { margin: 0; padding: 8px 20px; border-left: 4px solid var(--border); background: var(--bg-2); }
 :not(pre) > code { padding: 2px 4px; border-radius: 3px; background: var(--code-bg); font-size: 0.9em; }
 .page-ref::before, .page-ref::after { color: var(--text); opacity: 0.3; }
 .page-ref::before { content: "[["; }
