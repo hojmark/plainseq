@@ -18,7 +18,7 @@ import { Search } from "./Search";
 import { Settings, type Spacing, type Theme } from "./Settings";
 import { label, sequenceReader, type ShortcutId } from "./shortcuts";
 import { Sidebar } from "./Sidebar";
-import { useDailyCheck } from "./update";
+import { useUpdateChecks } from "./update";
 import { UpdateNotice } from "./Updates";
 
 /** Outside Tauri (`npm run dev` in a browser) an in-memory copy of `sample/` is used. */
@@ -43,7 +43,7 @@ export function App() {
 
   const [spacing, setSpacing] = useState(() => (localStorage.getItem("spacing") ?? "logseq") as Spacing);
 
-  useDailyCheck();
+  useUpdateChecks();
 
   useEffect(() => {
     localStorage.setItem("spacing", spacing);

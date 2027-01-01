@@ -59,14 +59,17 @@ const fail = (error: unknown, version?: string) =>
   set({ state: "failed", message: error instanceof Error ? error.message : String(error), version });
 
 export async function checkForUpdate() {
-  if (["checking", "downloading", "ready"].includes(status.state)) return;
-  set({ state: "checking" });
+  if (status.state === "checking" || status.state === "downloading") return;
+  // A downloaded update stays ready to install, unless an even newer one turns up.
+  const ready = status.state === "ready" ? status.version : undefined;
+  if (!ready) set({ state: "checking" });
   try {
     const { version } = await atLeast(request("check", () => window.PlainseqAndroid!.checkForUpdate()));
     localStorage.setItem("updateChecked", String(Date.now()));
-    set(isNewer(version, await getVersion()) ? { state: "available", version } : { state: "current" });
+    const newer = isNewer(version, await getVersion());
+    if (!ready || (newer && version !== ready)) set(newer ? { state: "available", version } : { state: "current" });
   } catch (error) {
-    fail(error);
+    if (!ready) fail(error);
   }
 }
 
@@ -90,20 +93,32 @@ export async function installUpdate() {
   window.PlainseqAndroid!.installUpdate();
 }
 
-/** Checks at most once a day: when the app is launched or returned to, and while it stays open. */
-export function useDailyCheck() {
+/** Checks at every launch, and then at most once a day while the app stays open or is returned to. */
+export function useUpdateChecks() {
   useEffect(() => {
     const check = () => {
-      const due = Date.now() - Number(localStorage.getItem("updateChecked")) >= day;
-      if (document.visibilityState === "visible" && due && updatesOn()) void checkForUpdate();
+      if (document.visibilityState === "visible" && updatesOn()) void checkForUpdate();
+    };
+    const checkDaily = () => {
+      if (Date.now() - Number(localStorage.getItem("updateChecked")) >= day) check();
     };
     check();
     // Hourly, so that a check is at most an hour late.
-    const timer = setInterval(check, 60 * 60 * 1000);
-    document.addEventListener("visibilitychange", check);
+    const timer = setInterval(checkDaily, 60 * 60 * 1000);
+    document.addEventListener("visibilitychange", checkDaily);
     return () => {
       clearInterval(timer);
-      document.removeEventListener("visibilitychange", check);
+      document.removeEventListener("visibilitychange", checkDaily);
     };
   }, []);
+}
+
+/** "Later" hides one version for a day, also after a restart. */
+export function postpone(version: string) {
+  localStorage.setItem("updateLater", JSON.stringify({ version, until: Date.now() + day }));
+}
+
+export function postponedUntil(version: string): number {
+  const later = JSON.parse(localStorage.getItem("updateLater") ?? "null");
+  return later?.version === version ? later.until : 0;
 }

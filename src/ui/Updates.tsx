@@ -1,6 +1,6 @@
 import { IconCheck, IconCircleFilled, IconLoader2, IconX } from "@tabler/icons-react";
-import { useState } from "react";
-import { checkForUpdate, downloadUpdate, installUpdate, setUpdates, updatesOn, useUpdate } from "./update";
+import { useEffect, useReducer, useState } from "react";
+import { checkForUpdate, downloadUpdate, installUpdate, postpone, postponedUntil, setUpdates, updatesOn, useUpdate } from "./update";
 
 const icons = {
   current: <IconCheck className="status current" role="img" aria-label="Up to date" />,
@@ -68,7 +68,7 @@ export function UpdateSettings() {
             setOn(e.target.checked);
           }}
         />
-        <small>Looks for a new release on GitHub daily.</small>
+        <small>Looks for a new release on GitHub at start and daily.</small>
       </label>
       {on && (
         <div className="row">
@@ -80,16 +80,31 @@ export function UpdateSettings() {
   );
 }
 
-/** Shown over the notes when there is a newer version, until dismissed. */
+/** Shown over the notes when there is a newer version, unless postponed. */
 export function UpdateNotice() {
   const status = useUpdate();
-  const [dismissed, setDismissed] = useState("");
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
   const version = "version" in status ? status.version : undefined;
-  if (!version || version === dismissed) return null;
+  const wait = version ? postponedUntil(version) - Date.now() : 0;
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const timer = setTimeout(rerender, wait);
+    return () => clearTimeout(timer);
+  }, [wait]);
+
+  if (!version || wait > 0) return null;
   return (
     <div className="update" role="status">
       <Action />
-      <button onClick={() => setDismissed(version)}>Later</button>
+      <button
+        onClick={() => {
+          postpone(version);
+          rerender();
+        }}
+      >
+        Later
+      </button>
     </div>
   );
 }
