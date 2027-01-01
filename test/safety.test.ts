@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ednGet, ednSet } from "../src/core/edn";
 import { Graph } from "../src/core/graph";
 import { readConfig } from "../src/core/names";
-import { append, body, changeTask, depths, indent, outdent, parseDoc, paste, pastedBlocks, remove, removeLink, serialize, setBody, split, hasChildren, isCollapsed, setAllCollapsed, setCollapsed, type Doc, outlineText, removeRange, subtreeEnd, setDraft, shownText, fullText, indentRange, outdentRange, moveRange } from "../src/core/outline";
+import { append, body, changeTask, depths, indent, outdent, parseDoc, paste, pastedBlocks, remove, removeLink, serialize, setBody, split, hasChildren, isCollapsed, setAllCollapsed, setCollapsed, type Doc, outlineText, removeRange, subtreeEnd, join, setDraft, shownText, fullText, indentRange, outdentRange, moveRange } from "../src/core/outline";
 import { MemoryStorage } from "../src/core/storage";
 import { fixtures } from "./fixtures";
 
@@ -100,6 +100,18 @@ describe.each(Object.entries(fixtures))("%s", (_, text) => {
       // Saving the same text again adds nothing.
       if (next.blocks.length === doc.blocks.length) expect(serialize(setDraft(next, i, draft))).toBe(serialize(next));
     }
+  });
+
+  it.each(each)("joining the next block into %i loses nothing and leaves the others alone", (i) => {
+    const joined = join(doc, i, i + 1);
+    if (!joined) return;
+    const next = joined.doc;
+    expect(next.blocks.length).toBe(doc.blocks.length - 1);
+    expect(next.preamble).toBe(doc.preamble);
+    expect(next.blocks.slice(0, i).map((b) => b.raw)).toEqual(doc.blocks.slice(0, i).map((b) => b.raw));
+    expect(next.blocks.slice(i + 1).map((b) => b.raw)).toEqual(doc.blocks.slice(i + 2).map((b) => b.raw));
+    const letters = (text: string) => text.replace(/collapsed:: *(true|false)/g, "").replace(/[\s-]/g, "").split("").sort().join("");
+    expect(letters(next.blocks[i].raw)).toBe(letters(doc.blocks[i].raw + doc.blocks[i + 1].raw));
   });
 
   it.each(each)("moving block %i keeps every line, and moving it back restores the file", (i) => {

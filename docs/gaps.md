@@ -10,7 +10,6 @@ in part. The Markdown files are left as they are unless you edit them.
 - Zooming into a block, with breadcrumbs
 - Drag and drop of blocks
 - Undo and redo across blocks
-- Joining a block with the previous one using Backspace or Delete
 - Block context menu
 - Copying a block reference or block embed
 

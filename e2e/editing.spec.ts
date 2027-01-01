@@ -1113,3 +1113,22 @@ test("the arrows edit the first or last of the selected blocks", async ({ page }
   await expect(editor(page)).toHaveValue("second");
   expect(await editor(page).evaluate((e: HTMLTextAreaElement) => e.selectionStart)).toBe(0);
 });
+
+for (const delay of [0, 300]) {
+  test(`Backspace and Delete join blocks with ${delay} ms writes`, async ({ page }) => {
+    await open(page, delay);
+    await block(page, "second").click();
+    await press(page, "Home", "Backspace");
+    await expect(editor(page)).toHaveValue("firstsecond");
+    await page.keyboard.type("+");
+    await press(page, "Escape");
+    const joined = page1.replace("- first\n  id:: 1\n- second\n", "- first+second\n  id:: 1\n");
+    await saved(page, joined);
+    // The child is next, and comes up into its parent.
+    await block(page, "first+second").click();
+    await press(page, "End", "Delete");
+    await expect(editor(page)).toHaveValue("first+secondchild");
+    await press(page, "Escape");
+    await saved(page, joined.replace("- first+second\n  id:: 1\n\t- child\n", "- first+secondchild\n  id:: 1\n"));
+  });
+}

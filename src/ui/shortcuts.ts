@@ -34,6 +34,7 @@ const defaults = {
   "editor/new-block": "enter",
   "editor/new-line": "shift+enter",
   "editor/backspace": "backspace",
+  "editor/delete": "delete",
   "editor/paste-text-in-one-block-at-point": "mod+shift+v",
   "editor/indent": "tab",
   "editor/outdent": "shift+tab",

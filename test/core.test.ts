@@ -4,7 +4,7 @@ import { assetPath, imageType, newAsset } from "../src/core/assets";
 import { describe, expect, it } from "vitest";
 import { Graph } from "../src/core/graph";
 import { fileFromTitle, formatDay, parseDay, readConfig, titleFromFile } from "../src/core/names";
-import { append, body, depths, fullText, shownText, indentRange, moveRange, outdentRange, outlineText, indent, outdent, parseDoc, serialize, setBody, split } from "../src/core/outline";
+import { append, body, depths, join, fullText, shownText, indentRange, moveRange, outdentRange, outlineText, indent, outdent, parseDoc, serialize, setBody, split } from "../src/core/outline";
 import { ConflictError, MemoryStorage } from "../src/core/storage";
 
 const tricky = [
@@ -278,4 +278,23 @@ it("keeps id and collapsed out of the editor, but not out of the file", () => {
   expect(fullText(block, "TODO ```js\nx")).toBe("TODO ```js\nx\nid:: 1\ncollapsed:: true");
   const [code] = parseDoc("- ```\n  id:: not one\n  ```\n").blocks;
   expect(shownText(code)).toBe("```\nid:: not one\n```");
+});
+
+it("joins blocks, keeping properties and dates below the text", () => {
+  const joined = (text: string, i = 0, j = 1) => {
+    const result = join(parseDoc(text), i, j);
+    return result && [serialize(result.doc), result.cursor];
+  };
+  expect(joined("- a\n- b\n")).toEqual(["- ab\n", 1]);
+  expect(joined("- a\n  id:: 1\n- TODO b\n  SCHEDULED: <2027-01-02 Sat>\n")).toEqual([
+    "- aTODO b\n  id:: 1\n  SCHEDULED: <2027-01-02 Sat>\n",
+    1,
+  ]);
+  expect(joined("- a\n- \n  id:: 2\n")).toEqual(["- a\n  id:: 2\n", 1]);
+  expect(joined("- a\n  id:: 1\n- b\n  id:: 2\n")).toBeNull();
+  expect(joined("- a\n- ![i](../assets/i.png)\n")).toEqual(["- a ![i](../assets/i.png)\n", 1]);
+  // The children go to a sibling that has none, collapsed or not.
+  expect(joined("- a\n- b\n  collapsed:: true\n\t- c\n")).toEqual(["- ab\n  collapsed:: true\n\t- c\n", 1]);
+  expect(joined("- a\n\t- b\n\t\t- c\n")).toBeNull();
+  expect(joined("- ```\n  x\n  ```\n- b\n")).toEqual(["- ```\n  x\n  ```\n  b\n", 10]);
 });

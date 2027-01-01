@@ -396,6 +396,59 @@ export function removeLink(doc: Doc, i: number, link: string, nth: number): Doc 
   return null;
 }
 
+const hasId = (block: Block) => hiddenLines(body(block).split("\n")).some(({ name }) => name === "id");
+
+/** Both ids may be referenced, and a joined block can only keep one. */
+export const idsClash = (doc: Doc, i: number, j: number): boolean => hasId(doc.blocks[i]) && hasId(doc.blocks[j]);
+
+/** Text put right after one of these would no longer end it. */
+const closing = /^[ \t]*(```|~~~|\$\$|#\+END|\|)|(```|~~~)[ \t]*$/i;
+
+/**
+ * Backspace and Delete: joins block `j` into `i`, the visible one before it. As in Logseq, a block
+ * with children only joins a sibling without any, which gets them. Properties and dates of both are
+ * kept. Returns where the two texts meet, or null if they cannot be joined.
+ */
+export function join(doc: Doc, i: number, j: number): { doc: Doc; cursor: number } | null {
+  const depth = depths(doc.blocks);
+  const first = doc.blocks[i];
+  const second = doc.blocks[j];
+  if (!first?.bullet || !second?.bullet || idsClash(doc, i, j)) return null;
+  if (hasChildren(depth, j) && (j !== i + 1 || depth[i] !== depth[j])) return null;
+
+  // The joined block is collapsed as the one whose children it has was.
+  const open = (block: Block, keep: boolean) => {
+    const lines = body(block).split("\n");
+    const dropped = new Set(keep ? [] : hiddenLines(lines).flatMap(({ line, name }) => (name === "collapsed" ? [line] : [])));
+    return lines.filter((_, n) => !dropped.has(n));
+  };
+  const a = open(first, hasChildren(depth, i));
+  const b = open(second, hasChildren(depth, j));
+
+  const last = metadata(a.join("\n")).lastIndexOf(false);
+  let lines: string[];
+  let cursor = 0;
+  if (metadata(b.join("\n"))[0]) lines = [...a, ...b];
+  else if (last < 0) lines = [b[0], ...a, ...b.slice(1)];
+  else {
+    const apart = !!b[0] && closing.test(a[last]);
+    // An image that touches the word before it is read as a link.
+    const space = !apart && b[0].startsWith("![") && /\S$/.test(a[last]) ? " " : "";
+    const end = apart ? [a[last], b[0]] : [a[last] + space + b[0]];
+    lines = [...a.slice(0, last), ...end, ...a.slice(last + 1), ...b.slice(1)];
+    const head = a.slice(0, last + 1);
+    const hidden = new Set(hiddenLines(head).map(({ line }) => line));
+    cursor = head.filter((_, n) => !hidden.has(n)).join("\n").length + (apart ? 1 : 0);
+  }
+
+  const blocks = [...doc.blocks];
+  const text = lines.join("\n").replace(/\n+$/, "");
+  blocks[i] = withRaw(first, format(text, first.indent, true, doc.eol) + trailing((j === i + 1 ? second : first).raw));
+  blocks.splice(j, 1);
+  const next = rebuild(doc.preamble, blocks);
+  return next.blocks.length === blocks.length ? { doc: next, cursor } : null;
+}
+
 export const append = (doc: Doc, text = ""): Doc => insert(doc, doc.blocks.length, "", text);
 
 /** Enter: splits block `i` at `cursor` of `text`. Returns the index of the new block. */

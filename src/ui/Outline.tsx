@@ -30,8 +30,10 @@ import {
   hasChildren,
   hiddenBlocks,
   hiddenSplices,
+  idsClash,
   indent,
   isCollapsed,
+  join,
   moveRange,
   outdent,
   paste,
@@ -527,6 +529,32 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     if (await commit(state)) open(target.page);
   };
 
+  /** Backspace at the start of a block, or Delete at its end. */
+  const joinBlocks = (from: Editing, back: boolean) => {
+    const { state } = settle(from);
+    const d = setDraft(doc, state.index, state.draft);
+    if (d.blocks.length !== doc.blocks.length) return;
+    let i = state.index;
+    let j = state.index;
+    if (back) do i--;
+    while (hidden[i]);
+    else if (hasChildren(depth, i) && !hidden[i + 1]) j = i + 1;
+    // Otherwise only the next sibling, past any collapsed children.
+    else j = depth[subtreeEnd(depth, i)] === depth[i] ? subtreeEnd(depth, i) : -1;
+
+    const joined = i >= 0 && j >= 0 ? join(d, i, j) : null;
+    if (joined) {
+      return void structural(state, (latest) => join(latest, i, j)?.doc ?? latest, () => [i, joined.cursor]);
+    }
+    if (i >= 0 && j >= 0 && d.blocks[j] && idsClash(d, i, j)) {
+      if (state.draft) return failed("Not joined: both blocks have an id, and references to one would break");
+    }
+    // An empty block can always be removed.
+    if (back && !state.draft && !hasChildren(depth, state.index)) {
+      void structural(state, (latest) => remove(latest, state.index), () => [Math.max(i, 0), undefined]);
+    }
+  };
+
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const element = e.currentTarget;
     const { selectionStart, selectionEnd, value } = element;
@@ -621,17 +649,12 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     } else if (is("editor/follow-link")) {
       e.preventDefault();
       void followLink(selectionStart);
-    } else if (is("editor/backspace") && !value && depth[state.index + 1] !== depth[state.index] + 1) {
+    } else if (
+      selectionStart === selectionEnd &&
+      ((is("editor/backspace") && selectionStart === 0) || (is("editor/delete") && selectionStart === value.length))
+    ) {
       e.preventDefault();
-      void structural(
-        state,
-        (d) => remove(d, state.index),
-        () => {
-          let to = Math.max(state.index - 1, 0);
-          while (hidden[to]) to--;
-          return [to, undefined];
-        },
-      );
+      joinBlocks(state, is("editor/backspace"));
     } else if (is("editor/up")) vertical(-1);
     else if (is("editor/down")) vertical(1);
     // Otherwise Tab would leave the editor.
