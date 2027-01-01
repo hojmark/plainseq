@@ -90,6 +90,10 @@ workflow rejects a version without a suffix. Left empty, the version is the next
 `1.0.0-test.123`; only beta tags count towards the next one. Only a beta can become the latest release; other
 versions are always published as pre-releases.
 
+In-app updates on Android (`Updater.kt`) download `plainseq-<version>-android-arm64.apk` and `SHA256SUMS` from
+the latest release. Installed apps depend on these names, so do not change them. The setting only exists in builds
+made with the release workflow's `VITE_RELEASE` and `VITE_REPOSITORY` variables; set both to try it locally.
+
 ## Conventions
 
 - Logseq behaviour follows [Logseq OG](https://github.com/logseq/og), not the database version.

@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 // Part of the frontend, so that every build, including the Android app, comes with a copy.
 import license from "../../LICENSE?raw";
 import { accents, swatch, type Accent } from "./accent";
+import { canUpdate } from "./update";
+import { UpdateSettings } from "./Updates";
 import { Version } from "./Version";
 
 export type Theme = "system" | "dark" | "light";
@@ -33,6 +35,7 @@ export function Settings({ theme, setTheme, accent, setAccent, spacing, setSpaci
       <div className="modal settings" role="dialog" aria-label="Settings">
         <h2>Settings</h2>
         <Version />
+        {canUpdate() && <UpdateSettings />}
         <label>
           <span>Theme</span>
           <select value={theme} onChange={(e) => setTheme(e.target.value as Theme)}>

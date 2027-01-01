@@ -42,6 +42,9 @@ android {
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+        // Where in-app updates come from. Set by the release workflow; empty turns updates off.
+        val repository = System.getenv("VITE_REPOSITORY").takeIf { System.getenv("VITE_RELEASE") == "true" }
+        buildConfigField("String", "REPOSITORY", "\"${repository ?: ""}\"")
     }
     buildTypes {
         getByName("debug") {

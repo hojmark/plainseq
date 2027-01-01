@@ -26,10 +26,32 @@ class MainActivity : TauriActivity() {
   private var barDark = false
 
   override fun onWebViewCreate(webView: WebView) {
-    webView.addJavascriptInterface(Bridge(), "PlainseqAndroid")
+    webView.addJavascriptInterface(Bridge(Updater(this, webView)), "PlainseqAndroid")
   }
 
-  private inner class Bridge {
+  private inner class Bridge(private val updater: Updater) {
+    @JavascriptInterface
+    fun canUpdate() = updater.available()
+
+    @JavascriptInterface
+    fun canInstall() = updater.allowed()
+
+    @JavascriptInterface
+    fun allowInstall() = runOnUiThread { updater.openPermissionSettings() }
+
+    @JavascriptInterface
+    fun checkForUpdate() {
+      updater.check()
+    }
+
+    @JavascriptInterface
+    fun downloadUpdate(version: String) {
+      updater.download(version)
+    }
+
+    @JavascriptInterface
+    fun installUpdate() = runOnUiThread { updater.install() }
+
     @JavascriptInterface
     fun setBarColor(color: String, dark: Boolean) {
       runOnUiThread {

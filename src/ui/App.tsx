@@ -17,6 +17,8 @@ import { parsePool } from "./parsePool";
 import { Search } from "./Search";
 import { Settings, type Spacing, type Theme } from "./Settings";
 import { Sidebar } from "./Sidebar";
+import { useDailyCheck } from "./update";
+import { UpdateNotice } from "./Updates";
 
 /** Outside Tauri (`npm run dev` in a browser) an in-memory copy of `sample/` is used. */
 const sample = () =>
@@ -39,6 +41,8 @@ export function App() {
   const [accent, setAccent] = useState(() => (localStorage.getItem("accent") ?? "logseq") as Accent);
 
   const [spacing, setSpacing] = useState(() => (localStorage.getItem("spacing") ?? "logseq") as Spacing);
+
+  useDailyCheck();
 
   useEffect(() => {
     localStorage.setItem("spacing", spacing);
@@ -143,6 +147,7 @@ export function App() {
           )}
         </main>
       )}
+      <UpdateNotice />
       {/* Last, to be drawn above the sidebar and the dialogs it is opened from. */}
       {picking && (
         <FolderPicker
