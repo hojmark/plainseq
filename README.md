@@ -5,7 +5,7 @@
 
 **A lean Logseq OG (file version) alternative.**
 
-A small outliner for existing Markdown-based Logseq graphs, for Linux and Android.
+An outliner for existing Markdown-based Logseq graphs, for Linux and Android.
 For those who prefer to keep their notes as plain files: there is no database, just your Markdown.
 
 <p align="center">
