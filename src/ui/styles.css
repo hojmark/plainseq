@@ -217,7 +217,7 @@ button.marker { padding: 0; border: 0; background: none; }
 .confirm .actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
 .confirm button { padding: 0.4rem 0.8rem; }
 .missing { font-size: 0.9em; opacity: 0.6; }
-.lightbox { z-index: 4; align-items: center; padding: 1rem; cursor: zoom-out; }
+.overlay.lightbox { z-index: 4; align-items: center; padding: 1rem; cursor: zoom-out; }
 .lightbox img { max-width: 100%; max-height: 100%; }
 .table { overflow-x: auto; }
 table { border-collapse: collapse; }
