@@ -56,6 +56,8 @@ npm run tauri build -- --no-bundle
 npm run tauri android build -- --apk --target aarch64 x86_64   # x86_64 is for the emulator
 ```
 
+When a feature has been implemented, build the desktop app locally (`npm run tauri build -- --no-bundle`).
+
 Run the tests that cover what you changed. Changes to saving need cases in `test/safety.test.ts`, with new
 kinds of syntax added to `test/fixtures.ts`.
 
