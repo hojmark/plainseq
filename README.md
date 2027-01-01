@@ -45,7 +45,7 @@ install apps.
 
 - [x] Journals and pages
 - [x] Links, tags and linked mentions
-- [x] Text formatting, quotes and code blocks with syntax highlighting
+- [x] Text formatting, tables, quotes and code blocks with syntax highlighting
 - [x] Outline editing, collapsing, with indent and outdent buttons on Android
 - [x] Tasks
 - [x] Search

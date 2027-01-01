@@ -220,22 +220,38 @@ const openingFence = /^\s*(?:```|~~~|#\+BEGIN_SRC).*(?:\r?\n|$)/i;
 const closingFence = /(?:^|\r?\n)[ \t]*(?:```|~~~|#\+END_SRC)\s*$/i;
 
 /** The parts of a quote have no source positions, so any unknown part makes the whole quote plain text. */
-const quotable = (nodes: Node[]): boolean =>
-  nodes.every(([type, value]) => type === "Paragraph" || type === "Src" || (type === "Quote" && quotable(value)));
+const renderable = (nodes: Node[]): boolean =>
+  nodes.every(([type, value]) => ["Paragraph", "Src", "Table"].includes(type) || (type === "Quote" && renderable(value)));
 
-function quote(nodes: Node[], open: Open): ReactNode {
-  return (
-    <blockquote>
-      {nodes.map(([type, value], i) => {
-        if (type === "Src") {
-          return <CodeBlock key={i} code={value.lines.join("").trimEnd()} language={value.language} />;
-        }
-        if (type === "Quote") return <Fragment key={i}>{quote(value, open)}</Fragment>;
-        const end = value.findLastIndex((n: Node) => n[0] !== "Break_Line");
-        return <p key={i}>{inline(value.slice(0, end + 1), open)}</p>;
-      })}
-    </blockquote>
+function table({ header, groups }: any, open: Open): ReactNode {
+  const row = (cells: any[], Cell: "th" | "td", key: number) => (
+    <tr key={key}>
+      {cells.map((cell, i) => (
+        <Cell key={i}>{inline(cell, open)}</Cell>
+      ))}
+    </tr>
   );
+  return (
+    <div className="table">
+      <table>
+        {header && <thead>{row(header, "th", 0)}</thead>}
+        {groups.map((rows: any[], i: number) => (
+          <tbody key={i}>{rows.map((cells, n) => row(cells, "td", n))}</tbody>
+        ))}
+      </table>
+    </div>
+  );
+}
+
+/** Nodes inside another one, which `renderable` has accepted. */
+function nested(nodes: Node[], open: Open): ReactNode {
+  return nodes.map(([type, value], i) => {
+    if (type === "Src") return <CodeBlock key={i} code={value.lines.join("").trimEnd()} language={value.language} />;
+    if (type === "Quote") return <blockquote key={i}>{nested(value, open)}</blockquote>;
+    if (type === "Table") return <Fragment key={i}>{table(value, open)}</Fragment>;
+    const end = value.findLastIndex((n: Node) => n[0] !== "Break_Line");
+    return <p key={i}>{inline(value.slice(0, end + 1), open)}</p>;
+  });
 }
 
 function blocks(items: Item[], source: Uint8Array, open: Open, change?: Change): ReactNode[] {
@@ -272,12 +288,14 @@ function blocks(items: Item[], source: Uint8Array, open: Open, change?: Change):
         ));
       }
       case "Quote":
-        if (quotable(value)) return <Fragment key={i}>{quote(value, open)}</Fragment>;
+        if (renderable(value)) return <blockquote key={i}>{nested(value, open)}</blockquote>;
         return (
           <pre key={i} className="unsupported">
             {raw().trimEnd()}
           </pre>
         );
+      case "Table":
+        return <Fragment key={i}>{table(value, open)}</Fragment>;
       case "Src":
         return (
           <CodeBlock key={i} code={raw().replace(openingFence, "").replace(closingFence, "")} language={value.language} />

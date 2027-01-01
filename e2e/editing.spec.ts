@@ -670,3 +670,12 @@ test("the add button does not reuse an empty block that is collapsed away", asyn
   await page.keyboard.type("new");
   await expect.poll(async () => (await files(page))["pages/Test.md"]).toBe("- a\n  collapsed:: true\n\t-\n- new\n");
 });
+
+test("tables are shown as tables", async ({ page }) => {
+  await open(page);
+  await block(page, "last").click();
+  await editor(page).fill("| Bed | Crop |\n|---|---|\n| North | **beans** |");
+  await editor(page).press("Escape");
+  await expect(page.getByRole("columnheader")).toHaveText(["Bed", "Crop"]);
+  await expect(page.getByRole("cell")).toHaveText(["North", "beans"]);
+});
