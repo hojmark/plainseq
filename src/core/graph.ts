@@ -1,5 +1,6 @@
 import { pdfOf } from "./assets";
 import { ednGet, ednSet } from "./edn";
+import { findIssues, type Issue } from "./issues";
 import { pageProperties, shownText, parseDoc, serialize, type Doc } from "./outline";
 import { editFavorites, propertyRename, renameProperty, renameRefs, setTitle, type Renames } from "./rename";
 import { fileFromTitle, formatDay, parseDay, readConfig, titleFromFile, type Config } from "./names";
@@ -295,16 +296,34 @@ export class Graph {
     for (const [path, { doc }] of this.files) {
       const match = /^(journals|pages)\/(?:.*\/)?([^/]+)\.md$/.exec(path);
       if (!match) continue;
-      const day = match[1] === "journals" ? parseDay(match[2], this.config.fileFormat) : null;
-      const title =
-        /^title:: *(.+?)\r?$/m.exec(pageProperties(doc))?.[1] ??
-        (day ? formatDay(day, this.config.titleFormat) : titleFromFile(match[2], this.config));
+      const { title, day } = this.named(match[1], match[2], doc);
       this.pages.set(key(title), { title, path, day });
       referenced.push(...doc.refs);
     }
     for (const title of referenced) {
       if (!this.pages.has(key(title))) this.pages.set(key(title), this.missing(title));
     }
+  }
+
+  /** What a page or journal file is called. */
+  private named(folder: string, stem: string, doc: Doc): { title: string; day: string | null } {
+    const day = folder === "journals" ? parseDay(stem, this.config.fileFormat) : null;
+    const title =
+      /^title:: *(.+?)\r?$/m.exec(pageProperties(doc))?.[1] ??
+      (day ? formatDay(day, this.config.titleFormat) : titleFromFile(stem, this.config));
+    return { title, day };
+  }
+
+  /** Looked for when asked, as it takes a pass over every block. */
+  issues(): Issue[] {
+    const notes = [...this.files].flatMap(([path, { doc }]) => {
+      const match = /^(journals|pages)\/(?:.*\/)?([^/]+)\.md$/.exec(path);
+      if (!match) return [];
+      const { title } = this.named(match[1], match[2], doc);
+      const page = this.pages.get(key(title));
+      return [{ path, title: page?.title ?? title, shown: page?.path === path, doc }];
+    });
+    return findIssues(notes, this.unread, key);
   }
 
   private missing(title: string): Page {

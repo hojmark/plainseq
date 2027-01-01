@@ -1320,3 +1320,22 @@ test("a page being typed stays new after it is saved", async ({ page }) => {
   await saved(page, page1.replace("- last", "- last [[brandnew]]"));
   await expect(page.getByRole("option")).toHaveText("New page: brandnew");
 });
+
+test("the issues page is opened from the settings, and leads to the block", async ({ page }) => {
+  await open(page);
+  const settings = async () => {
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("button", { name: "Show issues" }).click();
+  };
+  await settings();
+  await expect(page.getByText("No issues found.")).toBeVisible();
+  await page.evaluate(() => {
+    const { state } = window as any;
+    state.files["pages/Twice.md"] = "- copy\n  id:: 1\n";
+    window.dispatchEvent(new Event("focus"));
+  });
+  const found = page.getByRole("region", { name: "Repeated block ids" }).getByRole("button");
+  await expect(found).toHaveCount(2);
+  await found.filter({ hasText: "pages/Twice.md" }).click();
+  await expect(page.locator("h1.title")).toHaveText("Twice");
+});

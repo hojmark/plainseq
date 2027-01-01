@@ -51,6 +51,7 @@ To update from within the app, turn on **Check for updates** in the settings.
 - [x] Logseq's keyboard shortcuts, including your own from the graph's config
 - [x] Favorites and recent pages
 - [x] Multiple graphs and windows
+- [x] A list of problems in the graph's files, such as sync conflict copies and hidden pages
 - [x] Themes
 - [ ] PDFs, videos and other attachments
 - [ ] Task queries and date picking

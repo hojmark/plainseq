@@ -25,6 +25,7 @@ interface Props {
   setAssets: (on: boolean) => void;
   homePage: string | null;
   setHomePage: (title: string) => void;
+  issues: () => void;
   close: () => void;
 }
 
@@ -81,6 +82,10 @@ export function Settings(props: Props) {
             <>
               <Version />
               {canUpdate() && <UpdateSettings />}
+              <div className="row">
+                <span>Problems in the graph's files</span>
+                <button onClick={props.issues}>Show issues</button>
+              </div>
               <label>
                 <span>Theme</span>
                 <select value={theme} onChange={(e) => setTheme(e.target.value as Theme)}>

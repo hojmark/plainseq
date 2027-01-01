@@ -332,3 +332,49 @@ it("pairs brackets and formatting characters as Logseq does", () => {
   expect(deletePair({ text: "a ()", start: 3, end: 3 })).toEqual({ text: "a ", start: 2, end: 2 });
   expect(deletePair({ text: "a (x)", start: 4, end: 4 })).toBeNull();
 });
+
+describe("issues in a graph", () => {
+  const issues = async (files: Record<string, string>) => {
+    const graph = new Graph(new MemoryStorage(files));
+    await graph.refresh();
+    return graph.issues().map(({ kind, path, line, page }) => [kind, path, line, page?.title ?? null]);
+  };
+
+  it("finds files that share a name, of which one is hidden", async () => {
+    expect(await issues({ "pages/Note.md": "- a\n", "pages/other.md": "title:: note\n- b\n" })).toEqual([
+      ["name", "pages/Note.md", undefined, null],
+      ["name", "pages/other.md", undefined, "note"],
+    ]);
+  });
+
+  it("finds sync conflict copies, without repeating what they share", async () => {
+    const text = "- a\n  id:: 1\n";
+    for (const copy of ["a.sync-conflict-20270101-120000-ABCDEFG", "a (conflicted copy 2027-01-01)", "a_conflict-20270101-120000"]) {
+      const found = await issues({ "pages/a.md": text, [`pages/${copy}.md`]: text });
+      expect(found.map(([kind, path]) => [kind, path])).toEqual([["conflict", `pages/${copy}.md`]]);
+    }
+  });
+
+  it("finds repeated ids by line, but not those in code", async () => {
+    expect(
+      await issues({
+        "pages/a.md": "title:: a\n\n- one\n  more\n- two\n  id:: 1\n",
+        "journals/2027_01_01.md": "- x\r\n\t- y\r\n\t  id:: 1\r\n- ```\r\n  id:: 2\r\n  ```\r\n",
+        "pages/b.md": "- ```\n  id:: 2\n  ```\n- id:: \n- id:: \n",
+      }),
+    ).toEqual([
+      ["id", "journals/2027_01_01.md", 3, "Jan 1st, 2027"],
+      ["id", "pages/a.md", 6, "a"],
+    ]);
+  });
+
+  it("finds none in the sample graphs", async () => {
+    const samples = import.meta.glob("../sample-graphs/*/**/*.{md,edn}", { query: "?raw", import: "default", eager: true });
+    for (const graph of ["features", "showcase"]) {
+      const prefix = `../sample-graphs/${graph}/`;
+      const files = Object.entries(samples).filter(([path]) => path.startsWith(prefix));
+      expect(files.length).toBeGreaterThan(0);
+      expect(await issues(Object.fromEntries(files.map(([path, text]) => [path.slice(prefix.length), text as string])))).toEqual([]);
+    }
+  });
+});

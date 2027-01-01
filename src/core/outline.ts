@@ -156,6 +156,14 @@ function hiddenLines(lines: string[]): { line: number; name: string }[] {
   });
 }
 
+/** The block's `id::`, which references point to. */
+export function blockId(block: Block): { id: string; line: number } | null {
+  const lines = body(block).split("\n");
+  const found = hiddenLines(lines).find(({ name }) => name === "id");
+  const id = found && lines[found.line].slice(4).trim();
+  return found && id ? { id, line: found.line } : null;
+}
+
 /** A block's text as it is edited and quoted, without those properties. */
 export function shownText(block: Block): string {
   const lines = body(block).split("\n");

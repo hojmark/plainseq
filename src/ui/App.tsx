@@ -13,6 +13,7 @@ import { paintSystemBars } from "./android";
 import { AllGraphs } from "./AllGraphs";
 import { Assets } from "./Assets";
 import { FolderPicker } from "./FolderPicker";
+import { Issues } from "./Issues";
 import { graphName, initialGraph, isAndroid, knownGraphs, newWindow, remember } from "./graphs";
 import { Outline } from "./Outline";
 import { assetCache, AssetsContext, FolderContext } from "./GraphImage";
@@ -170,7 +171,7 @@ export function App() {
   );
 }
 
-type View = { type: "journals" } | { type: "assets" } | { type: "page"; title: string; focus?: { block: number } };
+type View = { type: "journals" } | { type: "assets" } | { type: "issues" } | { type: "page"; title: string; focus?: { block: number } };
 
 interface GraphViewProps {
   graph: Graph;
@@ -459,7 +460,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
                 <div className="unreadable" role="status">
                   Could not read {unreadable.slice(0, 3).join(", ")}
                   {unreadable.length > 3 && ` and ${unreadable.length - 3} more`}. What is in {unreadable.length > 1 ? "them" : "it"} is missing
-                  from pages, search and linked mentions.
+                  from pages, search and linked mentions. <button onClick={() => go({ type: "issues" })}>Show issues</button>
                 </div>
               )}
               {removal && <RemovedNotice removal={removal} undo={() => void undoRemoval(removal)} close={() => setRemoval(null)} />}
@@ -474,6 +475,11 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
                     </section>
                   ))}
                   {journals.length > shown && <button onClick={() => setShown(shown + 7)}>Older entries</button>}
+                </>
+              ) : shownView.type === "issues" ? (
+                <>
+                  <h1 className="title">Issues</h1>
+                  <Issues graph={graph} open={openPage} />
                 </>
               ) : shownView.type === "assets" ? (
                 <>
@@ -511,6 +517,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
               setAssets={(on) => save(graph.setAssets(on))}
               homePage={graph.config.homePage}
               setHomePage={(title) => save(graph.setHomePage(title))}
+              issues={() => go({ type: "issues" })}
               close={closeDialog}
             />
           )}
