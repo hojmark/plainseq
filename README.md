@@ -6,7 +6,7 @@
 **A lean Logseq OG (file version) alternative.**
 
 A small outliner for existing Markdown-based Logseq graphs, for Linux and Android.
-It has no database: the Markdown files are the only stored data.
+For those who prefer to keep their notes as plain files: there is no database, just your Markdown.
 
 <p align="center">
   <a href="docs/linux-dark.png">
@@ -31,11 +31,11 @@ It has no database: the Markdown files are the only stored data.
 curl -fsSL https://raw.githubusercontent.com/hojmark/plainseq/main/install.sh | bash
 ```
 
-This adds Plainseq to your applications menu. Run again to update.
+This adds Plainseq to your applications menu. Run it again to update.
 
 ### Android 🤖
 
-Download the APK from the [releases](https://github.com/hojmark/plainseq/releases).
+Download the APK from the [latest release](https://github.com/hojmark/plainseq/releases/latest).
 
 ## 🌟 Features
 
@@ -52,7 +52,7 @@ Download the APK from the [releases](https://github.com/hojmark/plainseq/release
 - [ ] Images and other assets
 - [ ] Task queries, and picking scheduled and deadline dates
 - [ ] Block references and embeds
-- [ ] Properties (today only `title::`, `icon::` and `tags::` have an effect)
+- [ ] Properties (only `title::`, `icon::` and `tags::` so far)
 - [ ] Adding and removing favorites
 - [ ] Right sidebar
 - [ ] ...
