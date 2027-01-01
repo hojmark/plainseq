@@ -14,7 +14,7 @@ import { AllGraphs } from "./AllGraphs";
 import { FolderPicker } from "./FolderPicker";
 import { graphName, initialGraph, isAndroid, knownGraphs, newWindow, remember } from "./graphs";
 import { Outline } from "./Outline";
-import { assetCache, AssetsContext } from "./Picture";
+import { assetCache, AssetsContext, FolderContext } from "./Picture";
 import { parsePool } from "./parsePool";
 import { Search } from "./Search";
 import { Settings, type Spacing, type Theme } from "./Settings";
@@ -342,80 +342,82 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
 
   return (
     <AssetsContext.Provider value={assets}>
-      <div className="layout" data-brackets={graph.config.showBrackets}>
-        {/* Only shown on phones, to take the tap that closes the sidebar. Before it, to be drawn beneath. */}
-        {sidebar && <div className="backdrop" onClick={toggleSidebar} />}
-        {sidebar && (
-          <Sidebar
-            root={folder}
-            shortcuts={shortcuts}
-            actions={actions}
-            favorites={graph.config.favorites.map(link)}
-            recent={recent.slice(0, 15).map(link)}
-            toggle={toggleSidebar}
-            search={() => setDialog("search")}
-            journals={journalView}
-            atJournals={view.type === "journals"}
-            open={openPage}
-          />
-        )}
-        <div className="page">
-          <header className="bar">
-            {!sidebar && (
-              <>
-                <button className="icon" onClick={toggleSidebar} aria-label="Toggle left sidebar" data-keys={label("ui/toggle-left-sidebar", shortcuts) || undefined} data-side="bottom">
-                  <IconMenu2 />
-                </button>
-                <button className="icon" onClick={() => setDialog("search")} aria-label="Search" data-keys={label("go/search", shortcuts) || undefined} data-side="right">
-                  <IconSearch />
-                </button>
-              </>
-            )}
-            <span className="spacer" />
-            <button className="icon" onClick={journalView} aria-label="Home" data-keys={label("go/home", shortcuts) || undefined} data-side="left">
-              <IconHome />
-            </button>
-            <button className="icon" onClick={() => setDialog("settings")} title="Settings">
-              <IconDots />
-            </button>
-          </header>
-          <main>
-            {view.type === "journals" ? (
-              <>
-                {journals.slice(0, shown).map((page) => (
-                  <section key={page.title}>
-                    <h1 className="title" onClick={() => openPage(page.title)}>
-                      {page.title}
-                    </h1>
-                    {outline(page)}
-                  </section>
-                ))}
-                {journals.length > shown && <button onClick={() => setShown(shown + 7)}>Older entries</button>}
-              </>
-            ) : (
-              <>
-                <h1 className="title">{view.title}</h1>
-                {outline(graph.page(view.title), view.focus)}
-                <Backlinks graph={graph} title={view.title} open={openPage} />
-              </>
-            )}
-          </main>
+      <FolderContext.Provider value={folder}>
+        <div className="layout" data-brackets={graph.config.showBrackets}>
+          {/* Only shown on phones, to take the tap that closes the sidebar. Before it, to be drawn beneath. */}
+          {sidebar && <div className="backdrop" onClick={toggleSidebar} />}
+          {sidebar && (
+            <Sidebar
+              root={folder}
+              shortcuts={shortcuts}
+              actions={actions}
+              favorites={graph.config.favorites.map(link)}
+              recent={recent.slice(0, 15).map(link)}
+              toggle={toggleSidebar}
+              search={() => setDialog("search")}
+              journals={journalView}
+              atJournals={view.type === "journals"}
+              open={openPage}
+            />
+          )}
+          <div className="page">
+            <header className="bar">
+              {!sidebar && (
+                <>
+                  <button className="icon" onClick={toggleSidebar} aria-label="Toggle left sidebar" data-keys={label("ui/toggle-left-sidebar", shortcuts) || undefined} data-side="bottom">
+                    <IconMenu2 />
+                  </button>
+                  <button className="icon" onClick={() => setDialog("search")} aria-label="Search" data-keys={label("go/search", shortcuts) || undefined} data-side="right">
+                    <IconSearch />
+                  </button>
+                </>
+              )}
+              <span className="spacer" />
+              <button className="icon" onClick={journalView} aria-label="Home" data-keys={label("go/home", shortcuts) || undefined} data-side="left">
+                <IconHome />
+              </button>
+              <button className="icon" onClick={() => setDialog("settings")} title="Settings">
+                <IconDots />
+              </button>
+            </header>
+            <main>
+              {view.type === "journals" ? (
+                <>
+                  {journals.slice(0, shown).map((page) => (
+                    <section key={page.title}>
+                      <h1 className="title" onClick={() => openPage(page.title)}>
+                        {page.title}
+                      </h1>
+                      {outline(page)}
+                    </section>
+                  ))}
+                  {journals.length > shown && <button onClick={() => setShown(shown + 7)}>Older entries</button>}
+                </>
+              ) : (
+                <>
+                  <h1 className="title">{view.title}</h1>
+                  {outline(graph.page(view.title), view.focus)}
+                  <Backlinks graph={graph} title={view.title} open={openPage} />
+                </>
+              )}
+            </main>
+          </div>
+          {dialog === "search" && <Search graph={graph} recent={recent} open={openPage} close={closeDialog} />}
+          {dialog === "settings" && (
+            <Settings
+              shortcuts={shortcuts}
+              theme={theme}
+              setTheme={setTheme}
+              accent={accent}
+              setAccent={setAccent}
+              spacing={spacing}
+              setSpacing={setSpacing}
+              close={closeDialog}
+            />
+          )}
+          {dialog === "graphs" && add && <AllGraphs root={folder} switchTo={switchTo} add={add} close={closeDialog} />}
         </div>
-        {dialog === "search" && <Search graph={graph} recent={recent} open={openPage} close={closeDialog} />}
-        {dialog === "settings" && (
-          <Settings
-            shortcuts={shortcuts}
-            theme={theme}
-            setTheme={setTheme}
-            accent={accent}
-            setAccent={setAccent}
-            spacing={spacing}
-            setSpacing={setSpacing}
-            close={closeDialog}
-          />
-        )}
-        {dialog === "graphs" && add && <AllGraphs root={folder} switchTo={switchTo} add={add} close={closeDialog} />}
-      </div>
+      </FolderContext.Provider>
     </AssetsContext.Provider>
   );
 }

@@ -50,7 +50,7 @@ install apps.
 - [x] Tasks
 - [x] Search
 - [x] Autocomplete for links and tags
-- [x] Pictures, added by paste, drag and drop, or from the phone, and copied or deleted on hover
+- [x] Pictures, added by paste, drag and drop, or from the phone, and edited, copied or deleted on hover or long press
 - [x] Logseq's keyboard shortcuts, including your own from the graph's config
 - [x] Favorites from the graph's config and recent pages
 - [x] Multiple graphs and windows
