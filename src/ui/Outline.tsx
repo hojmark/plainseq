@@ -508,7 +508,7 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
       return apply(e.currentTarget, () => linked);
     }
     const html = text ? e.clipboardData.getData("text/html") : "";
-    const converted = html ? htmlBlocks(html) : null;
+    const converted = html ? htmlBlocks(html, text) : null;
     const rest = value.slice(selectionEnd);
     // A single block goes in at the cursor.
     if (converted?.length === 1) {

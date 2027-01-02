@@ -2,18 +2,22 @@ import type { Pasted } from "../core/outline";
 import { webAddress } from "./webImage";
 
 const marks: Record<string, string> = { B: "**", STRONG: "**", I: "*", EM: "*", DEL: "~~", S: "~~", STRIKE: "~~", MARK: "==" };
-const skipped = new Set(["HEAD", "STYLE", "SCRIPT", "TITLE", "META", "TEMPLATE", "NOSCRIPT", "SVG", "MATH", "BUTTON", "INPUT", "SELECT"]);
+const skipped = new Set(["HEAD", "STYLE", "SCRIPT", "TITLE", "META", "TEMPLATE", "NOSCRIPT", "SVG", "INPUT", "SELECT"]);
 const separate = new Set(
   "ADDRESS ARTICLE ASIDE CAPTION CENTER DD DETAILS DIV DL DT FIGCAPTION FIGURE FOOTER HEADER HR MAIN NAV P SECTION SUMMARY TR".split(" "),
 );
-const formatted = "a[href], b, strong, i, em, del, s, strike, mark, code, pre, img, table, blockquote, li, h1, h2, h3, h4, h5, h6";
+const formatted = "a[href], b, strong, i, em, del, s, strike, mark, code, pre, img, table, blockquote, li, h1, h2, h3, h4, h5, h6, sup, sub, math";
+
+/** Any address that can be opened from a note, not only those on the web. */
+const linkAddress = (url: string | null) =>
+  webAddress(url) ?? (/^(?!https?:|javascript:|data:)[a-z][\w+.-]+:[^\s()<>]+$/i.test(url ?? "") ? url : null);
 
 /** Puts markers around text, outside of which its surrounding spaces stay. */
 const wrap = (text: string, mark: string) =>
   text.replace(/^(\s*)([\s\S]*?)(\s*)$/, (all, before, inner, after) => (inner ? before + mark + inner + [...mark].reverse().join("") + after : all));
 
 /** The marks an element asks for, by its tag or its style. */
-function marksOf(element: HTMLElement): string[] {
+function marksOf(element: HTMLElement | MathMLElement): string[] {
   const { fontWeight, fontStyle, textDecorationLine, textDecoration } = element.style;
   const mark = marks[element.tagName];
   // Google Docs wraps everything in a <b> that is not bold.
@@ -28,13 +32,40 @@ function marksOf(element: HTMLElement): string[] {
 }
 
 /**
+ * WebKitGTK rewrites pasted HTML, and can drop the space after a link. Puts back the spaces between
+ * two pieces of text that the plain text of the copy has.
+ */
+function restoreSpaces(body: HTMLElement, plain: string) {
+  let letters = "";
+  const spaced = new Set<number>();
+  for (const [part] of plain.matchAll(/\s+|\S/g)) {
+    if (/\s/.test(part)) spaced.add(letters.length);
+    else letters += part;
+  }
+  const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+  let end = 0;
+  let open = false;
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    const own = node.data.replace(/\s+/g, "");
+    // Only text that directly follows what was matched before it, or it may be another occurrence.
+    const follows = own !== "" && letters.startsWith(own, end);
+    if (follows && open && spaced.has(end) && !/^\s/.test(node.data)) node.data = ` ${node.data}`;
+    const at = own ? letters.indexOf(own, end) : -1;
+    if (at >= 0 && at - end < 200) end = at + own.length;
+    open = own ? !/\s$/.test(node.data) : open && !node.data;
+  }
+}
+
+/**
  * The blocks for the HTML of a copy, with its formatting as Markdown. Null if there is none to keep,
  * or it comes from a code editor, whose colored text is best pasted as it is.
  */
-export function htmlBlocks(html: string): Pasted[] | null {
+export function htmlBlocks(html: string, plain: string): Pasted[] | null {
   const { body } = new DOMParser().parseFromString(html, "text/html");
   if ([...body.querySelectorAll("div")].some((div) => div.style.whiteSpace === "pre")) return null;
   if (!body.querySelector(formatted) && ![...body.querySelectorAll("span")].some((span) => marksOf(span).length)) return null;
+
+  restoreSpaces(body, plain);
 
   const blocks: Pasted[] = [];
   let line = "";
@@ -67,13 +98,14 @@ export function htmlBlocks(html: string): Pasted[] | null {
       line += node.textContent!.replace(/\s+/g, " ");
       return;
     }
-    if (!(node instanceof HTMLElement)) return;
+    if (!(node instanceof HTMLElement || node instanceof MathMLElement)) return;
     const tag = node.tagName.toUpperCase();
     if (skipped.has(tag) || node.style.display === "none") return;
-    // Footnote markers, such as [1] on Wikipedia.
-    if (tag === "SUP" && node.querySelector("a") && /^(\s*\[[^[\]]*\])+\s*$/.test(node.textContent!)) return;
-
-    if (tag === "BR") line += "\n";
+    if (tag === "MATH") {
+      const tex = node.querySelector('annotation[encoding="application/x-tex"]')?.textContent?.trim();
+      line += tex ? `$${tex}$` : node.textContent!.replace(/\s+/g, " ").trim();
+    } else if (node.namespaceURI === "http://www.w3.org/1998/Math/MathML") children(node, active);
+    else if (tag === "BR") line += "\n";
     else if (tag === "IMG") {
       const address = webAddress(node.getAttribute("src"));
       const alt = node.getAttribute("alt")?.replace(/[[\]\s]+/g, " ").trim() ?? "";
@@ -81,14 +113,29 @@ export function htmlBlocks(html: string): Pasted[] | null {
       if (address) line += `${/\S$/.test(line) ? " " : ""}![${alt}](${address})`;
     } else if (tag === "A") {
       const text = inline(node, active).replace(/\n+/g, " ");
-      const address = webAddress(node.getAttribute("href"));
+      const address = linkAddress(node.getAttribute("href"));
       const space = (edge: RegExp) => (edge.test(node.textContent!) ? " " : "");
       let link = text;
-      if (address && text && !text.includes("![")) {
+      if (address && text.includes("![")) {
+        // A linked image would not show, so the link follows it.
+        const image = node.querySelector("img")!;
+        if (webAddress(image.getAttribute("src")) !== address) link = `${text} [${image.alt.replace(/[[\]\s]+/g, " ").trim() || "link"}](${address})`;
+      } else if (address && text) {
         const bare = text === node.getAttribute("href") || text === address;
-        link = bare ? address : `[${text.replaceAll("[", "(").replaceAll("]", ")")}](${address})`;
+        // A label that starts or ends with a bracket would be read as a page link.
+        const label = /^\[|\]$/.test(text) ? text.replaceAll("[", "(").replaceAll("]", ")") : text;
+        link = bare ? address : `[${label}](${address})`;
       }
       line += space(/^\s/) + link + space(/\s$/);
+    } else if (tag === "SUP" && node.querySelector("a") && /^\s*\[.*\]\s*$/.test(node.textContent!)) {
+      // A marker such as [citation needed] is no longer raised, so it is set apart by a space.
+      const from = line.length;
+      children(node, active);
+      const marker = line.slice(from).trim().replace(/^\[\s+/, "[").replace(/\s+\]$/, "]");
+      line = line.slice(0, from) + (/\S$/.test(line.slice(0, from)) ? " " : "") + marker;
+    } else if ((tag === "SUP" || tag === "SUB") && !node.querySelector("a")) {
+      const text = inline(node, active).replace(/\n+/g, " ");
+      if (text) line += `${tag === "SUP" ? "^" : "_"}{${text}}`;
     } else if (tag === "PRE") {
       flush();
       const code = node.textContent!.replace(/\n$/, "");

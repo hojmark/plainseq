@@ -959,7 +959,7 @@ const pasteHtml = (page: Page, html: string, text = "plain") =>
 
 const article = `<meta charset="utf-8">
   <h2><span style="font-weight: 700">Atrial <i>defect</i></span></h2>
-  <p><b>Atrial septal defect </b>is a <a href="https://en.wikipedia.org/wiki/Heart_(organ)">heart</a> defect<sup><a href="https://en.wikipedia.org/wiki/ASD#cite_note-1">[1]</a></sup><sup>[<i><a href="https://en.wikipedia.org/wiki/Wikipedia:Citation_needed">citation needed</a></i>]</sup> of 2 m<sup>2</sup>, see <a href="https://en.wikipedia.org/wiki/ASD#Signs">[signs]</a>.</p>
+  <p><b>Atrial septal defect </b>is a <a href="https://en.wikipedia.org/wiki/Heart_(organ)">heart</a> defect<sup><a href="https://en.wikipedia.org/wiki/ASD#cite_note-1">[1]</a></sup><sup>[<i><a href="https://en.wikipedia.org/wiki/Wikipedia:Citation_needed">citation needed&nbsp;</a></i>]</sup> of 2 m<sup>2</sup> of H<sub>2</sub>O, see <a href="https://en.wikipedia.org/wiki/ASD#Signs">[signs]</a>. <a href="mailto:a@example.com">Mail</a> <button>Show</button> <math><semantics><mi>x</mi><annotation encoding="application/x-tex">x^2</annotation></semantics></math></p>
   <ul><li>One<ul><li><p><s>Two</s></p></li></ul></li><li>Three</li></ul>
   <figure><a href="https://example.com/file"><img src="//example.com/a (1).png" alt="A [heart]"></a><figcaption>Seen here</figcaption></figure>
   <table><caption>Kinds</caption><tbody><tr><th>Name</th><th>Share</th></tr><tr><td><b>Secundum</b> | usual</td><td><p>80%</p></td></tr></tbody></table>
@@ -969,11 +969,11 @@ const article = `<meta charset="utf-8">
 
 const converted = [
   "- ## Atrial *defect*",
-  "- **Atrial septal defect** is a [heart](https://en.wikipedia.org/wiki/Heart_%28organ%29) defect of 2 m2, see [(signs)](https://en.wikipedia.org/wiki/ASD#Signs).",
+  "- **Atrial septal defect** is a [heart](https://en.wikipedia.org/wiki/Heart_%28organ%29) defect [(1)](https://en.wikipedia.org/wiki/ASD#cite_note-1) [*[citation needed](https://en.wikipedia.org/wiki/Wikipedia:Citation_needed)*] of 2 m^{2} of H_{2}O, see [(signs)](https://en.wikipedia.org/wiki/ASD#Signs). [Mail](mailto:a@example.com) Show $x^2$",
   "- One",
   "\t- ~~Two~~",
   "- Three",
-  "- ![A heart](https://example.com/a%20%281%29.png)",
+  "- ![A heart](https://example.com/a%20%281%29.png) [A heart](https://example.com/file)",
   "- Seen here",
   "- Kinds",
   "- | Name | Share |\n  |---|---|\n  | **Secundum** \\| usual | 80% |",
@@ -997,6 +997,15 @@ test("formatted words are pasted at the cursor", async ({ page }) => {
   await page.keyboard.type(" ");
   expect(await pasteHtml(page, '<span style="font-weight: 700">bold </span><a href="https://example.com/">https://example.com/</a>')).toBe(true);
   await saved(page, page1.replace("last", "last **bold** https://example.com/"));
+});
+
+test("a space the app's engine drops after a link is put back", async ({ page }) => {
+  await open(page);
+  await block(page, "last").click();
+  await page.keyboard.type(" ");
+  const html = '<span>early<span> </span></span><a href="https://example.com/">fetal</a><span>development, in</span><b>utero</b>';
+  expect(await pasteHtml(page, html, "early fetal development, inutero")).toBe(true);
+  await saved(page, page1.replace("last", "last early [fetal](https://example.com/) development, in**utero**"));
 });
 
 test("HTML without formatting, from a code editor or pasted with Ctrl+Shift+V is left to the editor", async ({ page }) => {
