@@ -45,6 +45,24 @@ export function insertLink(state: Selection): Selection {
 }
 
 /** Keeps the properties Logseq does not show in its editor, so that references to the block survive. */
+/**
+ * Pasting an address onto selected text, or text onto a selected address, makes a link of the two,
+ * as in Logseq. Null if the paste should replace the selection as usual.
+ */
+export function pasteLink({ text, start, end }: Selection, pasted: string): Selection | null {
+  const isAddress = (s: string) => /^https?:\/\/[^\s<>]+$/i.test(s);
+  const [, lead, selected, trail] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text.slice(start, end))!;
+  const other = pasted.trim();
+  if (!selected || !other || /[[\]\n]/.test(selected + other) || isAddress(selected) === isAddress(other)) return null;
+  const before = text.slice(0, start);
+  // Already inside a link, whose label or address is being replaced.
+  if (/\]\([^)\s]*$/.test(before) || (/\[[^\]\n]*$/.test(before) && /^[^[\n]*\]\(/.test(text.slice(end)))) return null;
+  const [label, address] = isAddress(other) ? [selected, other] : [other, selected];
+  const link = `${lead}[${label}](${address.replace(/[()]/g, (c) => (c === "(" ? "%28" : "%29"))})${trail}`;
+  const at = start + link.length;
+  return { text: before + link + text.slice(end), start: at, end: at };
+}
+
 export function clearBlock({ text }: Selection): Selection {
   const kept = text.split("\n").filter((line) => /^\s*(id|collapsed)::/.test(line));
   return caret(kept.length ? `\n${kept.join("\n")}` : "", 0);

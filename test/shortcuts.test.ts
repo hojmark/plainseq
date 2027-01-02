@@ -67,6 +67,16 @@ describe("editing commands", () => {
     expect(run(editor.insertLink, "|https://a.b|")).toBe("[|](https://a.b)");
   });
 
+  it("links pasted addresses and selected text", () => {
+    const pasted = (marked: string, text: string) => run((s) => editor.pasteLink(s, text) ?? s, marked);
+    expect(pasted("see |this| now", "https://a.b")).toBe("see [this](https://a.b)| now");
+    expect(pasted("|this |now", "https://a.b")).toBe("[this](https://a.b) |now");
+    expect(pasted("|https://a.b|", "this")).toBe("[this](https://a.b)|");
+    for (const marked of ["|https://a.b|", "[x](|old|)", "[|old|](https://a.b)", "|a\nb|", "a|"]) {
+      expect(editor.pasteLink({ text: marked.replace(/\|/g, ""), start: marked.indexOf("|"), end: marked.lastIndexOf("|") - (marked.indexOf("|") < marked.lastIndexOf("|") ? 1 : 0) }, "https://c.d")).toBeNull();
+    }
+  });
+
   it("deletes and moves", () => {
     expect(run(editor.killLineBefore, "one\ntwo |three")).toBe("one\n|three");
     expect(run(editor.killLineAfter, "one |two\nthree")).toBe("one |\nthree");

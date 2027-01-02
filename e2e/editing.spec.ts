@@ -1007,6 +1007,14 @@ test("HTML without formatting, from a code editor or pasted with Ctrl+Shift+V is
   expect(await pasteHtml(page, "<b>x</b>", "x")).toBe(false);
 });
 
+test("an address pasted onto selected text makes a link of it", async ({ page }) => {
+  await open(page);
+  await block(page, "last").click();
+  await editor(page).evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(0, element.value.length));
+  expect(await pasteText(page, "https://example.com/a_(b)")).toBe(true);
+  await saved(page, page1.replace("- last", "- [last](https://example.com/a_%28b%29)"));
+});
+
 /** The text of the selected blocks, by their first line. */
 const selected = (page: Page) => page.locator(".block.selected .content > p:first-child");
 const press = async (page: Page, ...keys: string[]) => {

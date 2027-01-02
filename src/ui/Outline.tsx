@@ -502,6 +502,11 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     const { value, selectionStart, selectionEnd } = e.currentTarget;
     const before = value.slice(0, selectionStart);
     if (plain || inFence(before)) return;
+    const linked = editor.pasteLink({ text: value, start: selectionStart, end: selectionEnd }, text);
+    if (linked) {
+      e.preventDefault();
+      return apply(e.currentTarget, () => linked);
+    }
     const html = text ? e.clipboardData.getData("text/html") : "";
     const converted = html ? htmlBlocks(html) : null;
     const rest = value.slice(selectionEnd);
