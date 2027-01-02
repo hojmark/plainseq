@@ -1,6 +1,6 @@
 import { pdfOf } from "./assets";
 import { ednGet, ednSet } from "./edn";
-import { findIssues, type Issue } from "./issues";
+import { conflictCopy, findIssues, type Issue } from "./issues";
 import { pageProperties, shownText, parseDoc, serialize, type Doc } from "./outline";
 import { editFavorites, propertyRename, renameProperty, renameRefs, setTitle, type Renames } from "./rename";
 import { fileFromTitle, formatDay, parseDay, readConfig, titleFromFile, type Config } from "./names";
@@ -297,6 +297,12 @@ export class Graph {
       const match = /^(journals|pages)\/(?:.*\/)?([^/]+)\.md$/.exec(path);
       if (!match) continue;
       const { title, day } = this.named(match[1], match[2], doc);
+      // A copy kept by sync never takes the place of its original.
+      const other = this.pages.get(key(title))?.path;
+      if (other && conflictCopy.test(path) && !conflictCopy.test(other)) {
+        referenced.push(...doc.refs);
+        continue;
+      }
       this.pages.set(key(title), { title, path, day });
       referenced.push(...doc.refs);
     }

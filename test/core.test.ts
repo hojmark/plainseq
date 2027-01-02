@@ -368,6 +368,14 @@ describe("issues in a graph", () => {
     ]);
   });
 
+  it("keeps the original as the page when a copy has its name", async () => {
+    for (const files of [["pages/a.md", "pages/a.sync-conflict-1.md"], ["pages/b.sync-conflict-1.md", "pages/b.md"]]) {
+      const graph = new Graph(new MemoryStorage(Object.fromEntries(files.map((path) => [path, "title:: A\n- x\n"]))));
+      await graph.refresh();
+      expect(graph.page("A").path).not.toContain("conflict");
+    }
+  });
+
   it("finds none in the sample graphs", async () => {
     const samples = import.meta.glob("../sample-graphs/*/**/*.{md,edn}", { query: "?raw", import: "default", eager: true });
     for (const graph of ["features", "showcase"]) {

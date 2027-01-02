@@ -20,7 +20,7 @@ export interface Note {
 }
 
 /** The copies that Syncthing, Dropbox and Nextcloud keep of a file changed in two places. */
-const conflictCopy = /\.sync-conflict-|conflicted copy|_conflict-\d{8}/i;
+export const conflictCopy = /\.sync-conflict-|conflicted copy|_conflict-\d{8}/i;
 
 /** What in a graph's files is likely not as intended. Nothing here changes them. */
 export function findIssues(notes: Note[], unread: readonly string[], key: (title: string) => string): Issue[] {
