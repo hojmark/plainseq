@@ -1,7 +1,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as pickFolder } from "@tauri-apps/plugin-dialog";
-import { IconDots, IconHome, IconMenu2, IconSearch } from "@tabler/icons-react";
+import { IconHome, IconMenu2, IconSearch } from "@tabler/icons-react";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { Graph, Unfinished, type Page } from "../core/graph";
 import { toDay } from "../core/names";
@@ -14,6 +14,7 @@ import { AllGraphs } from "./AllGraphs";
 import { Assets } from "./Assets";
 import { FolderPicker } from "./FolderPicker";
 import { Issues } from "./Issues";
+import { MoreMenu } from "./MoreMenu";
 import { graphName, initialGraph, isAndroid, knownGraphs, newWindow, remember } from "./graphs";
 import { Outline } from "./Outline";
 import { assetCache, AssetsContext, FolderContext } from "./GraphImage";
@@ -451,9 +452,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
               <button className="icon" onClick={journalView} aria-label="Home" data-keys={label("go/home", shortcuts) || undefined} data-side="left">
                 <IconHome />
               </button>
-              <button className="icon" onClick={() => setDialog("settings")} title="Settings">
-                <IconDots />
-              </button>
+              <MoreMenu settings={() => setDialog("settings")} issues={() => go({ type: "issues" })} />
             </header>
             <main>
               {unreadable.length > 0 && (
@@ -517,7 +516,6 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
               setAssets={(on) => save(graph.setAssets(on))}
               homePage={graph.config.homePage}
               setHomePage={(title) => save(graph.setHomePage(title))}
-              issues={() => go({ type: "issues" })}
               close={closeDialog}
             />
           )}

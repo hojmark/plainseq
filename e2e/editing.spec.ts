@@ -10,6 +10,11 @@ const original: Record<string, string> = {
 };
 const page1 = original["pages/Test.md"];
 
+async function openSettings(page: Page) {
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
+}
+
 /** Runs the app against a stand-in for the desktop side, holding the files in the page. */
 async function open(page: Page, delay = 0, title = "Test") {
   await page.addInitScript(
@@ -299,13 +304,13 @@ test("a change from elsewhere wins, and the typed text is shown", async ({ page 
 
 test("settings show which build is running", async ({ page }) => {
   await open(page);
-  await page.getByTitle("Settings").click();
+  await openSettings(page);
   await expect(page.getByRole("dialog")).toContainText(/Version\s*dev \([0-9a-f]{7}\)/);
 });
 
 test("settings show the license", async ({ page }) => {
   await open(page);
-  await page.getByTitle("Settings").click();
+  await openSettings(page);
   await page.getByRole("tab", { name: "About" }).click();
   await page.getByText("License (AGPL-3.0)").click();
   const license = page.getByRole("dialog").locator("pre").first();
@@ -317,14 +322,14 @@ test("an accent color changes the palette and is remembered", async ({ page }) =
   await open(page);
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   const classic = await background();
-  await page.getByTitle("Settings").click();
+  await openSettings(page);
   await page.getByRole("radio", { name: "tomato" }).click();
   expect(await background()).not.toBe(classic);
   const chosen = await background();
   await page.reload();
   await page.locator(".bar").first().waitFor();
   expect(await background()).toBe(chosen);
-  await page.getByTitle("Settings").click();
+  await openSettings(page);
   await page.getByRole("radio", { name: "Classic" }).click();
   expect(await background()).toBe(classic);
 });
@@ -334,7 +339,7 @@ test("journal spacing is classic unless compact is chosen, and is remembered", a
   await page.getByRole("button", { name: "Home" }).click();
   const height = async () => (await page.locator("section").first().boundingBox())!.height;
   expect(await height()).toBeGreaterThanOrEqual(500);
-  await page.getByTitle("Settings").click();
+  await openSettings(page);
   await page.getByLabel("Journal spacing").selectOption("compact");
   expect(await height()).toBeLessThan(250);
   await page.reload();
@@ -373,7 +378,7 @@ test("quotes are shown without their markers, and saved with them", async ({ pag
 
 test("settings show the licenses of third parties", async ({ page }) => {
   await open(page);
-  await page.getByTitle("Settings").click();
+  await openSettings(page);
   await page.getByRole("tab", { name: "About" }).click();
   await page.getByText("Third-party licenses").click();
   const notices = page.getByRole("dialog").locator("pre").last();
@@ -500,7 +505,7 @@ test("buttons and settings show their shortcuts", async ({ page }) => {
     });
   expect(await tip()).toEqual(["hidden", true]);
   await expect.poll(tip).toEqual(["visible", true]);
-  await page.getByTitle("Settings").click();
+  await openSettings(page);
   await expect(page.locator(".settings .keys")).toHaveText(["t t", "c c"]);
 });
 
@@ -619,7 +624,7 @@ test("the assets page is off until switched on, and deletes only unused files", 
   });
   const nav = page.getByRole("button", { name: "Assets", exact: true });
   await expect(nav).toHaveCount(0);
-  await page.getByTitle("Settings").click();
+  await openSettings(page);
   await page.getByRole("tab", { name: "Features" }).click();
   await page.getByRole("switch", { name: "Assets" }).click();
   await expect.poll(async () => (await files(page))["logseq/config-plainseq.edn"]).toBe("{:feature/enable-assets? true}\n");
@@ -649,7 +654,7 @@ test("journals can be switched off, changing only that in config.edn", async ({ 
     state.files["logseq/config.edn"] = config;
     window.dispatchEvent(new Event("focus"));
   }, config);
-  await page.getByTitle("Settings").click();
+  await openSettings(page);
   await page.getByRole("tab", { name: "Features" }).click();
   await page.getByRole("switch", { name: "Journals" }).click();
   await expect
@@ -1324,8 +1329,8 @@ test("a page being typed stays new after it is saved", async ({ page }) => {
 test("the issues page is opened from the settings, and leads to the block", async ({ page }) => {
   await open(page);
   const settings = async () => {
-    await page.getByRole("button", { name: "Settings" }).click();
-    await page.getByRole("button", { name: "Show issues" }).click();
+    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: "Issues" }).click();
   };
   await settings();
   await expect(page.getByText("No issues found.")).toBeVisible();
@@ -1341,4 +1346,16 @@ test("the issues page is opened from the settings, and leads to the block", asyn
   await page.evaluate(() => ((window as any).state.files["assets/old.png"] = "x"));
   await settings();
   await expect(page.getByRole("region", { name: "Unused assets" }).getByRole("button")).toContainText("assets/old.png");
+});
+
+test("the three dots open a menu, which Escape and a click elsewhere close", async ({ page }) => {
+  await open(page);
+  const more = page.getByRole("button", { name: "More" });
+  await more.click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Settings", "Issues"]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toBeHidden();
+  await more.click();
+  await page.locator("h1.title").click();
+  await expect(page.getByRole("menu")).toBeHidden();
 });

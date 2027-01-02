@@ -39,11 +39,16 @@ async function open(page: Page, { on = false, latest = "1.0.0-beta.2", error = "
   await page.getByRole("button", { name: "Open this folder" }).click();
 }
 
+async function openSettings(page: Page) {
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
+}
+
 const calls = (page: Page) => page.evaluate(() => (window as never as { device: { calls: string[] } }).device.calls);
 
 test("nothing is checked until turned on", async ({ page }) => {
   await open(page, { latest: "1.0.0-beta.1" });
-  await page.getByTitle("Settings").click();
+  await openSettings(page);
   const toggle = page.getByRole("checkbox", { name: /Check for updates/ });
   await expect(toggle).not.toBeChecked();
   expect(await calls(page)).toEqual([]);
@@ -56,7 +61,7 @@ test("nothing is checked until turned on", async ({ page }) => {
 
 test("a failed check is marked", async ({ page }) => {
   await open(page, { on: true, error: "GitHub answered 500" });
-  await page.getByTitle("Settings").click();
+  await openSettings(page);
   await expect(page.getByRole("img", { name: "Failed" })).toBeVisible();
   await expect(page.getByText("GitHub answered 500")).toBeVisible();
 });

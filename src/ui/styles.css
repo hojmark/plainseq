@@ -106,6 +106,9 @@ button.nav {
 .graph-menu > .nav { width: calc(100% - 16px); margin-inline: 8px; padding-inline: 12px; border-radius: 6px; }
 .graph-menu .nav span { min-width: 0; }
 .menu { position: absolute; left: 0.5rem; right: 0.5rem; z-index: 2; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 8px 20px #0005; }
+.more-menu { position: relative; }
+.more-menu .menu { top: calc(100% + 4px); left: auto; right: 0; min-width: 14rem; }
+.more-menu .menu button { display: flex; align-items: center; gap: 0.6rem; padding-block: 6px; }
 .menu .group { display: flex; flex-direction: column; padding: 0.25rem 0; }
 .menu .group + .group { border-top: 1px solid var(--border); }
 .menu p { margin: 0; padding: 4px 1rem; opacity: 0.6; }
