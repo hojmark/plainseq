@@ -16,12 +16,15 @@ function Action() {
     case "ready":
       return (
         <>
-          {icons.waiting}
           {status.state === "available" ? (
-            <button onClick={() => void downloadUpdate(status.version)}>Update to {status.version}</button>
+            <button onClick={() => void downloadUpdate(status.version)}>Update</button>
           ) : (
-            <button onClick={() => void installUpdate()}>Install {status.version}</button>
+            <button onClick={() => void installUpdate()}>Install</button>
           )}
+          {icons.waiting}
+          <span>
+            {status.version} is {status.state === "available" ? "available" : "ready"}
+          </span>
         </>
       );
     case "downloading":
@@ -59,7 +62,7 @@ export function UpdateSettings() {
   return (
     <>
       <label className="updates">
-        <span>Check for updates</span>
+        <span>Updates</span>
         <input
           type="checkbox"
           checked={on}
@@ -68,7 +71,7 @@ export function UpdateSettings() {
             setOn(e.target.checked);
           }}
         />
-        <small>Looks for a new release on GitHub at start and daily.</small>
+        <small>Check GitHub daily</small>
       </label>
       {on && (
         <div className="row updates">
@@ -96,7 +99,37 @@ export function UpdateNotice() {
   if (!version || wait > 0) return null;
   return (
     <div className="update" role="status">
-      <Action />
+      {status.state === "available" && (
+        <>
+          <span>Plainseq {version} is available</span>
+          <button className="primary" onClick={() => void downloadUpdate(version)}>
+            Update
+          </button>
+        </>
+      )}
+      {status.state === "downloading" && (
+        <>
+          {icons.busy}
+          <span>Downloading {version}…</span>
+        </>
+      )}
+      {status.state === "ready" && (
+        <>
+          <span>Plainseq {version} is ready to install</span>
+          <button className="primary" onClick={() => void installUpdate()}>
+            Install
+          </button>
+        </>
+      )}
+      {status.state === "failed" && (
+        <>
+          {icons.failed}
+          <span>Update failed: {status.message}</span>
+          <button className="primary" onClick={() => void checkForUpdate()}>
+            Check now
+          </button>
+        </>
+      )}
       <button
         onClick={() => {
           postpone(version);

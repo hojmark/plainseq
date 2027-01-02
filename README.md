@@ -37,7 +37,7 @@ This adds Plainseq to your applications menu. Run it again to update.
 
 Download the APK from the [latest release](https://github.com/hojmark/plainseq/releases/latest).
 
-To update from within the app, turn on **Check for updates** in the settings.
+To update from within the app, turn on **Updates** in the settings.
 
 ## 🌟 Features
 
