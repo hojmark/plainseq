@@ -43,7 +43,7 @@ To update from within the app, turn on **Updates** in the settings.
 
 - [x] Journals and pages
 - [x] Links, tags and linked mentions
-- [x] Outline editing, such as moving, indenting, collapsing and selecting blocks
+- [x] Outline editing, such as moving, indenting, collapsing, zooming into and selecting blocks
 - [x] Markdown formatting, tables and code highlighting
 - [x] Tasks
 - [x] Search and autocomplete

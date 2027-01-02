@@ -25,6 +25,7 @@ import { range } from "../core/selection";
 import {
   ancestors,
   append,
+  appendChild,
   body,
   changeTask,
   depths,
@@ -50,6 +51,7 @@ import {
   shownText,
   split,
   subtreeEnd,
+  within,
   type Doc,
 } from "../core/outline";
 import { ConflictError } from "../core/storage";
@@ -114,14 +116,31 @@ interface Props {
   focus?: { block: number };
   /** Blocks were deleted together. */
   removed: (removal: Removal) => void;
+  /** The block to show on its own, with what is inside it. */
+  root?: number;
+  /** A block to start editing right away. */
+  start?: { block: number; cursor: number };
+  /** Shows a block on its own, or the whole page for null. */
+  zoom: (doc: Doc, block: number | null, edit?: { block: number; cursor: number }) => void;
+  /** The page was saved as `doc` from here. */
+  changed?: (doc: Doc) => void;
 }
 
-export function Outline({ graph, title, open, saved, failed, focus, removed }: Props) {
+export function Outline({ graph, title, open, saved, failed, focus, removed, root, start, zoom, changed }: Props) {
   const doc = graph.doc(graph.page(title));
   const depth = depths(doc.blocks);
   // Opened to show a search result, without changing the file.
   const [revealed, setRevealed] = useState<ReadonlySet<number>>(new Set());
-  const hidden = hiddenBlocks(doc.blocks, revealed);
+  /** Blocks not on screen: those in a collapsed one, and those outside the block that is viewed. */
+  const hiddenIn = (d: Doc) => {
+    if (root === undefined) return hiddenBlocks(d.blocks, revealed);
+    const end = subtreeEnd(depths(d.blocks), root);
+    return hiddenBlocks(d.blocks, new Set([...revealed, root])).map((hidden, i) => hidden || i < root || i >= end);
+  };
+  const hidden = hiddenIn(doc);
+  const first = root ?? 0;
+  const end = root === undefined ? doc.blocks.length : subtreeEnd(depth, root);
+  const inView = (before: Doc, after: Doc) => root === undefined || after === before || within(before, after, root);
   const [editing, setEditing] = useState<Editing | null>(null);
   const current = useRef(editing);
   current.current = editing;
@@ -140,7 +159,9 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
   const picked = useSelection({
     container: outline,
     shortcuts: graph.config.shortcuts,
-    hidden: (d) => hiddenBlocks(d.blocks, revealed),
+    hidden: hiddenIn,
+    root,
+    allowed: inView,
     edit: (d, i, cursor) => edit(d, i, cursor),
     write: async (before, next) => {
       const expected = serialize(before);
@@ -160,6 +181,10 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
       outdents[i] = depth[i] - top;
     }
   }
+
+  useEffect(() => {
+    if (start) edit(doc, start.block, start.cursor);
+  }, []);
 
   useEffect(() => {
     if (focus) setRevealed(new Set(ancestors(doc.blocks, focus.block)));
@@ -196,6 +221,7 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
   const run = async (operation: (d: Doc) => Doc, lost?: string) => {
     try {
       const next = await graph.update(title, operation);
+      changed?.(next);
       saved();
       return next;
     } catch (error) {
@@ -219,7 +245,8 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
       // Typing "- " on a new line creates blocks, and an unclosed code fence merges them. Either way
       // the draft no longer matches one block, and positions have shifted.
       const shifted = applied.blocks.length !== d.blocks.length;
-      const next = then && !shifted ? then(applied) : applied;
+      const result = then && !shifted ? then(applied) : applied;
+      const next = inView(applied, result) ? result : applied;
       const done = ends || shifted;
       state.base.shifted = shifted;
       state.base.raw = done ? null : next.blocks[state.index].raw;
@@ -328,7 +355,7 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
       state,
       (d) => {
         const moved = moveRange(d, state.index, subtreeEnd(depths(d.blocks), state.index), by);
-        if (!moved) return d;
+        if (!moved || !inView(d, moved.doc)) return d;
         index = moved.from;
         return moved.doc;
       },
@@ -344,7 +371,7 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
       (d) => {
         const block = d.blocks[state.index];
         const at = follow(cursor, hiddenSplices(block, state.draft));
-        const result = split(d, state.index, fullText(block, state.draft), at);
+        const result = split(d, state.index, fullText(block, state.draft), at, state.index === root);
         index = result.index;
         return result.doc;
       },
@@ -379,11 +406,12 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     // Unsaved text goes first, so that a failure here cannot lose it.
     if (current.current) void commit(current.current);
     try {
-      await graph.update(title, (d) => {
+      const next = await graph.update(title, (d) => {
         const block = d.blocks[index];
         // Ignored if another task is there by now, for example after a change on disk.
         return block && firstLine(block.raw) === seen ? changeTask(d, index, taskChange, graph.config) : d;
       });
+      changed?.(next);
       saved();
     } catch (error) {
       failed(error instanceof Error ? error.message : String(error));
@@ -413,6 +441,8 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
 
   /** Collapses or expands a block, saving it as Logseq does. */
   const fold = (index: number, collapsed: boolean) => {
+    // The viewed block is always open.
+    if (index === root) return;
     if (revealed.has(index)) {
       setRevealed(new Set([...revealed].filter((n) => n !== index)));
       if (collapsed) return;
@@ -469,7 +499,7 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     }
     await run((d) => {
       const block = target && d.blocks[target.index];
-      if (!block || block.raw !== target.base.raw) return append(d, text);
+      if (!block || block.raw !== target.base.raw) return root === undefined ? append(d, text) : appendChild(d, root, text);
       const before = body(block);
       return setBody(d, target.index, before ? `${before}\n${text}` : text);
     });
@@ -529,7 +559,7 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     void structural(
       state,
       (d) => {
-        const result = paste(d, state.index, fullText(d.blocks[state.index], before + rest), blocks);
+        const result = paste(d, state.index, fullText(d.blocks[state.index], before + rest), blocks, state.index === root);
         // Kept as one block rather than lost.
         if (!result) return setDraft(d, state.index, before + text + rest);
         index = result.index;
@@ -564,6 +594,19 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     if (await commit(state)) open(target.page);
   };
 
+  /** Shows another view of the page, once the text being edited is saved. */
+  const zoomTo = async (block: number | null, editing = false) => {
+    const from = current.current;
+    if (!from) return zoom(doc, block);
+    const { state, cursor } = settle(from, textarea.current?.selectionStart);
+    change(null);
+    const next = await commit(state);
+    if (!next) return;
+    // Text typed into a block can make it several, moving those below.
+    const moved = (i: number) => (i > state.index ? i + next.blocks.length - doc.blocks.length : i);
+    zoom(next, block === null ? null : moved(block), editing ? { block: state.index, cursor } : undefined);
+  };
+
   /** Backspace at the start of a block, or Delete at its end. */
   const joinBlocks = (from: Editing, back: boolean) => {
     const { state } = settle(from);
@@ -577,7 +620,8 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     // Otherwise only the next sibling, past any collapsed children.
     else j = depth[subtreeEnd(depth, i)] === depth[i] ? subtreeEnd(depth, i) : -1;
 
-    const joined = i >= 0 && j >= 0 ? join(d, i, j) : null;
+    const result = i >= 0 && j >= 0 ? join(d, i, j) : null;
+    const joined = result && inView(d, result.doc) ? result : null;
     if (joined) {
       return void structural(state, (latest) => join(latest, i, j)?.doc ?? latest, () => [i, joined.cursor]);
     }
@@ -585,7 +629,7 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
       return failed("Not joined: both blocks have an id, and references to one would break");
     }
     // An empty block can always be removed, unless references may point to it.
-    if (back && !state.draft && !hasChildren(depth, state.index)) {
+    if (back && state.index !== root && !state.draft && !hasChildren(depth, state.index)) {
       if (hasId(d.blocks[state.index])) return failed("Not removed: the block has an id, and references to it would break");
       void structural(state, (latest) => remove(latest, state.index), () => [Math.max(i, 0), undefined]);
     }
@@ -674,7 +718,17 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     if (wholeBlock || is("editor/select-all-blocks")) {
       e.preventDefault();
       if (wholeBlock) selectBlocks(state.index, state.index);
-      else selectBlocks(0, doc.blocks.length - 1);
+      else selectBlocks(first, root ?? doc.blocks.length - 1);
+      return;
+    }
+
+    if (is("editor/zoom-in")) {
+      e.preventDefault();
+      return void zoomTo(state.index, true);
+    }
+    if (is("editor/zoom-out")) {
+      e.preventDefault();
+      if (root !== undefined) void zoomTo(ancestors(doc.blocks, root)[0] ?? null, true);
       return;
     }
 
@@ -734,13 +788,13 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
   };
 
   const add = async () => {
-    const next = await run((d) => append(d));
-    if (next) edit(next, next.blocks.length - 1);
+    const next = await run((d) => (root === undefined ? append(d) : appendChild(d, root)));
+    if (next) edit(next, root === undefined ? next.blocks.length - 1 : subtreeEnd(depths(next.blocks), root) - 1);
   };
 
-  const last = doc.blocks[doc.blocks.length - 1];
+  const last = doc.blocks[end - 1];
   // Not needed when there is an empty block to click on already.
-  const addable = !editing && !(last?.bullet && !body(last) && !hidden.at(-1));
+  const addable = !editing && !(last?.bullet && !body(last) && !hidden[end - 1]);
 
   return (
     <div
@@ -752,7 +806,7 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
       onDragOver={(e) => ["Files", "text/uri-list"].some((t) => e.dataTransfer.types.includes(t)) && e.preventDefault()}
       onDrop={onDrop}
     >
-      {doc.preamble.trim() && (
+      {root === undefined && doc.preamble.trim() && (
         <div className="preamble">
           <Markdown text={doc.preamble} open={open} />
         </div>
@@ -765,16 +819,16 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
       )}
       {doc.blocks.map((block, i) => {
         if (hidden[i]) return null;
-        const closed = isCollapsed(block) && !revealed.has(i);
+        const closed = i !== root && isCollapsed(block) && !revealed.has(i);
         return (
           <div
             key={i}
             data-index={i}
             className={marked && i >= marked[0] && i < marked[1] ? "block selected" : "block"}
-            style={{ "--depth": depth[i], "--outdent": outdents[i] } as React.CSSProperties}
+            style={{ "--depth": depth[i] - (depth[first] ?? 0), "--outdent": outdents[i] } as React.CSSProperties}
             {...picked.mouse(i, editing?.index ?? null, selectBlocks)}
           >
-            {hasChildren(depth, i) && (
+            {hasChildren(depth, i) && i !== root && (
               <button
                 className="fold"
                 aria-label={closed ? "Expand" : "Collapse"}
@@ -786,7 +840,17 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
                 {closed ? <IconCaretRightFilled /> : <IconCaretDownFilled />}
               </button>
             )}
-            <span className={`bullet${block.bullet ? " dot" : ""}${hasChildren(depth, i) && closed ? " collapsed" : ""}`} />
+            {block.bullet ? (
+              <button
+                className={`bullet dot${hasChildren(depth, i) && closed ? " collapsed" : ""}`}
+                aria-label="Zoom into block"
+                // Keeps the focus, and with it the editor, where it is until the text is saved.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={(e) => !e.shiftKey && !picked.dragged() && void zoomTo(i)}
+              />
+            ) : (
+              <span className="bullet" />
+            )}
             {editing?.index === i ? (
               <textarea
                 ref={textarea}

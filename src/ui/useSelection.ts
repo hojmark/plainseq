@@ -12,6 +12,10 @@ interface Options {
   container: React.RefObject<HTMLDivElement | null>;
   shortcuts: Overrides;
   hidden: (doc: Doc) => boolean[];
+  /** The block that is viewed on its own, if one is. */
+  root?: number;
+  /** Whether the view may change the page like that. */
+  allowed: (before: Doc, after: Doc) => boolean;
   /** Starts editing a block. */
   edit: (doc: Doc, index: number, cursor?: number) => void;
   /** Saves `next`, unless the page is no longer `before`. Returns whether it did. */
@@ -21,7 +25,7 @@ interface Options {
 }
 
 /** Selecting whole blocks, with the keyboard or the mouse. */
-export function useSelection({ container, shortcuts, hidden, edit, write, removed, failed }: Options) {
+export function useSelection({ container, shortcuts, hidden, root, allowed, edit, write, removed, failed }: Options) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const current = useRef(selection);
   current.current = selection;
@@ -61,6 +65,7 @@ export function useSelection({ container, shortcuts, hidden, edit, write, remove
     const { doc } = selected;
     const [from, end] = range(doc.blocks, selected);
     const next = removeRange(doc, from, end);
+    if (!allowed(doc, next)) return;
     const left = step(hidden(doc), from, -1) ?? 0;
     select(next.blocks.length ? { anchor: left, head: left, doc: next } : null);
     if (await write(doc, next)) removed(doc, next, end - from);
@@ -78,7 +83,7 @@ export function useSelection({ container, shortcuts, hidden, edit, write, remove
     if (!selected) return;
     const { doc } = selected;
     const next = (back ? outdentRange : indentRange)(doc, ...range(doc.blocks, selected));
-    if (next === doc) return;
+    if (next === doc || !allowed(doc, next)) return;
     select({ ...selected, doc: next });
     if (!(await write(doc, next))) select(null);
   };
@@ -89,7 +94,7 @@ export function useSelection({ container, shortcuts, hidden, edit, write, remove
     const { doc, anchor, head } = selected;
     const [from, end] = range(doc.blocks, selected);
     const moved = moveRange(doc, from, end, by);
-    if (!moved) return;
+    if (!moved || !allowed(doc, moved.doc)) return;
     const offset = moved.from - from;
     select({ doc: moved.doc, anchor: anchor + offset, head: head + offset });
     if (!(await write(doc, moved.doc))) select(null);
@@ -101,6 +106,11 @@ export function useSelection({ container, shortcuts, hidden, edit, write, remove
     const is = (id: ShortcutId) => matches(e, id, shortcuts);
     const { doc } = selected;
     const move = (span: Span) => select({ ...span, doc });
+    /** Selecting everything, which in a view of one block is that block. */
+    const all = () => {
+      const anchor = root ?? 0;
+      move({ anchor, head: root === undefined ? doc.blocks.length - 1 : anchor });
+    };
     const single = (by: -1 | 1) => {
       const [from, end] = range(doc.blocks, selected);
       const to = step(hidden(doc), by < 0 ? from : Math.min(selected.anchor, selected.head), by) ?? (by < 0 ? from : end - 1);
@@ -113,8 +123,11 @@ export function useSelection({ container, shortcuts, hidden, edit, write, remove
     else if (is("editor/select-down") || is("editor/select-block-down")) move(extend(doc.blocks, hidden(doc), selected, 1));
     else if (is("editor/up")) single(-1);
     else if (is("editor/down")) single(1);
-    else if (is("editor/select-parent")) move(widen(doc.blocks, selected));
-    else if (is("editor/select-all-blocks")) move({ anchor: 0, head: doc.blocks.length - 1 });
+    else if (is("editor/select-parent")) {
+      const wider = widen(doc.blocks, selected);
+      if (root !== undefined && wider.anchor < root) all();
+      else move(wider);
+    } else if (is("editor/select-all-blocks")) all();
     else if (is("editor/open-edit")) {
       select(null);
       edit(doc, selected.head);

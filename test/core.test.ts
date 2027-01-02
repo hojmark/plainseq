@@ -5,7 +5,7 @@ import { assetPath, imageType, newAsset } from "../src/core/assets";
 import { describe, expect, it } from "vitest";
 import { Graph } from "../src/core/graph";
 import { fileFromTitle, formatDay, parseDay, readConfig, titleFromFile } from "../src/core/names";
-import { append, body, depths, join, fullText, shownText, indentRange, moveRange, outdentRange, outlineText, indent, outdent, parseDoc, serialize, setBody, split } from "../src/core/outline";
+import { append, body, depths, join, fullText, shownText, indentRange, moveRange, outdentRange, outlineText, indent, outdent, parseDoc, serialize, setBody, split, appendChild, within, blockRef, findBlock, paste } from "../src/core/outline";
 import { ConflictError, MemoryStorage } from "../src/core/storage";
 
 const tricky = [
@@ -409,5 +409,38 @@ describe("issues in a graph", () => {
       ["id", "pages/Seeds.md"],
       ["asset", "assets/old-plan.svg"],
     ]);
+  });
+});
+
+describe("a view of one block", () => {
+  const doc = parseDoc("- a\n- b\n  - c\n  - d\n- e\n");
+
+  it("adds children where Enter and paste would add siblings", () => {
+    const leaf = parseDoc("- a\n- b\n- e\n");
+    expect(serialize(split(leaf, 1, "b", 1, true).doc)).toBe("- a\n- b\n\t-\n- e\n");
+    expect(serialize(split(leaf, 1, "b", 0, true).doc)).toBe("- a\n- b\n\t-\n- e\n");
+    expect(serialize(paste(leaf, 1, "", [{ text: "x", depth: 0 }], true)!.doc)).toBe("- a\n-\n\t- x\n- e\n");
+    expect(serialize(appendChild(doc, 1, "x"))).toBe("- a\n- b\n  - c\n  - d\n  - x\n- e\n");
+  });
+
+  it("puts Enter on a collapsed block inside it", () => {
+    const closed = parseDoc("- a\n  collapsed:: true\n  - b\n");
+    expect(serialize(split(closed, 0, body(closed.blocks[0]), 1, true).doc)).toBe("- a\n  collapsed:: true\n  -\n  - b\n");
+  });
+
+  it("refuses what would leave it", () => {
+    expect(within(doc, outdent(doc, 2), 1)).toBe(false);
+    expect(within(doc, indent(doc, 1), 1)).toBe(false);
+    expect(within(doc, moveRange(doc, 1, 2, -1)!.doc, 1)).toBe(false);
+    expect(within(doc, moveRange(doc, 3, 4, 1)!.doc, 1)).toBe(false);
+    expect(within(doc, join(doc, 0, 1)?.doc ?? parseDoc(""), 1)).toBe(false);
+    expect(within(doc, indent(doc, 3), 1)).toBe(true);
+    expect(within(doc, moveRange(doc, 2, 3, 1)!.doc, 1)).toBe(true);
+  });
+
+  it("finds its block again after the page has changed", () => {
+    const ref = blockRef(doc, 2);
+    expect(findBlock(parseDoc("- new\n" + serialize(doc)), ref)).toBe(3);
+    expect(findBlock(parseDoc("- a\n- b\n  - d\n- c\n"), ref)).toBe(null);
   });
 });

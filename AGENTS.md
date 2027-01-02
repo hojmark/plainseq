@@ -52,6 +52,9 @@ These protect the user's notes. Keep them true and tested.
 - An operation on several files is not atomic. Test it failing at each step: no text may be lost, the message must
   say what was and was not done, and it must be possible to finish or undo it.
 - A file that could not be read or written is reported, never skipped silently.
+- A view of one block (`root` in `Outline.tsx`) must never change anything outside it. New editing operations have
+  to pass `within()`, or add children instead, and need a case in the "a view of one block" tests in
+  `test/safety.test.ts`.
 
 ## Commands
 

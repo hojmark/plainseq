@@ -291,6 +291,53 @@ for (const delay of [0, 300]) {
   });
 }
 
+for (const delay of [0, 300]) {
+  test.describe(`zoomed, with ${delay} ms writes`, () => {
+    const zoom = (page: Page, text: string) => page.locator(".block", { hasText: text }).getByLabel("Zoom into block").first().click();
+    const crumbs = (page: Page) => page.getByLabel("Breadcrumb");
+
+    test("shows only the block, and keeps edits inside it", async ({ page }) => {
+      await open(page, delay);
+      await zoom(page, "second");
+      await expect(page.locator(".block")).toHaveCount(2);
+      await expect(crumbs(page)).toContainText("Test");
+      await block(page, "second").click();
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Alt+Shift+ArrowDown");
+      await block(page, "child").click();
+      await page.keyboard.press("Shift+Tab");
+      await page.waitForTimeout(1000);
+      expect(await files(page)).toEqual(original);
+    });
+
+    test("Enter on the viewed block adds a child", async ({ page }) => {
+      await open(page, delay);
+      await zoom(page, "last");
+      await block(page, "last").click();
+      await page.keyboard.type("!");
+      await page.keyboard.press("Enter");
+      await expect(editor(page)).toHaveValue("");
+      await page.keyboard.type("new");
+      await saved(page, page1.replace("last\n", "last!\n\t- new\n"));
+      await expect(page.locator(".block")).toHaveCount(2);
+    });
+
+    test("zooming saves the text, and zooms out to the page", async ({ page }) => {
+      await open(page, delay);
+      await block(page, "second").click();
+      await page.keyboard.type(" edited");
+      await page.keyboard.press("Alt+ArrowRight");
+      await expect(crumbs(page)).toBeVisible();
+      await expect(editor(page)).toHaveValue("second edited");
+      await page.keyboard.press("Alt+ArrowLeft");
+      await expect(crumbs(page)).toHaveCount(0);
+      await expect(editor(page)).toHaveValue("second edited");
+      await saved(page, page1.replace("second", "second edited"));
+    });
+  });
+}
+
 test("the window stays open if the text cannot be saved", async ({ page }) => {
   await open(page);
   await block(page, "second").click();

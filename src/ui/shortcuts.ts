@@ -53,6 +53,8 @@ const defaults = {
   "editor/strike-through": "mod+shift+s",
   "editor/insert-link": "mod+l",
   "editor/follow-link": "mod+o",
+  "editor/zoom-in": "alt+right",
+  "editor/zoom-out": "alt+left",
   "editor/clear-block": "alt+l",
   "editor/kill-line-before": "alt+u",
   "editor/kill-line-after": "alt+k",

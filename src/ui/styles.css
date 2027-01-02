@@ -146,6 +146,14 @@ section .title { cursor: pointer; }
 /* A guide line under the bullet of each ancestor. */
 .block::before { content: ""; position: absolute; top: 0; bottom: -1px; right: 100%; width: calc(var(--depth, 0) * 29px); background: repeating-linear-gradient(to right, transparent 0 9px, var(--highlight) 9px 10px, transparent 10px 29px); pointer-events: none; }
 .bullet { position: relative; flex: none; width: 16px; }
+/* As tall as the first line, to be easy to hit. */
+button.bullet { align-self: flex-start; height: 1.5em; padding: 0; border: 0; background: none; cursor: pointer; }
+button.bullet:hover::before { opacity: 1; box-shadow: 0 0 0 4px var(--highlight); }
+@media (hover: none) { button.bullet::after { content: ""; position: absolute; inset: -4px; } }
+.breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 1rem; font-size: 0.875rem; }
+.breadcrumb button { max-width: 14rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 2px 4px; border: 0; background: none; color: var(--link); }
+.breadcrumb button > * { display: inline; margin: 0; padding: 0; border: 0; font-size: inherit; font-weight: inherit; pointer-events: none; }
+.breadcrumb > span { opacity: 0.5; }
 .dot::before { content: ""; position: absolute; top: calc(9px + var(--heading-shift, 0px)); left: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--bullet); opacity: 0.8; }
 .outline:focus { outline: none; }
 .outline.selecting { user-select: none; }

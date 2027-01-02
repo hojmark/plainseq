@@ -284,10 +284,10 @@ export function setCollapsed(doc: Doc, i: number, collapsed: boolean): Doc {
   return next.blocks.length === doc.blocks.length ? next : doc;
 }
 
-/** Collapses every block that has children, or expands them all. */
-export function setAllCollapsed(doc: Doc, collapsed: boolean): Doc {
+/** Collapses every block in `[from, end)` that has children, or expands them all. */
+export function setAllCollapsed(doc: Doc, collapsed: boolean, from = 0, end = doc.blocks.length): Doc {
   const depth = depths(doc.blocks);
-  return doc.blocks.reduce((d, _, i) => (hasChildren(depth, i) ? setCollapsed(d, i, collapsed) : d), doc);
+  return doc.blocks.reduce((d, _, i) => (i >= from && i < end && hasChildren(depth, i) ? setCollapsed(d, i, collapsed) : d), doc);
 }
 
 function insert(doc: Doc, at: number, indent: string, text: string): Doc {
@@ -302,6 +302,63 @@ function insert(doc: Doc, at: number, indent: string, text: string): Doc {
   }
   blocks.splice(at, 0, block);
   return rebuild(preamble, blocks);
+}
+
+/** The indentation for a child of block `i`: that of its children, or else one step as used in the file. */
+function childIndent(doc: Doc, i: number): string {
+  const depth = depths(doc.blocks);
+  if (hasChildren(depth, i)) return doc.blocks[i + 1].indent;
+  const parent = depth.findIndex((_, n) => hasChildren(depth, n));
+  const unit = parent < 0 ? "" : doc.blocks[parent + 1].indent.slice(doc.blocks[parent].indent.length);
+  return doc.blocks[i].indent + (unit || "\t");
+}
+
+/** Adds a block as the last child of block `i`. */
+export const appendChild = (doc: Doc, i: number, text = ""): Doc =>
+  insert(doc, subtreeEnd(depths(doc.blocks), i), childIndent(doc, i), text);
+
+/**
+ * Whether going from `before` to `after` changed nothing but block `root` and what is inside it, and left
+ * `root` where it was in the tree. This is what a view of that block alone may do.
+ */
+export function within(before: Doc, after: Doc, root: number): boolean {
+  const tail = before.blocks.length - subtreeEnd(depths(before.blocks), root);
+  const end = after.blocks.length - tail;
+  const same = (from: number, to: number, shift: number) =>
+    before.blocks.slice(from, to).every((block, n) => block.raw === after.blocks[from + n + shift]?.raw);
+  return (
+    end > root &&
+    before.preamble === after.preamble &&
+    same(0, root, 0) &&
+    same(before.blocks.length - tail, before.blocks.length, end - (before.blocks.length - tail)) &&
+    before.blocks[root].indent === after.blocks[root].indent &&
+    subtreeEnd(depths(after.blocks), root) === end
+  );
+}
+
+/** Enough to find a block again after its page has changed. */
+export interface BlockRef {
+  index: number;
+  /** The first lines of the block and of those it is inside of, outermost last. */
+  path: string[];
+}
+
+const heading = (block: Block) => shownText(block).split("\n", 1)[0];
+
+const blockPath = (blocks: Block[], i: number) => [i, ...ancestors(blocks, i)].map((n) => heading(blocks[n]));
+
+export const blockRef = (doc: Doc, index: number): BlockRef => ({ index, path: blockPath(doc.blocks, index) });
+
+/** Where the block is now: the closest one with the same text in the same place in the tree. */
+export function findBlock(doc: Doc, { index, path }: BlockRef): number | null {
+  const wanted = JSON.stringify(path);
+  for (let away = 0; away <= Math.max(index, doc.blocks.length - index); away++) {
+    for (const i of [index - away, index + away]) {
+      const block = doc.blocks[i];
+      if (block && heading(block) === path[0] && JSON.stringify(blockPath(doc.blocks, i)) === wanted) return i;
+    }
+  }
+  return null;
 }
 
 export interface Pasted {
@@ -332,20 +389,26 @@ export function pastedBlocks(text: string): Pasted[] | null {
 
 /**
  * Adds pasted blocks after block `i`, whose text is now `text`, as its first children if it has
- * visible ones. An empty block is replaced. Returns the index of the last one, or null if they would
- * not be read back as separate blocks.
+ * visible ones. An empty block is replaced. With `asChild` they always become its first children.
+ * Returns the index of the last one, or null if they would not be read back as separate blocks.
  */
-export function paste(doc: Doc, i: number, text: string, pasted: Pasted[]): { doc: Doc; index: number } | null {
+export function paste(
+  doc: Doc,
+  i: number,
+  text: string,
+  pasted: Pasted[],
+  asChild = false,
+): { doc: Doc; index: number } | null {
   const kept = setBody(doc, i, text);
   if (kept.blocks.length !== doc.blocks.length) return null;
   const block = kept.blocks[i];
   const depth = depths(kept.blocks);
   const end = subtreeEnd(depth, i);
-  const children = end > i + 1 && !isCollapsed(block);
-  const replace = !text.trim() && end === i + 1;
+  const children = asChild || (end > i + 1 && !isCollapsed(block));
+  const replace = !asChild && !text.trim() && end === i + 1;
   const parent = depth.findIndex((_, n) => hasChildren(depth, n));
   const unit = parent < 0 ? "\t" : kept.blocks[parent + 1].indent.slice(kept.blocks[parent].indent.length) || "\t";
-  const base = children ? kept.blocks[i + 1].indent : block.indent;
+  const base = children ? childIndent(kept, i) : block.indent;
   const added: Block[] = pasted.map(({ text, depth }) => {
     const indent = base + unit.repeat(depth);
     return { raw: format(text, indent, true, kept.eol) + kept.eol, indent, bullet: true, refs: [] };
@@ -460,12 +523,17 @@ export function join(doc: Doc, i: number, j: number): { doc: Doc; cursor: number
 
 export const append = (doc: Doc, text = ""): Doc => insert(doc, doc.blocks.length, "", text);
 
-/** Enter: splits block `i` at `cursor` of `text`. Returns the index of the new block. */
-export function split(doc: Doc, i: number, text: string, cursor: number): { doc: Doc; index: number } {
+/**
+ * Enter: splits block `i` at `cursor` of `text`. With `asChild` the new block becomes its first child.
+ * Returns the index of the new block.
+ */
+export function split(doc: Doc, i: number, text: string, cursor: number, asChild = false): { doc: Doc; index: number } {
   const block = doc.blocks[i];
   // At the very start, an empty block goes above and block `i` stays as it is, properties included.
   if (!text.slice(0, cursor).trim() && text.slice(cursor).trim()) {
-    return { doc: insert(setBody(doc, i, text), i, block.indent, ""), index: i + 1 };
+    const kept = setBody(doc, i, text);
+    if (asChild) return { doc: insert(kept, i + 1, childIndent(kept, i), ""), index: i + 1 };
+    return { doc: insert(kept, i, block.indent, ""), index: i + 1 };
   }
 
   // Properties, dates and the logbook stay with the block they describe.
@@ -478,11 +546,11 @@ export function split(doc: Doc, i: number, text: string, cursor: number): { doc:
   const end = subtreeEnd(depth, i);
   const blocks = [...doc.blocks];
   // The new block must not disappear into a collapsed one, so it goes after its children.
-  if (end > i + 1 && isCollapsed(block)) {
+  if (!asChild && end > i + 1 && isCollapsed(block)) {
     blocks[i] = withRaw(block, format(kept, block.indent, block.bullet, doc.eol) + (trailing(block.raw) || doc.eol));
     return { doc: insert({ ...doc, blocks }, end, block.indent, moved), index: end };
   }
-  const indent = doc.blocks[end > i + 1 ? i + 1 : i].indent;
+  const indent = asChild ? childIndent(doc, i) : doc.blocks[end > i + 1 ? i + 1 : i].indent;
   // Both halves are written in one step: parsing in between could move the block boundaries.
   const raw =
     format(kept, block.indent, block.bullet, doc.eol) +

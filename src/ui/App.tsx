@@ -6,7 +6,18 @@ import { IconHome, IconMenu2, IconSearch } from "@tabler/icons-react";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { Graph, Unfinished, type Page } from "../core/graph";
 import { toDay } from "../core/names";
-import { depths, hasChildren, isCollapsed, serialize, setAllCollapsed } from "../core/outline";
+import {
+  blockRef,
+  depths,
+  findBlock,
+  hasChildren,
+  isCollapsed,
+  serialize,
+  setAllCollapsed,
+  subtreeEnd,
+  type BlockRef,
+  type Doc,
+} from "../core/outline";
 import { MemoryStorage } from "../core/storage";
 import { TauriStorage } from "../tauri";
 import { applyAccent, type Accent } from "./accent";
@@ -20,6 +31,7 @@ import { Issues } from "./Issues";
 import { MoreMenu, type MenuAction } from "./MoreMenu";
 import { graphName, initialGraph, isAndroid, knownGraphs, newWindow, remember } from "./graphs";
 import { Outline } from "./Outline";
+import { Breadcrumb } from "./Breadcrumb";
 import { assetCache, AssetsContext, FolderContext } from "./GraphImage";
 import { PageTitle } from "./PageTitle";
 import { parsePool } from "./parsePool";
@@ -171,7 +183,18 @@ export function App() {
   );
 }
 
-type View = { type: "journals" } | { type: "assets"; unused?: boolean } | { type: "issues" } | { type: "page"; title: string; focus?: { block: number } };
+/** A block viewed on its own. `ref` is kept up to date as the page changes; `key` is new for each view. */
+interface Zoom {
+  ref: BlockRef;
+  key: number;
+  edit?: { block: number; cursor: number };
+}
+
+type View =
+  | { type: "journals" }
+  | { type: "assets"; unused?: boolean }
+  | { type: "issues" }
+  | { type: "page"; title: string; focus?: { block: number }; zoom?: Zoom };
 
 interface GraphViewProps {
   graph: Graph;
@@ -219,13 +242,22 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
   const closeDialog = useCallback(() => setDialog(null), []);
   useEffect(() => localStorage.setItem("sidebar", String(sidebar)), [sidebar]);
 
+  const [landing, setLanding] = useState<Zoom["edit"]>();
   const go = (next: View) => {
+    setLanding(undefined);
     setDialog(null);
     if (narrow()) setSidebar(false);
     setView(next);
     window.scrollTo(0, 0);
   };
   const journalView = () => go({ type: "journals" });
+  const zoomKey = useRef(0);
+  const zoomTo = (title: string, doc: Doc, block: number | null, edit?: Zoom["edit"]) => {
+    const zoom = block === null ? undefined : { ref: blockRef(doc, block), key: ++zoomKey.current, edit };
+    go({ type: "page", title, zoom });
+    // Without a zoom the block to keep editing is handed over in the same way.
+    if (!zoom) setLanding(edit);
+  };
   const openPage = (title: string, block?: number) => {
     const page = graph.page(title);
     const next = [page.title, ...recent.filter((t) => t !== page.title)].slice(0, 50);
@@ -335,8 +367,21 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
     rerender();
   };
 
-  const outline = (page: Page, focus?: { block: number }) => (
-    <Outline key={page.title} graph={graph} title={page.title} open={openPage} saved={rerender} failed={failed} focus={focus} removed={setRemoval} />
+  const outline = (page: Page, focus?: { block: number }, zoom?: Zoom, root?: number) => (
+    <Outline
+      key={`${page.title}\n${zoom?.key ?? ""}`}
+      graph={graph}
+      title={page.title}
+      open={openPage}
+      saved={rerender}
+      failed={failed}
+      focus={focus}
+      removed={setRemoval}
+      root={root}
+      start={zoom ? zoom.edit : view.type === "page" ? landing : undefined}
+      zoom={(doc, block, edit) => zoomTo(page.title, doc, block, edit)}
+      changed={zoom && root !== undefined ? (doc) => void (zoom.ref = blockRef(doc, root)) : undefined}
+    />
   );
 
   // Titles as the pages spell them; favorites in the config are often lower case.
@@ -352,13 +397,16 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
   const toggleOpenBlocks = () => {
     const pages =
       shownView.type === "journals" ? journals.slice(0, shown) : shownView.type === "page" ? [graph.page(shownView.title)] : [];
+    /** What is inside the viewed block, or else the whole page. */
+    const range = (d: Doc): [number, number] =>
+      zoomed === null ? [0, d.blocks.length] : [zoomed + 1, subtreeEnd(depths(d.blocks), zoomed)];
     const collapse = !pages.some((page) => {
-      const { blocks } = graph.doc(page);
-      const depth = depths(blocks);
-      return blocks.some((block, i) => hasChildren(depth, i) && isCollapsed(block));
+      const d = graph.doc(page);
+      const depth = depths(d.blocks);
+      return d.blocks.slice(...range(d)).some((block, i) => hasChildren(depth, range(d)[0] + i) && isCollapsed(block));
     });
     for (const page of pages) {
-      void graph.update(page.title, (d) => setAllCollapsed(d, collapse)).then(rerender, (e) => failed(String(e)));
+      void graph.update(page.title, (d) => setAllCollapsed(d, collapse, ...range(d))).then(rerender, (e) => failed(String(e)));
     }
   };
 
@@ -368,6 +416,11 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
   const home: View = off ? { type: "journals" } : view;
   const shownView: View =
     home.type === "journals" && !journalsEnabled ? { type: "page", title: graph.page(graph.config.homePage ?? "Contents").title } : home;
+
+  // The whole page is shown if the viewed block is gone.
+  const zoom = shownView.type === "page" ? shownView.zoom : undefined;
+  const zoomed = shownView.type === "page" && zoom ? findBlock(graph.doc(graph.page(shownView.title)), zoom.ref) : null;
+  if (zoom && zoomed !== null) zoom.ref.index = zoomed;
 
   const save = (saving: Promise<void>) => void saving.then(rerender, (e) => failed(e instanceof Error ? e.message : String(e)));
 
@@ -520,6 +573,17 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
                 <>
                   <h1 className="title">Assets</h1>
                   <Assets graph={graph} folder={folder} open={openPage} failed={failed} onlyUnused={shownView.unused} />
+                </>
+              ) : zoomed !== null ? (
+                <>
+                  <Breadcrumb
+                    title={shownView.title}
+                    doc={graph.doc(graph.page(shownView.title))}
+                    block={zoomed}
+                    open={openPage}
+                    zoom={(doc, block) => zoomTo(shownView.title, doc, block)}
+                  />
+                  {outline(graph.page(shownView.title), undefined, zoom, zoomed)}
                 </>
               ) : (
                 <>

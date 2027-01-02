@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ednGet, ednSet } from "../src/core/edn";
 import { Graph, key } from "../src/core/graph";
 import { readConfig } from "../src/core/names";
-import { append, body, changeTask, depths, indent, outdent, parseDoc, paste, pastedBlocks, remove, removeLink, serialize, setBody, split, hasChildren, isCollapsed, setAllCollapsed, setCollapsed, type Doc, outlineText, removeRange, subtreeEnd, join, setDraft, shownText, fullText, indentRange, outdentRange, moveRange } from "../src/core/outline";
+import { append, body, changeTask, depths, indent, outdent, parseDoc, paste, pastedBlocks, remove, removeLink, serialize, setBody, split, hasChildren, isCollapsed, setAllCollapsed, setCollapsed, type Doc, outlineText, removeRange, subtreeEnd, join, setDraft, shownText, fullText, indentRange, outdentRange, moveRange, appendChild, within, blockRef, findBlock } from "../src/core/outline";
 import { ConflictError, MemoryStorage } from "../src/core/storage";
 import { parse, refs } from "../src/core/parse";
 import { propertyRename, renameProperty, renameRefs, setTitle } from "../src/core/rename";
@@ -1058,4 +1058,61 @@ it("does not offer a page that only the block being typed refers to", async () =
   expect(titles(0)).toEqual(["a", "both", "other"]);
   expect(titles(1)).toEqual(["a", "both", "typed"]);
   expect(graph.matchingPages("typed")).toHaveLength(1);
+});
+
+describe.each(Object.entries(fixtures))("a view of one block of %s", (_, text) => {
+  const doc = parseDoc(text);
+  const depth = depths(doc.blocks);
+  const roots = doc.blocks.flatMap((block, i) => (block.bullet ? [i] : []));
+
+  /** The file before and after the viewed block and its children. */
+  function outside(root: number): [string, string] {
+    const end = subtreeEnd(depth, root);
+    return [doc.preamble + raws(doc).slice(0, root).join(""), raws(doc).slice(end).join("")];
+  }
+
+  function keeps(root: number, next: Doc) {
+    const [head, tail] = outside(root);
+    const out = serialize(next);
+    expect(out.slice(0, head.length)).toBe(head);
+    expect(out.slice(out.length - tail.length)).toBe(tail);
+  }
+
+  it.each(roots)("adding inside block %i stays inside", (root) => {
+    const own = shownText(doc.blocks[root]);
+    const results = [
+      appendChild(doc, root, "new"),
+      split(doc, root, body(doc.blocks[root]), 0, true).doc,
+      split(doc, root, body(doc.blocks[root]), body(doc.blocks[root]).split("\n")[0].length, true).doc,
+      paste(doc, root, fullText(doc.blocks[root], own), [{ text: "one", depth: 0 }, { text: "two", depth: 1 }], true)?.doc,
+    ];
+    for (const next of results) {
+      if (!next) continue;
+      // An open code fence swallows what follows, which `within` rejects.
+      if (next.blocks.length > doc.blocks.length) {
+        expect(within(doc, next, root)).toBe(true);
+        keeps(root, next);
+      }
+    }
+  });
+
+  it.each(roots)("no operation let through for block %i changes anything else", (root) => {
+    const end = subtreeEnd(depth, root);
+    for (let i = root; i < end; i++) {
+      const results = [
+        indent(doc, i),
+        outdent(doc, i),
+        indentRange(doc, i, subtreeEnd(depth, i)),
+        outdentRange(doc, i, subtreeEnd(depth, i)),
+        moveRange(doc, i, i + 1, -1)?.doc,
+        moveRange(doc, i, i + 1, 1)?.doc,
+        removeRange(doc, i, subtreeEnd(depth, i)),
+        join(doc, i, i + 1)?.doc,
+        join(doc, i - 1, i)?.doc,
+      ];
+      for (const next of results) {
+        if (next && next !== doc && within(doc, next, root)) keeps(root, next);
+      }
+    }
+  });
 });
