@@ -31,7 +31,8 @@ For those who prefer to keep their notes as plain files: there is no database, j
 curl -fsSL https://raw.githubusercontent.com/hojmark/plainseq/main/install.sh | bash
 ```
 
-This adds Plainseq to your applications menu. Run it again to update.
+This adds Plainseq to your applications menu. To update from within the app, turn on **Updates** in the settings, or run
+the command again.
 
 ### Android 🤖
 

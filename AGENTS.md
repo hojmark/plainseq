@@ -113,6 +113,11 @@ In-app updates on Android (`Updater.kt`) download `plainseq-<version>-android-ar
 the latest release. Installed apps depend on these names, so do not change them. The setting only exists in builds
 made with the release workflow's `VITE_RELEASE` and `VITE_REPOSITORY` variables; set both to try it locally.
 
+On Linux (`src-tauri/src/update.rs`) the app replaces `~/.local/bin/plainseq`, and only when it runs from there. It
+downloads `plainseq-<version>-linux-x86_64.tar.gz` and its `.sig`; installed apps depend on these names too. The
+archive is signed with the `LINUX_SIGNING_KEY` secret, whose public half is `plainseq-linux.key.pub`. A new key would
+stop installed apps from updating.
+
 ## Conventions
 
 - Logseq behaviour follows [Logseq OG](https://github.com/logseq/og), not the database version.

@@ -354,6 +354,7 @@ kbd { font: inherit; opacity: 0.6; }
 .settings .panel .swatches button, .settings .panel button.switch { padding: 0; }
 .settings .updates button, .settings .updates button + svg + span { flex: none; white-space: nowrap; }
 .settings .updates button + svg.failed + span { flex: 0 1 auto; white-space: normal; }
+.settings .updates button:disabled { opacity: 0.5; cursor: default; }
 /* Beside rows of several lines, the label belongs to the first one. */
 .settings label:has(.version-value) { align-items: baseline; }
 .settings .row:has(.swatches) { align-items: flex-start; }

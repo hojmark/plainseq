@@ -1,8 +1,11 @@
 import { getVersion } from "@tauri-apps/api/app";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { getAllWebviewWindows, getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { useEffect, useSyncExternalStore } from "react";
 import { isNewer } from "../core/version";
+import { isAndroid } from "./graphs";
 
-/** In-app updates on Android. Nothing is asked of the network unless checking for them is turned on. */
+/** In-app updates. Nothing is asked of the network unless checking for them is turned on. */
 export type Status =
   | { state: "idle" | "checking" | "current" }
   | { state: "available" | "downloading" | "ready"; version: string }
@@ -24,7 +27,20 @@ const subscribe = (listener: () => void) => {
 
 export const useUpdate = () => useSyncExternalStore(subscribe, () => status);
 
-export const canUpdate = () => window.PlainseqAndroid?.canUpdate?.() === true;
+let linux = false;
+/** Whether the desktop side can update is only known once it has answered. */
+const asked =
+  isTauri() && !isAndroid()
+    ? invoke("can_update").then(
+        (can) => void (linux = can === true),
+        () => {},
+      )
+    : Promise.resolve();
+
+export const canUpdate = () => linux || window.PlainseqAndroid?.canUpdate?.() === true;
+
+/** On Linux a download is put in place right away, and is used from the next start. */
+export const restartsToUpdate = () => linux;
 
 export const updatesOn = () => canUpdate() && localStorage.getItem("updates") === "true";
 
@@ -45,6 +61,14 @@ function request(step: "check" | "download", start: () => void) {
   });
 }
 
+const latest = () =>
+  linux
+    ? invoke<string>("check_update")
+    : request("check", () => window.PlainseqAndroid!.checkForUpdate()).then(({ version }) => version);
+
+const fetchUpdate = (version: string): Promise<unknown> =>
+  linux ? invoke("download_update", { version }) : request("download", () => window.PlainseqAndroid!.downloadUpdate(version));
+
 /** Keeps a quick answer from only flashing by. */
 async function atLeast<T>(promise: Promise<T>) {
   const shown = new Promise((resolve) => setTimeout(resolve, 500));
@@ -64,7 +88,7 @@ export async function checkForUpdate() {
   const ready = status.state === "ready" ? status.version : undefined;
   if (!ready) set({ state: "checking" });
   try {
-    const { version } = await atLeast(request("check", () => window.PlainseqAndroid!.checkForUpdate()));
+    const version = await atLeast(latest());
     localStorage.setItem("updateChecked", String(Date.now()));
     const newer = isNewer(version, await getVersion());
     if (!ready || (newer && version !== ready)) set(newer ? { state: "available", version } : { state: "current" });
@@ -76,17 +100,27 @@ export async function checkForUpdate() {
 export async function downloadUpdate(version: string) {
   set({ state: "downloading", version });
   try {
-    await atLeast(request("download", () => window.PlainseqAndroid!.downloadUpdate(version)));
+    await atLeast(fetchUpdate(version));
     set({ state: "ready", version });
     // Android does not let an app in the background open the installer.
-    if (document.visibilityState === "visible") await installUpdate();
+    // Restarting unasked would interrupt.
+    if (!linux && document.visibilityState === "visible") await installUpdate();
   } catch (error) {
     fail(error, version);
   }
 }
 
+/** Every window saves before it closes, and stays open if it cannot. The app starts again once all are closed. */
+async function restart() {
+  await invoke("restart_on_exit");
+  const current = getCurrentWebviewWindow().label;
+  const windows = await getAllWebviewWindows();
+  for (const window of windows.sort((a) => (a.label === current ? 1 : -1))) await window.close();
+}
+
 /** Installing closes the app, so the text being edited is saved first. */
 export async function installUpdate() {
+  if (linux) return restart();
   const saving: Promise<unknown>[] = [];
   window.dispatchEvent(new CustomEvent("save-now", { detail: saving }));
   if ((await Promise.all(saving)).includes(null)) return;
@@ -102,7 +136,7 @@ export function useUpdateChecks() {
     const checkDaily = () => {
       if (Date.now() - Number(localStorage.getItem("updateChecked")) >= day) check();
     };
-    check();
+    void asked.then(check);
     // Hourly, so that a check is at most an hour late.
     const timer = setInterval(checkDaily, 60 * 60 * 1000);
     document.addEventListener("visibilitychange", checkDaily);

@@ -1,4 +1,6 @@
 mod files;
+#[cfg(target_os = "linux")]
+mod update;
 
 use tauri::Manager;
 
@@ -31,8 +33,22 @@ pub fn run() {
             files::open_asset,
             files::recycle_file,
             files::rename_file,
-            files::write_file
+            files::write_file,
+            #[cfg(target_os = "linux")]
+            update::can_update,
+            #[cfg(target_os = "linux")]
+            update::check_update,
+            #[cfg(target_os = "linux")]
+            update::download_update,
+            #[cfg(target_os = "linux")]
+            update::restart_on_exit
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running the application");
+        .build(tauri::generate_context!())
+        .expect("error while running the application")
+        .run(|_, _event| {
+            #[cfg(target_os = "linux")]
+            if let tauri::RunEvent::Exit = _event {
+                update::on_exit();
+            }
+        });
 }

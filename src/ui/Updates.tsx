@@ -1,6 +1,6 @@
 import { IconCheck, IconCircleFilled, IconLoader2, IconX } from "@tabler/icons-react";
 import { useEffect, useReducer, useState } from "react";
-import { checkForUpdate, downloadUpdate, installUpdate, postpone, postponedUntil, setUpdates, updatesOn, useUpdate } from "./update";
+import { checkForUpdate, downloadUpdate, installUpdate, postpone, postponedUntil, restartsToUpdate, setUpdates, updatesOn, useUpdate } from "./update";
 
 const icons = {
   current: <IconCheck className="status current" role="img" aria-label="Up to date" />,
@@ -19,7 +19,7 @@ function Action() {
           {status.state === "available" ? (
             <button onClick={() => void downloadUpdate(status.version)}>Update</button>
           ) : (
-            <button onClick={() => void installUpdate()}>Install</button>
+            <button onClick={() => void installUpdate()}>{restartsToUpdate() ? "Restart" : "Install"}</button>
           )}
           {icons.waiting}
           <span>
@@ -28,17 +28,24 @@ function Action() {
         </>
       );
     case "downloading":
-    case "checking":
       return (
         <>
           {icons.busy}
-          <span>{"version" in status ? `Downloading ${status.version}…` : "Checking…"}</span>
+          <span>Downloading {status.version}…</span>
         </>
       );
     default:
       return (
         <>
-          <button onClick={() => void checkForUpdate()}>Check now</button>
+          <button disabled={status.state === "checking"} onClick={() => void checkForUpdate()}>
+            Check now
+          </button>
+          {status.state === "checking" && (
+            <>
+              {icons.busy}
+              <span>Checking…</span>
+            </>
+          )}
           {status.state === "current" && (
             <>
               {icons.current}
@@ -115,9 +122,11 @@ export function UpdateNotice() {
       )}
       {status.state === "ready" && (
         <>
-          <span>Plainseq {version} is ready to install</span>
+          <span>
+            Plainseq {version} is {restartsToUpdate() ? "installed" : "ready to install"}
+          </span>
           <button className="primary" onClick={() => void installUpdate()}>
-            Install
+            {restartsToUpdate() ? "Restart" : "Install"}
           </button>
         </>
       )}

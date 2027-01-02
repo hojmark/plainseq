@@ -55,7 +55,9 @@ test("nothing is checked until turned on", async ({ page }) => {
   await toggle.check();
   await page.getByRole("button", { name: "Check now" }).click();
   await expect(page.getByRole("img", { name: "Working" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Check now" })).toBeDisabled();
   await expect(page.getByRole("img", { name: "Up to date" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Check now" })).toBeEnabled();
   expect(await calls(page)).toEqual(["check"]);
 });
 
