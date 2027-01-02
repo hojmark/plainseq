@@ -400,7 +400,7 @@ body:has(.toolbar) .update { bottom: 3.75rem; }
   .modal.settings { flex-direction: column; }
   .settings aside { width: auto; padding-block: 0.75rem; overflow: visible; }
   .settings aside h2 { margin-bottom: 0.5rem; }
-  .settings [role="tablist"] { flex-direction: row; }
+  .settings [role="tablist"] { flex-direction: row; flex-wrap: wrap; }
   /* The two columns of the other settings, with everything about updates in the second. */
   .settings .row.updates { display: grid; grid-template-columns: 8.5rem auto minmax(0, 1fr); gap: 0.5rem; margin-top: -0.5rem; justify-items: start; }
   .settings .row.updates > span:first-child { grid-row: span 2; }

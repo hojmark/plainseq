@@ -429,6 +429,17 @@ test("settings show which build is running", async ({ page }) => {
   await expect(page.getByRole("dialog")).toContainText(/Version\s*dev \([0-9a-f]{7}\)/);
 });
 
+test("settings tabs stay inside the dialog on a narrow screen", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await open(page);
+  await openSettings(page);
+  const dialog = (await page.getByRole("dialog", { name: "Settings" }).boundingBox())!;
+  for (const tab of await page.getByRole("tab").all()) {
+    const box = (await tab.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(dialog.x + dialog.width);
+  }
+});
+
 test("settings show the license", async ({ page }) => {
   await open(page);
   await openSettings(page);
