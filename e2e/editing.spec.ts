@@ -22,6 +22,11 @@ async function openSettings(page: Page) {
   await page.getByRole("menuitem", { name: "Settings" }).click();
 }
 
+async function pageAction(page: Page, name: string) {
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name }).click();
+}
+
 /** Runs the app against a stand-in for the desktop side, holding the files in the page. */
 async function open(page: Page, delay = 0, title = "Test") {
   await page.addInitScript(
@@ -1185,10 +1190,10 @@ for (const delay of [0, 300]) {
 
 test("deletes a page into the recycle folder", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Delete page" }).click();
+  await pageAction(page, "Delete page");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByRole("button", { name: "Delete page" }).click();
+  await pageAction(page, "Delete page");
   await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Test" })).toHaveCount(0);
   const after = await files(page);
@@ -1365,11 +1370,11 @@ test("the three dots open a menu, which Escape and a click elsewhere close", asy
   await open(page);
   const more = page.getByRole("button", { name: "More" });
   await more.click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Settings"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Delete page", "Settings"]);
   await page.keyboard.press("Escape");
   await switchOn(page, "Issues");
   await more.click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Settings", "Issues"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Delete page", "Settings", "Issues"]);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toBeHidden();
   await more.click();

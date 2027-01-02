@@ -135,7 +135,7 @@ progress { width: min(20rem, 80vw); accent-color: var(--link); }
 .results.issues button:disabled { background: none; color: inherit; cursor: default; }
 .title { margin: 0 0 1rem; font-size: 2rem; font-weight: 500; color: var(--title); }
 section .title { cursor: pointer; }
-.page-title { display: flex; align-items: flex-start; gap: 0.5rem; }
+.page-title { display: flex; }
 .page-title .title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .page-title input.title { padding: 0; border: 0; border-bottom: 1px solid var(--border); outline: 0; background: none; font-family: inherit; }
 .title.renamable { cursor: text; }

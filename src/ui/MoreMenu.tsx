@@ -1,7 +1,19 @@
 import { IconAlertTriangle, IconDots, IconSettings } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 
-export function MoreMenu({ settings, issues }: { settings: () => void; issues: (() => void) | null }) {
+export interface MenuAction {
+  label: string;
+  run: () => void;
+}
+
+interface Props {
+  /** What can be done with the page shown. */
+  page: MenuAction[];
+  settings: () => void;
+  issues: (() => void) | null;
+}
+
+export function MoreMenu({ page, settings, issues }: Props) {
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
 
@@ -21,15 +33,16 @@ export function MoreMenu({ settings, issues }: { settings: () => void; issues: (
     };
   }, [open]);
 
-  const item = (label: string, Icon: typeof IconDots, action: () => void) => (
+  const item = (label: string, action: () => void, Icon?: typeof IconDots) => (
     <button
+      key={label}
       role="menuitem"
       onClick={() => {
         setOpen(false);
         action();
       }}
     >
-      <Icon size={18} />
+      {Icon && <Icon size={18} />}
       {label}
     </button>
   );
@@ -41,9 +54,10 @@ export function MoreMenu({ settings, issues }: { settings: () => void; issues: (
       </button>
       {open && (
         <div className="menu" role="menu">
+          {page.length > 0 && <div className="group">{page.map(({ label, run }) => item(label, run))}</div>}
           <div className="group">
-            {item("Settings", IconSettings, settings)}
-            {issues && item("Issues", IconAlertTriangle, issues)}
+            {item("Settings", settings, IconSettings)}
+            {issues && item("Issues", issues, IconAlertTriangle)}
           </div>
         </div>
       )}

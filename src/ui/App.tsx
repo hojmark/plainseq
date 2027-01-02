@@ -12,10 +12,11 @@ import { applyAccent, type Accent } from "./accent";
 import { paintSystemBars } from "./android";
 import { AllGraphs } from "./AllGraphs";
 import { Assets } from "./Assets";
+import { Confirm } from "./Confirm";
 import { FolderPicker } from "./FolderPicker";
 import { GraphList } from "./GraphList";
 import { Issues } from "./Issues";
-import { MoreMenu } from "./MoreMenu";
+import { MoreMenu, type MenuAction } from "./MoreMenu";
 import { graphName, initialGraph, isAndroid, knownGraphs, newWindow, remember } from "./graphs";
 import { Outline } from "./Outline";
 import { assetCache, AssetsContext, FolderContext } from "./GraphImage";
@@ -209,6 +210,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
   const [today, setToday] = useState(() => toDay(new Date()));
   const [sidebar, setSidebar] = useState(() => !narrow() && localStorage.getItem("sidebar") !== "false");
   const [dialog, setDialog] = useState<"search" | "settings" | "graphs" | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
   const recentKey = `recent:${folder}`;
   const [recent, setRecent] = useState(() => stored(recentKey));
 
@@ -361,6 +363,12 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
   const shownView: View =
     home.type === "journals" && !journalsEnabled ? { type: "page", title: graph.page(graph.config.homePage ?? "Contents").title } : home;
 
+  const pageActions: MenuAction[] = [];
+  if (shownView.type === "page") {
+    const { title, path } = graph.page(shownView.title);
+    if (path) pageActions.push({ label: "Delete page", run: () => setDeleting(title) });
+  }
+
   const save = (saving: Promise<void>) => void saving.then(rerender, (e) => failed(e instanceof Error ? e.message : String(e)));
 
   const global: Partial<Record<ShortcutId, () => void>> = {
@@ -450,7 +458,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
               <button className="icon" onClick={journalView} aria-label="Home" data-keys={label("go/home", shortcuts) || undefined} data-side="left">
                 <IconHome />
               </button>
-              <MoreMenu settings={() => setDialog("settings")} issues={graph.config.issues ? () => go({ type: "issues" }) : null} />
+              <MoreMenu page={pageActions} settings={() => setDialog("settings")} issues={graph.config.issues ? () => go({ type: "issues" }) : null} />
             </header>
             <main>
               {unreadable.length > 0 && (
@@ -491,7 +499,6 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
                     title={shownView.title}
                     linksTo={(to) => !graph.page(shownView.title).path && !!graph.page(to).path}
                     rename={graph.page(shownView.title).day ? null : (to) => renamePage(shownView.title, to)}
-                    remove={graph.page(shownView.title).path ? () => deletePage(shownView.title) : null}
                   />
                   {outline(graph.page(shownView.title), shownView.focus)}
                   <Backlinks graph={graph} title={shownView.title} open={openPage} />
@@ -499,6 +506,15 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
               )}
             </main>
           </div>
+          {deleting !== null && (
+            <Confirm
+              label="Delete page"
+              message={`Delete the page “${deleting}”? Its file is moved to logseq/.recycle, and links to it stay.`}
+              action="Delete"
+              run={() => deletePage(deleting)}
+              close={() => setDeleting(null)}
+            />
+          )}
           {dialog === "search" && <Search graph={graph} recent={recent} open={openPage} close={closeDialog} />}
           {dialog === "settings" && (
             <Settings
