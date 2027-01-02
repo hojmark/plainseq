@@ -354,6 +354,11 @@ export class Graph {
     return { title, day };
   }
 
+  /** A file as it was last read or saved. */
+  text(path: string): string | null {
+    return this.files.get(path)?.text ?? null;
+  }
+
   /** Looked for when asked, as it takes a pass over every block. */
   issues(assets: string[] = []): Issue[] {
     const notes = [...this.files].flatMap(([path, { doc }]) => {

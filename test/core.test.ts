@@ -1,3 +1,5 @@
+import { copyStamp } from "../src/core/issues";
+import { diffLines, hunks } from "../src/core/diff";
 import { autopair, deletePair } from "../src/core/editing";
 import { extend, range, widen } from "../src/core/selection";
 import { complete, completion } from "../src/core/editing";
@@ -355,6 +357,25 @@ describe("issues in a graph", () => {
     }
   });
 
+  it("names the file a conflict copy is of", async () => {
+    for (const copy of [
+      "a.sync-conflict-20270101-120000-ABCDEFG",
+      "a (Anna's conflicted copy 2027-01-01)",
+      "a (conflicted copy 2027-01-01 120000)",
+      "a_conflict-20270101-120000",
+    ]) {
+      const graph = new Graph(new MemoryStorage({ "pages/a.md": "- a\n", [`pages/${copy}.md`]: "- b\n" }));
+      await graph.refresh();
+      expect(graph.issues().map((issue) => [issue.original, issue.page?.title])).toEqual([["pages/a.md", "a"]]);
+    }
+  });
+
+  it("reads the date and device from the name of a copy", () => {
+    expect(copyStamp("pages/a.sync-conflict-20261230-181500-K3J9QWE.md")).toEqual({ date: "2026-12-30 18:15", device: "K3J9QWE" });
+    expect(copyStamp("pages/a (conflicted copy 2027-01-01).md")).toEqual({ date: "2027-01-01", device: null });
+    expect(copyStamp("pages/a.sync-conflict-1.md")).toBeNull();
+  });
+
   it("finds repeated ids by line, but not those in code", async () => {
     expect(
       await issues({
@@ -403,6 +424,7 @@ describe("issues in a graph", () => {
   it("finds the deliberate ones in the features graph", async () => {
     expect((await sample("features")).map(([kind, path]) => [kind, path])).toEqual([
       ["conflict", "pages/projects___garden.sync-conflict-20261230-181500-K3J9QWE.md"],
+      ["conflict", "pages/projects___garden.sync-conflict-20261231-090000-M7P2XYZ.md"],
       ["name", "pages/Seed list.md"],
       ["name", "pages/Seeds.md"],
       ["id", "pages/Seeds.md"],
@@ -442,5 +464,22 @@ describe("a view of one block", () => {
     const ref = blockRef(doc, 2);
     expect(findBlock(parseDoc("- new\n" + serialize(doc)), ref)).toBe(3);
     expect(findBlock(parseDoc("- a\n- b\n  - d\n- c\n"), ref)).toBe(null);
+  });
+});
+
+describe("a diff of two files", () => {
+  const marked = (a: string, b: string) => diffLines(a, b).map((line) => line.mark + line.text);
+
+  it("marks the lines of only one of them", () => {
+    expect(marked("a\nb\nc\n", "a\nx\nc\nd\n")).toEqual([" a", "-b", "+x", " c", "+d"]);
+  });
+
+  it("ignores line endings", () => {
+    expect(marked("a\r\nb\r\n", "a\nb")).toEqual([" a", " b"]);
+  });
+
+  it("leaves out what is far from a change", () => {
+    const found = hunks(diffLines("1\n2\n3\n4\n5\n", "1\n2\nx\n4\n5\n"), 1);
+    expect(found.map((line) => line && line.mark + line.text)).toEqual([null, " 2", "-3", "+x", " 4", null]);
   });
 });

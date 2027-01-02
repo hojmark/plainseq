@@ -20,6 +20,8 @@
   --code-bg: #01222a;
   --comment: #586e75;
   --yellow: #b58900;
+  --added: #85990033;
+  --removed: #dc322f33;
   font-family: "Inter var", system-ui, sans-serif;
   line-height: 1.5;
 }
@@ -137,6 +139,13 @@ progress { width: min(20rem, 80vw); accent-color: var(--link); }
 .unreadable { margin-bottom: 1rem; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-2); overflow-wrap: anywhere; }
 .results.issues section { display: flex; flex-direction: column; gap: 0.25rem; min-height: 0; margin: 0 0 1.5rem; padding: 0; border: 0; }
 .results.issues button:disabled { background: none; color: inherit; cursor: default; }
+.issues [role="group"] { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 0.75rem; }
+.issues details { padding: 0 0.75rem 0 1.5rem; overflow-wrap: anywhere; }
+.issues summary { cursor: pointer; }
+.issues summary span { margin-left: 0.75rem; opacity: 0.6; }
+.issues pre { margin: 0.5rem 0; padding: 0.5rem; border-radius: 6px; background: var(--code-bg); white-space: pre-wrap; tab-size: 2; }
+.issues .added { background: var(--added); }
+.issues .removed { background: var(--removed); }
 .title { margin: 0 0 1rem; font-size: 2rem; font-weight: 500; color: var(--title); }
 section .title { cursor: pointer; }
 .page-title { display: flex; }

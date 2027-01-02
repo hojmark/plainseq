@@ -7,6 +7,8 @@ export interface Issue {
   detail: string;
   /** The line in the file, from 1. */
   line?: number;
+  /** For a conflict copy, the file it is a copy of, which may not exist. */
+  original?: string;
   /** The page to open, and the block in it. Null where the file is not what is shown for any page. */
   page: { title: string; block?: number } | null;
 }
@@ -22,6 +24,16 @@ export interface Note {
 /** The copies that Syncthing, Dropbox and Nextcloud keep of a file changed in two places. */
 export const conflictCopy = /\.sync-conflict-|conflicted copy|_conflict-\d{8}/i;
 
+const copyMarks = /\.sync-conflict-[\w-]*| *\([^()/]*conflicted copy[^()/]*\)|_conflict-\d{8}(-\d{6})?/gi;
+
+/** When and where a copy was made, as far as its name tells. */
+export function copyStamp(path: string): { date: string; device: string | null } | null {
+  const found = /(?:\.sync-conflict-|conflicted copy |_conflict-)(\d{4})-?(\d\d)-?(\d\d)(?:[- ](\d\d)(\d\d)\d\d)?(?:-([A-Z0-9]{7}))?/i.exec(path);
+  if (!found) return null;
+  const [, year, month, day, hour, minute, device] = found;
+  return { date: `${year}-${month}-${day}${hour ? ` ${hour}:${minute}` : ""}`, device: device ?? null };
+}
+
 /** What in a graph's files is likely not as intended. Nothing here changes them. */
 export function findIssues(notes: Note[], unread: readonly string[], key: (title: string) => string): Issue[] {
   const issues: Issue[] = unread.map((path) => ({
@@ -31,12 +43,21 @@ export function findIssues(notes: Note[], unread: readonly string[], key: (title
     page: null,
   }));
   const titles = new Map<string, Note[]>();
+  const paths = new Map(notes.map((note) => [note.path, note]));
   const ids = new Map<string, { note: Note; block: number; line: number }[]>();
   for (const note of [...notes].sort((a, b) => a.path.localeCompare(b.path))) {
     const page = note.shown ? { title: note.title } : null;
     if (conflictCopy.test(note.path)) {
       // A copy repeats the names and ids of its original, which is not worth saying as well.
-      issues.push({ kind: "conflict", path: note.path, detail: "A copy kept by sync, which may hold changes the original lacks", page });
+      const original = note.path.replace(copyMarks, "");
+      const first = paths.get(original);
+      issues.push({
+        kind: "conflict",
+        path: note.path,
+        original,
+        detail: "A copy kept by sync, which may hold changes the original lacks",
+        page: first?.shown ? { title: first.title } : page,
+      });
       continue;
     }
     titles.set(key(note.title), [...(titles.get(key(note.title)) ?? []), note]);

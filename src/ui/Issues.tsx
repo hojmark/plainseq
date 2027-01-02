@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Graph } from "../core/graph";
 import type { Issue } from "../core/issues";
+import { Conflicts } from "./Conflicts";
 
 const sections: [Issue["kind"], string][] = [
   ["unreadable", "Files that cannot be read"],
@@ -50,7 +51,9 @@ export function Issues({ graph, open, openAssets }: Props) {
           <section key={kind} aria-label={heading}>
             <h2>{heading}</h2>
             {kind === "asset" && !openAssets && <p>Switch on the Assets page in the settings to delete them.</p>}
-            {kind === "asset" ? (
+            {kind === "conflict" ? (
+              <Conflicts graph={graph} copies={found} open={open} />
+            ) : kind === "asset" ? (
               <button disabled={!openAssets} onClick={() => openAssets?.()}>
                 {found.length === 1 ? "1 file that no page or journal refers to" : `${found.length} files that no page or journal refers to`}
               </button>

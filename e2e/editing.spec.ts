@@ -1661,6 +1661,27 @@ test("the issues page is opened from the settings, and leads to the block", asyn
   await expect(page.getByRole("checkbox", { name: "Unused" })).toBeChecked();
 });
 
+test("conflict copies are grouped by their original, with a diff of each", async ({ page }) => {
+  await open(page);
+  await switchOn(page, "Issues");
+  await page.evaluate(() => {
+    const { state } = window as any;
+    state.files["pages/Twice.md"] = "- same\n- old\n";
+    state.files["pages/Twice.sync-conflict-20270101-120000-ABCDEFG.md"] = "- same\n- new\n";
+    state.files["pages/Twice.sync-conflict-20261231-120000-ABCDEFG.md"] = "- same\n- old\n";
+    window.dispatchEvent(new Event("focus"));
+  });
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Issues" }).click();
+  const group = page.getByRole("group", { name: "pages/Twice.md" });
+  await expect(group.locator("summary")).toHaveText([/2027-01-01 12:00.*\+1 −1/, /2026-12-31 12:00.*identical/]);
+  await group.locator("summary").first().click();
+  await expect(group.locator(".removed")).toHaveText("− - old");
+  await expect(group.locator(".added")).toHaveText("+ - new");
+  await group.getByRole("button", { name: "pages/Twice.md" }).click();
+  await expect(page.locator("h1.title")).toHaveText("Twice");
+});
+
 test("the three dots open a menu, which Escape and a click elsewhere close", async ({ page }) => {
   await open(page);
   const more = page.getByRole("button", { name: "More" });
