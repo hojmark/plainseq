@@ -44,6 +44,9 @@ These protect the user's notes. Keep them true and tested.
   bugs, so test them with slow writes.
 - Text inserted before `![` must not touch the word before it: `mldoc` then reads the `!` as text, and the image
   shows as a link.
+- WebKitGTK rewrites the `text/html` of a paste, and can drop spaces (such as the one after a link). Chrome and
+  Firefox do not, so browser tests do not show it. To see what the app gets, paste into a small WebKitGTK program in
+  the toolbox, run on `broadwayd`.
 - To tell whether text is code, ask `mldoc` (see `renameRefs`) instead of matching fences by hand. How it reads a
   fence depends on the text around it.
 - An operation on several files is not atomic. Test it failing at each step: no text may be lost, the message must
