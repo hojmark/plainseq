@@ -44,7 +44,6 @@ in part. The Markdown files are left as they are unless you edit them.
 - Namespace hierarchy on a page
 - Page menu, for example to copy a page or open its file
 - Editing page properties in a dedicated way
-- Navigating back and forward in history
 
 ## Properties
 

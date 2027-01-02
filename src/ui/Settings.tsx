@@ -19,6 +19,8 @@ interface Props {
   setAccent: (accent: Accent) => void;
   spacing: Spacing;
   setSpacing: (spacing: Spacing) => void;
+  historyButtons: boolean;
+  setHistoryButtons: (on: boolean) => void;
   underlineLinks: boolean;
   setUnderlineLinks: (on: boolean) => void;
   journals: boolean;
@@ -112,6 +114,7 @@ export function Settings(props: Props) {
                 </div>
                 {keys("ui/accent-colors-picker")}
               </div>
+              <Switch label="Back and forward buttons" on={props.historyButtons} change={props.setHistoryButtons} />
             </>
           )}
           {tab === "Editor" && (

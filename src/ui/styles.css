@@ -52,11 +52,12 @@ a { color: var(--link); text-decoration: none; }
 header.bar { background: var(--bg); }
 .spacer { flex: 1; }
 button.icon { display: flex; padding: 0.3rem; border: 0; background: none; opacity: 0.7; }
+button.icon:disabled { opacity: 0.25; cursor: default; }
 
 /* Only where there is a pointer: a touch screen keeps the hover style on what was tapped last. */
 @media (hover: hover) {
   a:hover { color: var(--link-hover); }
-  button.icon:hover { opacity: 1; background: var(--bg-3); }
+  button.icon:not(:disabled):hover { opacity: 1; background: var(--bg-3); }
   button.nav:hover { background: var(--highlight); color: var(--title); opacity: 1; }
   .menu button:hover { background: var(--highlight); color: var(--title); opacity: 1; }
   button.marker:hover { color: var(--link); opacity: 1; }

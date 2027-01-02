@@ -338,6 +338,68 @@ for (const delay of [0, 300]) {
   });
 }
 
+for (const delay of [0, 300]) {
+  test.describe(`history, with ${delay} ms writes`, () => {
+    const back = (page: Page) => page.getByRole("button", { name: "Back", exact: true });
+    const forward = (page: Page) => page.getByRole("button", { name: "Forward", exact: true });
+    const title = (page: Page) => page.locator("h1.title");
+    const crumbs = (page: Page) => page.getByLabel("Breadcrumb");
+    const zoom = (page: Page, text: string) => page.locator(".block", { hasText: text }).getByLabel("Zoom into block").first().click();
+
+    test("goes back and forward, with the buttons and the keys", async ({ page }) => {
+      await open(page, delay);
+      await zoom(page, "second");
+      await expect(crumbs(page)).toBeVisible();
+      await expect(forward(page)).toBeDisabled();
+      await back(page).click();
+      await expect(title(page)).toHaveText("Test");
+      await expect(crumbs(page)).toHaveCount(0);
+      await page.keyboard.press("Control+BracketRight");
+      await expect(crumbs(page)).toBeVisible();
+      await page.keyboard.press("Alt+ArrowLeft");
+      await expect(crumbs(page)).toHaveCount(0);
+      await page.keyboard.press("Control+BracketLeft");
+      await expect(back(page)).toBeDisabled();
+      expect(await files(page)).toEqual(original);
+    });
+
+    test("going back while typing saves the text", async ({ page }) => {
+      await open(page, delay);
+      await block(page, "second").click();
+      await page.keyboard.type(" edited");
+      await page.keyboard.press("Control+BracketLeft");
+      await expect(title(page)).not.toHaveText(["Test"]);
+      await saved(page, page1.replace("second", "second edited"));
+    });
+
+    test("passes over a deleted page", async ({ page }) => {
+      await open(page, delay);
+      await page.keyboard.press("Control+k");
+      await page.keyboard.type("Other");
+      await page.keyboard.press("Enter");
+      await expect(title(page)).toHaveText("Other");
+      await page.getByRole("button", { name: "More" }).click();
+      await page.getByText("Delete page").click();
+      await page.getByRole("button", { name: "Delete", exact: true }).click();
+      await expect(title(page)).not.toHaveText(["Other"]);
+      await back(page).click();
+      await expect(title(page)).toHaveText("Test");
+    });
+  });
+}
+
+test("the history buttons can be hidden", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByText("Settings", { exact: true }).click();
+  await page.getByRole("switch", { name: "Back and forward buttons" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(0);
+  await page.reload();
+  await page.locator(".bar").first().waitFor();
+  await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(0);
+});
+
 test("the window stays open if the text cannot be saved", async ({ page }) => {
   await open(page);
   await block(page, "second").click();

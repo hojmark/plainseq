@@ -45,6 +45,7 @@ To update from within the app, turn on **Updates** in the settings.
 - [x] Journals and pages
 - [x] Links, tags and linked mentions
 - [x] Outline editing, such as moving, indenting, collapsing, zooming into and selecting blocks
+- [x] Back and forward through what you have viewed, also with Android's back button
 - [x] Markdown formatting, tables and code highlighting
 - [x] Tasks
 - [x] Search and autocomplete

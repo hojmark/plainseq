@@ -2,9 +2,9 @@ import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as pickFolder } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { IconHome, IconMenu2, IconSearch } from "@tabler/icons-react";
+import { IconArrowLeft, IconArrowRight, IconHome, IconMenu2, IconSearch } from "@tabler/icons-react";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { Graph, Unfinished, type Page } from "../core/graph";
+import { Graph, key, Unfinished, type Page } from "../core/graph";
 import { toDay } from "../core/names";
 import {
   blockRef,
@@ -42,6 +42,7 @@ import { label, sequenceReader, type ShortcutId } from "./shortcuts";
 import { Sidebar } from "./Sidebar";
 import { useUpdateChecks } from "./update";
 import { UpdateNotice } from "./Updates";
+import { useViewHistory } from "./useViewHistory";
 
 /** Outside Tauri (`npm run dev` in a browser) an in-memory copy of a graph in `sample-graphs/` is used. */
 const sample = (name: string) =>
@@ -196,6 +197,19 @@ type View =
   | { type: "issues" }
   | { type: "page"; title: string; focus?: { block: number }; zoom?: Zoom };
 
+const sameView = (a: View, b: View) =>
+  a.type === "page" && b.type === "page"
+    ? a.title === b.title && JSON.stringify(a.zoom?.ref) === JSON.stringify(b.zoom?.ref)
+    : a.type === b.type && (a.type !== "assets" || a.unused === (b as typeof a).unused);
+
+/** Returning to a view neither highlights a block in it nor opens the editor. */
+const viewAgain = (view: View): View =>
+  view.type === "page" ? { ...view, focus: undefined, zoom: view.zoom && { ...view.zoom, edit: undefined } } : { ...view };
+
+/** Whether a view shows the page, or one in its namespace. */
+const shows = (view: View, title: string): view is View & { type: "page" } =>
+  view.type === "page" && (key(view.title) === key(title) || key(view.title).startsWith(`${key(title)}/`));
+
 interface GraphViewProps {
   graph: Graph;
   folder: string;
@@ -227,7 +241,6 @@ const typing = (target: EventTarget | null) =>
 
 function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, accent, setAccent, spacing, setSpacing, failed }: GraphViewProps) {
   const [, rerender] = useReducer((n: number) => n + 1, 0);
-  const [view, setView] = useState<View>({ type: "journals" });
   const [removal, setRemoval] = useState<Removal | null>(null);
   const [assets] = useState(() => assetCache((path) => graph.readAsset(path)));
   const [shown, setShown] = useState(7);
@@ -237,18 +250,30 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
   const [deleting, setDeleting] = useState<string | null>(null);
   const recentKey = `recent:${folder}`;
   const [recent, setRecent] = useState(() => stored(recentKey));
+  const [historyButtons, setHistoryButtons] = useState(() => localStorage.getItem("history-buttons") !== "false");
+  useEffect(() => localStorage.setItem("history-buttons", String(historyButtons)), [historyButtons]);
 
   const toggleSidebar = useCallback(() => setSidebar((open) => !open), []);
   const closeDialog = useCallback(() => setDialog(null), []);
   useEffect(() => localStorage.setItem("sidebar", String(sidebar)), [sidebar]);
 
   const [landing, setLanding] = useState<Zoom["edit"]>();
+  /** Closes what was open over or in the view that is being left. */
+  const leave = () => {
+    // Leaving the editor saves it.
+    (document.activeElement as HTMLElement | null)?.blur();
+    setLanding(undefined);
+    setDialog(null);
+    setDeleting(null);
+    if (narrow()) setSidebar(false);
+  };
+  const history = useViewHistory<View>({ fallback: { type: "journals" }, same: sameView, again: viewAgain, leave });
+  const { view } = history;
   const go = (next: View) => {
     setLanding(undefined);
     setDialog(null);
     if (narrow()) setSidebar(false);
-    setView(next);
-    window.scrollTo(0, 0);
+    history.go(next);
   };
   const journalView = () => go({ type: "journals" });
   const zoomKey = useRef(0);
@@ -342,6 +367,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
     try {
       const { title, stale, kept } = await graph.rename(from, to);
       remember(recent.map((t) => graph.page(t === from ? title : t).title));
+      history.rewrite((v) => (shows(v, from) ? { ...v, title: title + v.title.slice(from.length) } : v));
       go({ type: "page", title });
       const left = [
         stale.length && `not in ${stale.join(", ")}. To finish, open “${from}” and rename it to “${title}” again`,
@@ -359,6 +385,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
     try {
       const left = await graph.delete(title);
       remember(recent.filter((t) => t !== title));
+      history.forget((v) => v.type === "page" && key(v.title) === key(title));
       journalView();
       if (left) failed(`Deleted, but ${left}`);
     } catch (error) {
@@ -458,6 +485,11 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
     "go/search": () => setDialog((d) => (d === "search" ? null : "search")),
     "go/home": journalView,
     "go/journals": journalView,
+    "go/backward": history.back,
+    "go/forward": history.forward,
+    // While editing they zoom instead, as in Logseq.
+    "editor/zoom-out": history.back,
+    "editor/zoom-in": history.forward,
     "ui/toggle-left-sidebar": toggleSidebar,
     "ui/toggle-settings": () => setDialog((d) => (d === "settings" ? null : "settings")),
     "ui/toggle-theme": () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"),
@@ -537,6 +569,16 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
                 </>
               )}
               <span className="spacer" />
+              {historyButtons && (
+                <>
+                  <button className="icon" onClick={history.back} disabled={!history.canGoBack} aria-label="Back" data-keys={label("go/backward", shortcuts) || undefined} data-side="left">
+                    <IconArrowLeft />
+                  </button>
+                  <button className="icon" onClick={history.forward} disabled={!history.canGoForward} aria-label="Forward" data-keys={label("go/forward", shortcuts) || undefined} data-side="left">
+                    <IconArrowRight />
+                  </button>
+                </>
+              )}
               <button className="icon" onClick={journalView} aria-label="Home" data-keys={label("go/home", shortcuts) || undefined} data-side="left">
                 <IconHome />
               </button>
@@ -620,6 +662,8 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
               setAccent={setAccent}
               spacing={spacing}
               setSpacing={setSpacing}
+              historyButtons={historyButtons}
+              setHistoryButtons={setHistoryButtons}
               underlineLinks={graph.config.underlineLinks}
               setUnderlineLinks={(on) => save(graph.setUnderlineLinks(on))}
               journals={journalsEnabled}

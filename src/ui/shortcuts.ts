@@ -5,6 +5,8 @@
 
 const defaults = {
   "go/search": "mod+k",
+  "go/backward": "mod+open-square-bracket",
+  "go/forward": "mod+close-square-bracket",
   "go/home": "g h",
   "go/journals": "g j",
   "go/all-graphs": "g shift+g",
@@ -136,7 +138,10 @@ export function sequenceReader() {
   };
 }
 
-const labels: Record<string, string> = { mod: "Ctrl", alt: "Alt", shift: "Shift", up: "↑", down: "↓" };
+const labels: Record<string, string> = {
+  mod: "Ctrl", alt: "Alt", shift: "Shift", up: "↑", down: "↓",
+  "open-square-bracket": "[", "close-square-bracket": "]",
+};
 
 /** How the first binding is shown to the user, or an empty string if there is none. */
 export function label(id: ShortcutId, overrides: Overrides): string {
