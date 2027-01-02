@@ -45,6 +45,10 @@ const send = (method, params = {}) =>
 const evaluate = async (expression) =>
   (await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result.value;
 
+const statusBarShown = () =>
+  /Window #\d+ Window\{\S+ u0 StatusBar\}:(?:(?!Window #)[^])*?isVisible=true/.test(shell("dumpsys window windows"));
+const appFocused = () => shell("dumpsys window").split("\n").some((l) => l.includes("mCurrentFocus") && l.includes(app));
+
 // Demo mode keeps the status bar the same from one run to the next.
 const demo = (command) => shell(`am broadcast -a com.android.systemui.demo -e command ${command}`);
 
@@ -68,6 +72,14 @@ try {
   } else if (!existsSync(apk)) {
     throw new Error(`APK not found at ${apk}; build it first or omit --no-build`);
   }
+
+  // After a first boot, the status bar ignores the rounded corners until System UI is restarted.
+  // Dialogs about that, or about a slow System UI, would dim the screen.
+  shell("settings put global hide_error_dialogs 1");
+  const systemui = () => shell("pidof com.android.systemui").trim();
+  const before = systemui();
+  shell("am crash com.android.systemui");
+  await until("System UI to restart", () => systemui() !== before && statusBarShown(), 120_000);
 
   const folder = `plainseq-screenshot-${Date.now()}-${process.pid}`;
   const graph = `/sdcard/${folder}`;
@@ -116,13 +128,6 @@ try {
   await click("button", "Open this folder");
   await until("the sample graph", () => evaluate(`document.body.textContent.includes("order seeds")`));
 
-  // After a first boot, the status bar ignores the rounded corners until System UI is restarted.
-  const systemui = () => shell("pidof com.android.systemui").trim();
-  const before = systemui();
-  shell("am crash com.android.systemui");
-  await until("System UI to restart", () => systemui() !== before);
-  await sleep(10_000);
-
   shell("settings put global sysui_demo_allowed 1");
   demoing = true;
   demo("enter");
@@ -142,6 +147,7 @@ try {
     await until("the sample journal page", () => evaluate(`document.querySelector(".layout") && document.body.textContent.includes("plan the raised beds")`));
     await evaluate("document.fonts.ready");
     await sleep(750);
+    if (!appFocused() || !statusBarShown()) throw new Error("The app or the status bar is not showing");
     writeFileSync(path, adbBuffer("exec-out", "screencap", "-p"));
     console.log(`Saved Android screenshot to ${path}`);
   }
