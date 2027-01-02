@@ -44,6 +44,11 @@ These protect the user's notes. Keep them true and tested.
   bugs, so test them with slow writes.
 - Text inserted before `![` must not touch the word before it: `mldoc` then reads the `!` as text, and the image
   shows as a link.
+- To tell whether text is code, ask `mldoc` (see `renameRefs`) instead of matching fences by hand. How it reads a
+  fence depends on the text around it.
+- An operation on several files is not atomic. Test it failing at each step: no text may be lost, the message must
+  say what was and was not done, and it must be possible to finish or undo it.
+- A file that could not be read or written is reported, never skipped silently.
 
 ## Commands
 
@@ -72,6 +77,8 @@ kinds of syntax added to `test/fixtures.ts`.
   `toolbox create plainseq` and `toolbox run -c plainseq sudo dnf install webkit2gtk4.1-devel openssl-devel
   librsvg2-devel libxdo-devel gcc gcc-c++ make`. Run `cargo` and `tauri` commands inside it.
 - Use `tauri dev` instead of `tauri build` for live reload.
+- Playwright reuses whatever dev server is on port 1420, even one from another checkout. When working in a
+  worktree, use another port.
 - The app's CSP blocks `data:` URLs, but the dev server and Playwright apply no CSP. Import small assets with
   `?no-inline`, and check visual changes against the built app or with the CSP from `tauri.conf.json`.
 - Android needs `JAVA_HOME` (Java 21), `ANDROID_HOME` and `NDK_HOME`.
