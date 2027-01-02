@@ -569,6 +569,9 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
                 </>
               )}
               <span className="spacer" />
+              <button className="icon" onClick={journalView} aria-label="Home" data-keys={label("go/home", shortcuts) || undefined} data-side="left">
+                <IconHome />
+              </button>
               {historyButtons && (
                 <>
                   <button className="icon" onClick={history.back} disabled={!history.canGoBack} aria-label="Back" data-keys={label("go/backward", shortcuts) || undefined} data-side="left">
@@ -579,9 +582,6 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
                   </button>
                 </>
               )}
-              <button className="icon" onClick={journalView} aria-label="Home" data-keys={label("go/home", shortcuts) || undefined} data-side="left">
-                <IconHome />
-              </button>
               <MoreMenu page={pageActions} settings={() => setDialog("settings")} issues={graph.config.issues ? () => go({ type: "issues" }) : null} countIssues={countIssues} />
             </header>
             <main>
@@ -599,6 +599,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
                   {journals.slice(0, shown).map((page) => (
                     <section key={page.title}>
                       <h1 className="title" onClick={() => openPage(page.title)}>
+                        {graph.icon(page.title) && <span aria-hidden>{graph.icon(page.title)} </span>}
                         {page.title}
                       </h1>
                       {outline(page)}
@@ -632,6 +633,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
                   <PageTitle
                     key={`title ${shownView.title}`}
                     title={shownView.title}
+                    icon={graph.icon(shownView.title)}
                     linksTo={(to) => !graph.page(shownView.title).path && !!graph.page(to).path}
                     rename={graph.page(shownView.title).day ? null : (to) => renamePage(shownView.title, to)}
                   />

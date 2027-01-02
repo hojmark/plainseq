@@ -150,6 +150,7 @@ progress { width: min(20rem, 80vw); accent-color: var(--link); }
 section .title { cursor: pointer; }
 .page-title { display: flex; }
 .page-title .title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.page-title .title-icon { flex: none; white-space: pre; }
 .page-title input.title { padding: 0; border: 0; border-bottom: 1px solid var(--border); outline: 0; background: none; font-family: inherit; }
 .title.renamable { cursor: text; }
 .block { position: relative; display: flex; gap: 8px; padding: 2px 0; border-bottom: 1px solid transparent; border-radius: 4px; margin-left: calc(var(--depth, 0) * 29px); }
