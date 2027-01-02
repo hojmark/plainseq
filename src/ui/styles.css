@@ -43,7 +43,8 @@ body { margin: 0; background: var(--bg); color: var(--text); }
 button, input, select { font: inherit; color: inherit; }
 button, select { background: var(--bg-2); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
 a { color: var(--link); text-decoration: none; }
-.external-link { cursor: alias; }
+.external-link { cursor: alias; border-bottom: 1px solid; }
+[data-underline="false"] .external-link { border-bottom: none; }
 
 .layout { display: flex; min-height: 100vh; }
 .page { flex: 1; min-width: 0; }

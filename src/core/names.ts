@@ -16,6 +16,7 @@ export interface Config {
   /** The page that Home opens when journals are switched off. */
   homePage: string | null;
   showBrackets: boolean;
+  underlineLinks: boolean;
   /** Whether new tasks are LATER and NOW, or TODO and DOING. */
   workflow: "now" | "todo";
   timeTracking: boolean;
@@ -49,6 +50,7 @@ export function readConfig(edn: string, own = ""): Config {
     homePage: strings(ednGet(ednGet(edn, ":default-home") ?? "", ":page") ?? "")[0] || null,
     shortcuts: readShortcuts(active),
     showBrackets: !/:ui\/show-brackets\?\s+false/.test(active),
+    underlineLinks: ednGet(own, ":ui/underline-links?") !== "false",
     nameFormat: /:file\/name-format\s+:triple-lowbar/.test(active) ? "triple-lowbar" : "legacy",
     titleFormat: string(":journal/page-title-format") ?? "MMM do, yyyy",
     fileFormat: string(":journal/file-name-format") ?? "yyyy_MM_dd",

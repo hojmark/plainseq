@@ -352,6 +352,7 @@ test("journal spacing is classic unless compact is chosen, and is remembered", a
   const height = async () => (await page.locator("section").first().boundingBox())!.height;
   expect(await height()).toBeGreaterThanOrEqual(500);
   await openSettings(page);
+  await page.getByRole("tab", { name: "Editor" }).click();
   await page.getByLabel("Journal spacing").selectOption("compact");
   expect(await height()).toBeLessThan(250);
   await page.reload();
@@ -1013,6 +1014,20 @@ test("an address pasted onto selected text makes a link of it", async ({ page })
   await editor(page).evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(0, element.value.length));
   expect(await pasteText(page, "https://example.com/a_(b)")).toBe(true);
   await saved(page, page1.replace("- last", "- [last](https://example.com/a_%28b%29)"));
+});
+
+test("the underline of links can be switched off", async ({ page }) => {
+  await open(page);
+  await block(page, "last").click();
+  await editor(page).fill("https://example.com");
+  await editor(page).press("Escape");
+  const link = page.locator(".external-link");
+  await expect(link).toHaveCSS("border-bottom-style", "solid");
+  await openSettings(page);
+  await page.getByRole("tab", { name: "Editor" }).click();
+  await page.getByRole("switch", { name: "Underline links" }).click();
+  await expect(link).toHaveCSS("border-bottom-style", "none");
+  await expect.poll(async () => (await files(page))["logseq/config-plainseq.edn"]).toContain(":ui/underline-links? false");
 });
 
 /** The text of the selected blocks, by their first line. */

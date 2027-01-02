@@ -1,4 +1,4 @@
-import { IconAdjustments, IconApps, IconInfoCircle } from "@tabler/icons-react";
+import { IconAdjustments, IconApps, IconInfoCircle, IconPencil } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 // Part of the frontend, so that every build, including the Android app, comes with a copy.
 import license from "../../LICENSE?raw";
@@ -19,6 +19,8 @@ interface Props {
   setAccent: (accent: Accent) => void;
   spacing: Spacing;
   setSpacing: (spacing: Spacing) => void;
+  underlineLinks: boolean;
+  setUnderlineLinks: (on: boolean) => void;
   journals: boolean;
   setJournals: (on: boolean) => void;
   assets: boolean;
@@ -32,6 +34,7 @@ interface Props {
 
 const tabs = [
   ["General", IconAdjustments],
+  ["Editor", IconPencil],
   ["Features", IconApps],
   ["About", IconInfoCircle],
 ] as const;
@@ -109,6 +112,10 @@ export function Settings(props: Props) {
                 </div>
                 {keys("ui/accent-colors-picker")}
               </div>
+            </>
+          )}
+          {tab === "Editor" && (
+            <>
               <label>
                 <span>Journal spacing</span>
                 <select value={spacing} onChange={(e) => setSpacing(e.target.value as Spacing)}>
@@ -116,6 +123,7 @@ export function Settings(props: Props) {
                   <option value="compact">Compact</option>
                 </select>
               </label>
+              <Switch label="Underline links" on={props.underlineLinks} change={props.setUnderlineLinks} />
             </>
           )}
           {tab === "Features" && (

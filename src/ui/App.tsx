@@ -451,7 +451,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
   return (
     <AssetsContext.Provider value={assets}>
       <FolderContext.Provider value={folder}>
-        <div className="layout" data-brackets={graph.config.showBrackets}>
+        <div className="layout" data-brackets={graph.config.showBrackets} data-underline={graph.config.underlineLinks}>
           {/* Only shown on phones, to take the tap that closes the sidebar. Before it, to be drawn beneath. */}
           {sidebar && <div className="backdrop" onClick={toggleSidebar} />}
           {sidebar && (
@@ -556,6 +556,8 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
               setAccent={setAccent}
               spacing={spacing}
               setSpacing={setSpacing}
+              underlineLinks={graph.config.underlineLinks}
+              setUnderlineLinks={(on) => save(graph.setUnderlineLinks(on))}
               journals={journalsEnabled}
               setJournals={(on) => save(graph.setJournals(on))}
               assets={graph.config.assets}
