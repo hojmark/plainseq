@@ -1201,6 +1201,17 @@ test("adds a page to the favorites and takes it out again", async ({ page }) => 
   await expect(favorite).toBeVisible();
 });
 
+test("shows a page's file in its folder", async ({ page }) => {
+  await open(page);
+  const opened = () => page.evaluate(() => (window as any).state.opener);
+  const shown = ["reveal_item_in_dir", { paths: ["/graph/pages/Test.md"] }];
+  await pageAction(page, "Open in directory");
+  await expect.poll(opened).toEqual(shown);
+  await page.evaluate(() => delete (window as any).state.opener);
+  await press(page, "Control+d", "Control+i");
+  await expect.poll(opened).toEqual(shown);
+});
+
 test("deletes a page into the recycle folder", async ({ page }) => {
   await open(page);
   await pageAction(page, "Delete page");
@@ -1383,11 +1394,11 @@ test("the three dots open a menu, which Escape and a click elsewhere close", asy
   await open(page);
   const more = page.getByRole("button", { name: "More" });
   await more.click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Add to Favorites", "Delete page", "Settings"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Add to Favorites", "Delete page", "Open in directory", "Settings"]);
   await page.keyboard.press("Escape");
   await switchOn(page, "Issues");
   await more.click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Add to Favorites", "Delete page", "Settings", "Issues"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Add to Favorites", "Delete page", "Open in directory", "Settings", "Issues"]);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toBeHidden();
   await more.click();

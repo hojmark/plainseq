@@ -17,6 +17,7 @@ const defaults = {
   "search/re-index": "mod+c mod+s",
   "window/close": "mod+w",
   "command/toggle-favorite": "mod+shift+f",
+  "editor/open-file-in-directory": "mod+d mod+i",
 
   "editor/select-up": "shift+up",
   "editor/select-down": "shift+down",

@@ -1,6 +1,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as pickFolder } from "@tauri-apps/plugin-dialog";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { IconHome, IconMenu2, IconSearch } from "@tabler/icons-react";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { Graph, Unfinished, type Page } from "../core/graph";
@@ -365,12 +366,19 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
 
   const save = (saving: Promise<void>) => void saving.then(rerender, (e) => failed(e instanceof Error ? e.message : String(e)));
 
+  // Only for a page with a file, and where there is a file manager to show it in.
+  const shownPath = shownView.type === "page" && isTauri() && !isAndroid() ? graph.page(shownView.title).path : null;
+  const openDirectory = shownPath
+    ? () => void revealItemInDir(`${folder}/${shownPath}`).catch((e) => failed(`Could not show the page in its folder: ${e}`))
+    : null;
+
   const pageActions: MenuAction[] = [];
   if (shownView.type === "page") {
     const { title, path } = graph.page(shownView.title);
     const favorite = graph.isFavorite(title);
     pageActions.push({ label: favorite ? "Unfavorite page" : "Add to Favorites", run: () => save(graph.setFavorite(title, !favorite)) });
     if (path) pageActions.push({ label: "Delete page", run: () => setDeleting(title) });
+    if (openDirectory) pageActions.push({ label: "Open in directory", run: openDirectory });
   }
 
   const global: Partial<Record<ShortcutId, () => void>> = {
@@ -381,6 +389,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
       },
     }),
     "editor/toggle-open-blocks": toggleOpenBlocks,
+    ...(openDirectory && { "editor/open-file-in-directory": openDirectory }),
     "go/search": () => setDialog((d) => (d === "search" ? null : "search")),
     "go/home": journalView,
     "go/journals": journalView,
