@@ -386,6 +386,14 @@ describe("pasting blocks", () => {
     for (const text of ["a", "a\nb", "- a", "```\n- a\n\n- b\n```"]) expect(pastedBlocks(text)).toBeNull();
   });
 
+  it("keeps headings, tables, quotes and code from a web page as one block each", () => {
+    const texts = ["## Heading", "| a | b |\n|---|---|\n| 1 | 2 |", "> quoted\n> twice", "```js\n- b\n\n# c\n```", "![a](https://example.com/a.png)"];
+    const result = paste(parseDoc("- x\n- y\n"), 0, "x", texts.map((text) => ({ text, depth: 0 })))!;
+    expect(result.doc.blocks.map(body)).toEqual(["x", ...texts, "y"]);
+    expect(serialize(result.doc).startsWith("- x\n- ## Heading\n")).toBe(true);
+    expect(serialize(result.doc).endsWith("- y\n")).toBe(true);
+  });
+
   const blocks = pastedBlocks("- x\n\t- y")!;
   const pasted = (text: string, i: number, draft: string) => {
     const result = paste(parseDoc(text), i, draft, blocks);

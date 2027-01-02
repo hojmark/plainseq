@@ -21,7 +21,6 @@ in part. The Markdown files are left as they are unless you edit them.
 - Autocomplete for properties, templates and emoji
 - Formatting toolbar for selected text
 - Turning a pasted URL on selected text into a link
-- Converting pasted HTML to Markdown
 - Date picker
 - Tasks and other actions in the mobile editing toolbar (it only has indent, outdent and add image, and the
   actions on selected blocks)

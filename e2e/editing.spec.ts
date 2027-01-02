@@ -944,6 +944,69 @@ test("one line, and a paste with Ctrl+Shift+V, are left to the editor", async ({
   expect(await pasteText(page, "- x\n- y")).toBe(false);
 });
 
+/** Pastes a copy from a web page into the editor. */
+const pasteHtml = (page: Page, html: string, text = "plain") =>
+  editor(page).evaluate(
+    (element, [html, text]) => {
+      const data = new DataTransfer();
+      data.setData("text/html", html);
+      data.setData("text/plain", text);
+      return !element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
+    },
+    [html, text],
+  );
+
+const article = `<meta charset="utf-8">
+  <h2><span style="font-weight: 700">Atrial <i>defect</i></span></h2>
+  <p><b>Atrial septal defect </b>is a <a href="https://en.wikipedia.org/wiki/Heart_(organ)">heart</a> defect<sup><a href="https://en.wikipedia.org/wiki/ASD#cite_note-1">[1]</a></sup><sup>[<i><a href="https://en.wikipedia.org/wiki/Wikipedia:Citation_needed">citation needed</a></i>]</sup> of 2 m<sup>2</sup>, see <a href="https://en.wikipedia.org/wiki/ASD#Signs">[signs]</a>.</p>
+  <ul><li>One<ul><li><p><s>Two</s></p></li></ul></li><li>Three</li></ul>
+  <figure><a href="https://example.com/file"><img src="//example.com/a (1).png" alt="A [heart]"></a><figcaption>Seen here</figcaption></figure>
+  <table><caption>Kinds</caption><tbody><tr><th>Name</th><th>Share</th></tr><tr><td><b>Secundum</b> | usual</td><td><p>80%</p></td></tr></tbody></table>
+  <blockquote><p>Quoted</p><p>twice</p></blockquote>
+  <pre><code class="language-js">const a = 1;
+- b</code></pre>`;
+
+const converted = [
+  "- ## Atrial *defect*",
+  "- **Atrial septal defect** is a [heart](https://en.wikipedia.org/wiki/Heart_%28organ%29) defect of 2 m2, see [(signs)](https://en.wikipedia.org/wiki/ASD#Signs).",
+  "- One",
+  "\t- ~~Two~~",
+  "- Three",
+  "- ![A heart](https://example.com/a%20%281%29.png)",
+  "- Seen here",
+  "- Kinds",
+  "- | Name | Share |\n  |---|---|\n  | **Secundum** \\| usual | 80% |",
+  "- > Quoted\n  > twice",
+  "- ```js\n  const a = 1;\n  - b\n  ```",
+].join("\n");
+
+for (const delay of [0, 300]) {
+  test(`a copy from a web page keeps its formatting with ${delay} ms writes`, async ({ page }) => {
+    await open(page, delay);
+    await block(page, "last").click();
+    await page.keyboard.type("!");
+    expect(await pasteHtml(page, article)).toBe(true);
+    await saved(page, page1.replace("- last\n", `- last!\n${converted}\n`));
+  });
+}
+
+test("formatted words are pasted at the cursor", async ({ page }) => {
+  await open(page);
+  await block(page, "last").click();
+  await page.keyboard.type(" ");
+  expect(await pasteHtml(page, '<span style="font-weight: 700">bold </span><a href="https://example.com/">https://example.com/</a>')).toBe(true);
+  await saved(page, page1.replace("last", "last **bold** https://example.com/"));
+});
+
+test("HTML without formatting, from a code editor or pasted with Ctrl+Shift+V is left to the editor", async ({ page }) => {
+  await open(page);
+  await block(page, "last").click();
+  expect(await pasteHtml(page, "<p>one line</p>", "one line")).toBe(false);
+  expect(await pasteHtml(page, '<div style="white-space: pre;"><span style="font-weight: bold">## a</span></div>', "## a")).toBe(false);
+  await editor(page).dispatchEvent("keydown", { key: "V", ctrlKey: true, shiftKey: true });
+  expect(await pasteHtml(page, "<b>x</b>", "x")).toBe(false);
+});
+
 /** The text of the selected blocks, by their first line. */
 const selected = (page: Page) => page.locator(".block.selected .content > p:first-child");
 const press = async (page: Page, ...keys: string[]) => {

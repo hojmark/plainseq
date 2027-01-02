@@ -16,6 +16,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { newAsset } from "../core/assets";
+import { htmlBlocks } from "./htmlPaste";
 import { webImage } from "./webImage";
 import * as editor from "../core/editing";
 import { hasFence, indentCode, inFence } from "../core/fence";
@@ -500,11 +501,25 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     }
     const { value, selectionStart, selectionEnd } = e.currentTarget;
     const before = value.slice(0, selectionStart);
-    const blocks = plain || inFence(before) ? null : pastedBlocks(text);
+    if (plain || inFence(before)) return;
+    const html = text ? e.clipboardData.getData("text/html") : "";
+    const converted = html ? htmlBlocks(html) : null;
+    const rest = value.slice(selectionEnd);
+    // A single block goes in at the cursor.
+    if (converted?.length === 1) {
+      e.preventDefault();
+      const [{ text: markdown }] = converted;
+      const gap = markdown.startsWith("!") && /\S$/.test(before) ? " " : "";
+      return apply(e.currentTarget, () => ({
+        text: before + gap + markdown + rest,
+        start: before.length + gap.length + markdown.length,
+        end: before.length + gap.length + markdown.length,
+      }));
+    }
+    const blocks = converted ?? pastedBlocks(text);
     if (!blocks) return;
     e.preventDefault();
     const { state } = settle(current.current!);
-    const rest = value.slice(selectionEnd);
     let index = state.index;
     void structural(
       state,
