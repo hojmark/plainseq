@@ -23,6 +23,8 @@ interface Props {
   setJournals: (on: boolean) => void;
   assets: boolean;
   setAssets: (on: boolean) => void;
+  issues: boolean;
+  setIssues: (on: boolean) => void;
   homePage: string | null;
   setHomePage: (title: string) => void;
   close: () => void;
@@ -133,6 +135,7 @@ export function Settings(props: Props) {
                 </label>
               )}
               <Switch label="Assets" on={props.assets} change={props.setAssets} />
+              <Switch label="Issues" on={props.issues} change={props.setIssues} />
             </>
           )}
           {tab === "About" && (

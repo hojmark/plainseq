@@ -356,7 +356,8 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
 
   const journalsEnabled = graph.config.journals;
   // Without journals, Home is a page, as in Logseq.
-  const home: View = view.type === "assets" && !graph.config.assets ? { type: "journals" } : view;
+  const off = (view.type === "assets" && !graph.config.assets) || (view.type === "issues" && !graph.config.issues);
+  const home: View = off ? { type: "journals" } : view;
   const shownView: View =
     home.type === "journals" && !journalsEnabled ? { type: "page", title: graph.page(graph.config.homePage ?? "Contents").title } : home;
 
@@ -449,14 +450,15 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
               <button className="icon" onClick={journalView} aria-label="Home" data-keys={label("go/home", shortcuts) || undefined} data-side="left">
                 <IconHome />
               </button>
-              <MoreMenu settings={() => setDialog("settings")} issues={() => go({ type: "issues" })} />
+              <MoreMenu settings={() => setDialog("settings")} issues={graph.config.issues ? () => go({ type: "issues" }) : null} />
             </header>
             <main>
               {unreadable.length > 0 && (
                 <div className="unreadable" role="status">
                   Could not read {unreadable.slice(0, 3).join(", ")}
                   {unreadable.length > 3 && ` and ${unreadable.length - 3} more`}. What is in {unreadable.length > 1 ? "them" : "it"} is missing
-                  from pages, search and linked mentions. <button onClick={() => go({ type: "issues" })}>Show issues</button>
+                  from pages, search and linked mentions.
+                  {graph.config.issues && <button onClick={() => go({ type: "issues" })}>Show issues</button>}
                 </div>
               )}
               {removal && <RemovedNotice removal={removal} undo={() => void undoRemoval(removal)} close={() => setRemoval(null)} />}
@@ -511,6 +513,8 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
               setJournals={(on) => save(graph.setJournals(on))}
               assets={graph.config.assets}
               setAssets={(on) => save(graph.setAssets(on))}
+              issues={graph.config.issues}
+              setIssues={(on) => save(graph.setIssues(on))}
               homePage={graph.config.homePage}
               setHomePage={(title) => save(graph.setHomePage(title))}
               close={closeDialog}

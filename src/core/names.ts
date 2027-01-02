@@ -12,6 +12,7 @@ export interface Config {
   journals: boolean;
   /** Plainseq's own, from `logseq/config-plainseq.edn`. */
   assets: boolean;
+  issues: boolean;
   /** The page that Home opens when journals are switched off. */
   homePage: string | null;
   showBrackets: boolean;
@@ -44,6 +45,7 @@ export function readConfig(edn: string, own = ""): Config {
     favorites: strings(favorites),
     journals: ednGet(edn, ":feature/enable-journals?") !== "false",
     assets: ednGet(own, ":feature/enable-assets?") === "true",
+    issues: ednGet(own, ":feature/enable-issues?") === "true",
     homePage: strings(ednGet(ednGet(edn, ":default-home") ?? "", ":page") ?? "")[0] || null,
     shortcuts: readShortcuts(active),
     showBrackets: !/:ui\/show-brackets\?\s+false/.test(active),

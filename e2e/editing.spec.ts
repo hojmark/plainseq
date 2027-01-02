@@ -10,6 +10,13 @@ const original: Record<string, string> = {
 };
 const page1 = original["pages/Test.md"];
 
+async function switchOn(page: Page, feature: string) {
+  await openSettings(page);
+  await page.getByRole("tab", { name: "Features" }).click();
+  await page.getByRole("switch", { name: feature }).click();
+  await page.keyboard.press("Escape");
+}
+
 async function openSettings(page: Page) {
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "Settings" }).click();
@@ -1332,6 +1339,7 @@ test("the issues page is opened from the settings, and leads to the block", asyn
     await page.getByRole("button", { name: "More" }).click();
     await page.getByRole("menuitem", { name: "Issues" }).click();
   };
+  await switchOn(page, "Issues");
   await settings();
   await expect(page.getByText("No issues found.")).toBeVisible();
   await page.evaluate(() => {
@@ -1348,11 +1356,7 @@ test("the issues page is opened from the settings, and leads to the block", asyn
   const unused = page.getByRole("region", { name: "Unused assets" }).getByRole("button");
   await expect(unused).toHaveText("1 file that no page or journal refers to");
   await expect(unused).toBeDisabled();
-  await page.getByRole("button", { name: "More" }).click();
-  await page.getByRole("menuitem", { name: "Settings" }).click();
-  await page.getByRole("tab", { name: "Features" }).click();
-  await page.getByRole("switch", { name: "Assets" }).click();
-  await page.keyboard.press("Escape");
+  await switchOn(page, "Assets");
   await unused.click();
   await expect(page.getByRole("checkbox", { name: "Unused" })).toBeChecked();
 });
@@ -1360,6 +1364,10 @@ test("the issues page is opened from the settings, and leads to the block", asyn
 test("the three dots open a menu, which Escape and a click elsewhere close", async ({ page }) => {
   await open(page);
   const more = page.getByRole("button", { name: "More" });
+  await more.click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Settings"]);
+  await page.keyboard.press("Escape");
+  await switchOn(page, "Issues");
   await more.click();
   await expect(page.getByRole("menuitem")).toHaveText(["Settings", "Issues"]);
   await page.keyboard.press("Escape");

@@ -141,6 +141,10 @@ export class Graph {
     return this.setting("logseq/config-plainseq.edn", (edn) => ednSet(edn, ":feature/enable-assets?", String(on)));
   }
 
+  setIssues(on: boolean): Promise<void> {
+    return this.setting("logseq/config-plainseq.edn", (edn) => ednSet(edn, ":feature/enable-issues?", String(on)));
+  }
+
   listAssets(): Promise<AssetInfo[]> {
     return this.storage.listAssets();
   }

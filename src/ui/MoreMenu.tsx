@@ -1,7 +1,7 @@
 import { IconAlertTriangle, IconDots, IconSettings } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 
-export function MoreMenu({ settings, issues }: { settings: () => void; issues: () => void }) {
+export function MoreMenu({ settings, issues }: { settings: () => void; issues: (() => void) | null }) {
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
 
@@ -43,7 +43,7 @@ export function MoreMenu({ settings, issues }: { settings: () => void; issues: (
         <div className="menu" role="menu">
           <div className="group">
             {item("Settings", IconSettings, settings)}
-            {item("Issues", IconAlertTriangle, issues)}
+            {issues && item("Issues", IconAlertTriangle, issues)}
           </div>
         </div>
       )}
