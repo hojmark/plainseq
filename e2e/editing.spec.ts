@@ -1345,7 +1345,16 @@ test("the issues page is opened from the settings, and leads to the block", asyn
   await expect(page.locator("h1.title")).toHaveText("Twice");
   await page.evaluate(() => ((window as any).state.files["assets/old.png"] = "x"));
   await settings();
-  await expect(page.getByRole("region", { name: "Unused assets" }).getByRole("button")).toContainText("assets/old.png");
+  const unused = page.getByRole("region", { name: "Unused assets" }).getByRole("button");
+  await expect(unused).toHaveText("1 file that no page or journal refers to");
+  await expect(unused).toBeDisabled();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Features" }).click();
+  await page.getByRole("switch", { name: "Assets" }).click();
+  await page.keyboard.press("Escape");
+  await unused.click();
+  await expect(page.getByRole("checkbox", { name: "Unused" })).toBeChecked();
 });
 
 test("the three dots open a menu, which Escape and a click elsewhere close", async ({ page }) => {

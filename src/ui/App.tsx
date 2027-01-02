@@ -169,7 +169,7 @@ export function App() {
   );
 }
 
-type View = { type: "journals" } | { type: "assets" } | { type: "issues" } | { type: "page"; title: string; focus?: { block: number } };
+type View = { type: "journals" } | { type: "assets"; unused?: boolean } | { type: "issues" } | { type: "page"; title: string; focus?: { block: number } };
 
 interface GraphViewProps {
   graph: Graph;
@@ -475,12 +475,12 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
               ) : shownView.type === "issues" ? (
                 <>
                   <h1 className="title">Issues</h1>
-                  <Issues graph={graph} open={openPage} openAssets={graph.config.assets ? () => go({ type: "assets" }) : null} />
+                  <Issues graph={graph} open={openPage} openAssets={graph.config.assets ? () => go({ type: "assets", unused: true }) : null} />
                 </>
               ) : shownView.type === "assets" ? (
                 <>
                   <h1 className="title">Assets</h1>
-                  <Assets graph={graph} folder={folder} open={openPage} failed={failed} />
+                  <Assets graph={graph} folder={folder} open={openPage} failed={failed} onlyUnused={shownView.unused} />
                 </>
               ) : (
                 <>

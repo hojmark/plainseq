@@ -191,12 +191,14 @@ interface Props {
   folder: string;
   open: (title: string) => void;
   failed: Failed;
+  /** Whether to start with only the unused files. */
+  onlyUnused?: boolean;
 }
 
-export function Assets({ graph, folder, open, failed }: Props) {
+export function Assets({ graph, folder, open, failed, onlyUnused = false }: Props) {
   const [assets, setAssets] = useState<AssetInfo[] | null>(null);
   const [query, setQuery] = useState("");
-  const [unused, setUnused] = useState(false);
+  const [unused, setUnused] = useState(onlyUnused);
   const [shown, setShown] = useState(pageSize);
   const [deleting, setDeleting] = useState<string | null>(null);
 

@@ -50,19 +50,21 @@ export function Issues({ graph, open, openAssets }: Props) {
           <section key={kind} aria-label={heading}>
             <h2>{heading}</h2>
             {kind === "asset" && !openAssets && <p>Switch on the Assets page in the settings to delete them.</p>}
-            {found.map(({ path, line, detail, page }) => (
-              <button
-                key={`${path}:${line}:${detail}`}
-                disabled={!page && !(kind === "asset" && openAssets)}
-                onClick={() => (page ? open(page.title, page.block) : openAssets?.())}
-              >
-                <small>
-                  {path}
-                  {line && `, line ${line}`}
-                </small>
-                {detail}
+            {kind === "asset" ? (
+              <button disabled={!openAssets} onClick={() => openAssets?.()}>
+                {found.length === 1 ? "1 file that no page or journal refers to" : `${found.length} files that no page or journal refers to`}
               </button>
-            ))}
+            ) : (
+              found.map(({ path, line, detail, page }) => (
+                <button key={`${path}:${line}:${detail}`} disabled={!page} onClick={() => page && open(page.title, page.block)}>
+                  <small>
+                    {path}
+                    {line && `, line ${line}`}
+                  </small>
+                  {detail}
+                </button>
+              ))
+            )}
           </section>
         );
       })}
