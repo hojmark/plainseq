@@ -54,7 +54,9 @@ a { color: var(--link); text-decoration: none; }
 header.bar { background: var(--bg); }
 .spacer { flex: 1; }
 button.icon { display: flex; padding: 0.3rem; border: 0; background: none; opacity: 0.7; }
-button.icon:disabled { opacity: 0.25; cursor: default; }
+/* Only the icon is faint, as the button's tooltip would be too. */
+button.icon:disabled { opacity: 1; cursor: default; }
+button.icon:disabled svg { opacity: 0.25; }
 
 /* Only where there is a pointer: a touch screen keeps the hover style on what was tapped last. */
 @media (hover: hover) {
@@ -160,7 +162,10 @@ section .title { cursor: pointer; }
 /* As tall as the first line, to be easy to hit. */
 button.bullet { align-self: flex-start; height: 1.5em; padding: 0; border: 0; background: none; cursor: pointer; }
 button.bullet:hover::before { opacity: 1; box-shadow: 0 0 0 4px var(--highlight); }
-@media (hover: none) { button.bullet::after { content: ""; position: absolute; inset: -4px; } }
+/* With a mouse, only the circle that the ring covers reacts. */
+button.bullet { pointer-events: none; }
+button.bullet::after { content: ""; position: absolute; top: calc(5px + var(--heading-shift, 0px)); left: 3px; width: 14px; height: 14px; border-radius: 50%; pointer-events: auto; }
+@media (hover: none) { button.bullet::after { top: calc(var(--heading-shift, 0px) - 4px); left: -4px; width: 24px; height: 32px; border-radius: 0; } }
 .breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 1rem; font-size: 0.875rem; }
 .breadcrumb button { max-width: 14rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 2px 4px; border: 0; background: none; color: var(--link); }
 .breadcrumb button > * { display: inline; margin: 0; padding: 0; border: 0; font-size: inherit; font-weight: inherit; pointer-events: none; }
