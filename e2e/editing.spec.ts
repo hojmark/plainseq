@@ -748,6 +748,45 @@ test("an image dropped on a block is added to it", async ({ page }) => {
   await added(page, page1.replace("- second\n", "- second\n  LINK\n"));
 });
 
+/** Drags something from a web page onto an element. Returns whether the browser was kept from opening it. */
+const dragIn = (page: Page, selector: string, types: Record<string, string>) =>
+  page.locator(selector).first().evaluate((element, types) => {
+    const data = new DataTransfer();
+    for (const [type, value] of Object.entries(types)) data.setData(type, value);
+    const drop = new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data });
+    element.dispatchEvent(drop);
+    return drop.defaultPrevented;
+  }, types);
+
+const webPhoto = {
+  "text/uri-list": "https://example.com/page",
+  "text/html": '<a href="https://example.com/page"><img src="https://example.com/a (1).png" alt="A [cat]"></a>',
+};
+const webLink = "![A cat](https://example.com/a%20%281%29.png)";
+
+test("an image dragged from the web onto a block is linked", async ({ page }) => {
+  await open(page);
+  await block(page, "second").waitFor();
+  expect(await dragIn(page, ".block[data-index='1'] .content", webPhoto)).toBe(true);
+  await saved(page, page1.replace("- second\n", `- second\n  ${webLink}\n`));
+});
+
+test("an image dragged from the web into the editor is linked at the cursor", async ({ page }) => {
+  await open(page);
+  await block(page, "second").click();
+  await page.keyboard.type(" ");
+  expect(await dragIn(page, "textarea", { "text/uri-list": "https://example.com/cat.png" })).toBe(true);
+  await saved(page, page1.replace("second", "second ![cat.png](https://example.com/cat.png)"));
+});
+
+test("an address dropped beside the notes does not replace the app", async ({ page }) => {
+  await open(page);
+  await block(page, "second").waitFor();
+  expect(await dragIn(page, "body", webPhoto)).toBe(true);
+  expect(await dragIn(page, ".block[data-index='1'] .content", { "text/uri-list": "https://example.com/" })).toBe(true);
+  expect((await files(page))["pages/Test.md"]).toBe(page1);
+});
+
 test.describe("on Android", () => {
   test.use({ userAgent: "Mozilla/5.0 (Linux; Android 16)", hasTouch: true });
 

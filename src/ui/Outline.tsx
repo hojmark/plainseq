@@ -16,6 +16,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { newAsset } from "../core/assets";
+import { webImage } from "./webImage";
 import * as editor from "../core/editing";
 import { hasFence, indentCode, inFence } from "../core/fence";
 import { key, type Graph } from "../core/graph";
@@ -452,8 +453,10 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
     } catch (error) {
       failed(`Could not add the image: ${error instanceof Error ? error.message : String(error)}`);
     }
-    if (!links.length) return;
-    const text = links.join("\n");
+    if (links.length) await addLinks(links.join("\n"), target);
+  };
+
+  const addLinks = async (text: string, target: Target | null) => {
     const element = textarea.current;
     if (element && target && current.current?.base === target.base) {
       return apply(element, (s) => {
@@ -472,14 +475,17 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
   };
 
   const onDrop = (e: React.DragEvent) => {
-    const files = images(e.dataTransfer);
-    if (!files.length) return;
+    // A browser may offer a file as well as the address; the address is preferred.
+    const web = webImage(e.dataTransfer);
+    const files = web && "file" in web ? [web.file] : images(e.dataTransfer);
+    if (!web && !files.length) return;
     e.preventDefault();
     const element = (e.target as HTMLElement).closest<HTMLElement>(".block");
     const index = element ? Number(element.dataset.index) : -1;
     const block = doc.blocks[index];
     const state = current.current;
-    void addImages(files, state?.index === index ? state : block ? { index, base: { raw: block.raw } } : null);
+    const target = state?.index === index ? state : block ? { index, base: { raw: block.raw } } : null;
+    void (web && "link" in web ? addLinks(web.link, target) : addImages(files, target));
   };
 
   const onPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
@@ -723,7 +729,7 @@ export function Outline({ graph, title, open, saved, failed, focus, removed }: P
       tabIndex={-1}
       onKeyDown={picked.onKeyDown}
       onBlur={picked.onBlur}
-      onDragOver={(e) => e.dataTransfer.types.includes("Files") && e.preventDefault()}
+      onDragOver={(e) => ["Files", "text/uri-list"].some((t) => e.dataTransfer.types.includes(t)) && e.preventDefault()}
       onDrop={onDrop}
     >
       {doc.preamble.trim() && (

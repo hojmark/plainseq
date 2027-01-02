@@ -186,6 +186,8 @@ export function GraphImage({ source, alt, metadata, link }: Props) {
         data-link={link}
         style={size(metadata)}
         referrerPolicy="no-referrer"
+        // Dragging it would read as adding an image from the web.
+        draggable={false}
         onClick={() => setOpen("large")}
         onContextMenu={(e) => {
           if (!window.matchMedia("(hover: none)").matches) return;

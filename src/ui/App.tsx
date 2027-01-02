@@ -271,9 +271,14 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
     return () => void listening.then((unlisten) => unlisten());
   }, [graph]);
 
-  // A file dropped beside the notes would otherwise be opened in place of the app.
+  // A dropped file or address would otherwise be opened in place of the app.
   useEffect(() => {
-    const ignore = (e: DragEvent) => e.dataTransfer?.types.includes("Files") && e.preventDefault();
+    const ignore = (e: DragEvent) => {
+      const types = e.dataTransfer?.types;
+      // Text fields take a dropped address as text.
+      const field = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+      if (types?.includes("Files") || (types?.includes("text/uri-list") && !field)) e.preventDefault();
+    };
     window.addEventListener("dragover", ignore);
     window.addEventListener("drop", ignore);
     return () => {
