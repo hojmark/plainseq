@@ -13,6 +13,7 @@ import { paintSystemBars } from "./android";
 import { AllGraphs } from "./AllGraphs";
 import { Assets } from "./Assets";
 import { FolderPicker } from "./FolderPicker";
+import { GraphList } from "./GraphList";
 import { Issues } from "./Issues";
 import { MoreMenu } from "./MoreMenu";
 import { graphName, initialGraph, isAndroid, knownGraphs, newWindow, remember } from "./graphs";
@@ -146,14 +147,10 @@ export function App() {
       ) : (
         <main className="welcome">
           {isTauri() && (
-            <>
-              {knownGraphs().map((root) => (
-                <button key={root} title={root} onClick={() => switchTo(root)}>
-                  {graphName(root)}
-                </button>
-              ))}
-              <button onClick={add}>Add graph folder</button>
-            </>
+            <div className="graphs">
+              <h2>Open a graph</h2>
+              <GraphList root={null} open={switchTo} add={add} />
+            </div>
           )}
         </main>
       )}

@@ -59,6 +59,7 @@ button.icon { display: flex; padding: 0.3rem; border: 0; background: none; opaci
   .menu button:hover { background: var(--highlight); color: var(--title); opacity: 1; }
   button.marker:hover { color: var(--link); opacity: 1; }
   .results button:hover { background: var(--bg-3); }
+  .settings [role="tab"]:hover { background: var(--bg-3); }
 
   /* The shortcut of a button, after a short delay. */
   [data-keys] { position: relative; }
@@ -123,7 +124,7 @@ button.nav.heading { padding-block: 4px; font-size: 0.6875rem; }
 .page-icon svg { opacity: 0.7; }
 
 main { max-width: 810px; margin: 0 auto; padding: 1rem 2rem 40vh; }
-.welcome { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding-top: 30vh; }
+.welcome { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding-top: 20vh; }
 /* Journal entries, spaced as in Logseq: short days still get some room. */
 section { box-sizing: border-box; min-height: 250px; margin: 24px 0; padding: 24px 0; border-top: 1px solid var(--bg-3); }
 section:first-of-type { min-height: 500px; margin-top: 0; padding-top: 0; border-top: 0; }
@@ -352,8 +353,16 @@ kbd { font: inherit; opacity: 0.6; }
 .picker .results button { flex: none; }
 .picker .actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
 .picker .actions button { padding: 0.4rem 0.8rem; }
-.graph-row { display: flex; align-items: center; gap: 0.5rem; }
-.graph-row > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.modal.graphs { padding: 1.5rem; overflow-y: auto; }
+.graphs h2 { margin: 0 0 0.5rem; color: var(--title); }
+.graphs button, .graph-row > span { padding: 0.2rem 0.8rem; border: 1px solid transparent; }
+.graphs button { border-color: var(--border); }
+.graphs > button { align-self: flex-end; margin-top: 1rem; }
+.graphs > h2 + button { align-self: flex-start; }
+.welcome .graphs { display: flex; flex-direction: column; width: 100%; max-width: 36rem; }
+.graph-row { display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
+.graph-row > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.graph-row code { padding: 0; background: none; font-size: 0.8rem; opacity: 0.6; overflow-wrap: anywhere; }
 
 .error { position: fixed; bottom: 0; left: 0; right: 0; z-index: 3; padding: 0.75rem; background: #a33; color: white; white-space: pre-wrap; cursor: pointer; user-select: text; }
 
