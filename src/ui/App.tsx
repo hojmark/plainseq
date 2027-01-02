@@ -479,7 +479,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
               ) : shownView.type === "issues" ? (
                 <>
                   <h1 className="title">Issues</h1>
-                  <Issues graph={graph} open={openPage} />
+                  <Issues graph={graph} open={openPage} openAssets={graph.config.assets ? () => go({ type: "assets" }) : null} />
                 </>
               ) : shownView.type === "assets" ? (
                 <>

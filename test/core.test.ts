@@ -337,7 +337,7 @@ describe("issues in a graph", () => {
   const issues = async (files: Record<string, string>) => {
     const graph = new Graph(new MemoryStorage(files));
     await graph.refresh();
-    return graph.issues().map(({ kind, path, line, page }) => [kind, path, line, page?.title ?? null]);
+    return graph.issues((await graph.listAssets()).map((a) => a.path)).map(({ kind, path, line, page }) => [kind, path, line, page?.title ?? null]);
   };
 
   it("finds files that share a name, of which one is hidden", async () => {
@@ -376,13 +376,38 @@ describe("issues in a graph", () => {
     }
   });
 
-  it("finds none in the sample graphs", async () => {
-    const samples = import.meta.glob("../sample-graphs/*/**/*.{md,edn}", { query: "?raw", import: "default", eager: true });
-    for (const graph of ["features", "showcase"]) {
-      const prefix = `../sample-graphs/${graph}/`;
-      const files = Object.entries(samples).filter(([path]) => path.startsWith(prefix));
-      expect(files.length).toBeGreaterThan(0);
-      expect(await issues(Object.fromEntries(files.map(([path, text]) => [path.slice(prefix.length), text as string])))).toEqual([]);
-    }
+  it("finds assets nothing refers to, but not the highlights of a PDF", async () => {
+    expect(
+      await issues({
+        "pages/a.md": "- ![x](../assets/my%20used.png) [p](../assets/book.pdf)\n",
+        "assets/my used.png": "",
+        "assets/book.pdf": "",
+        "assets/book.edn": "",
+        "assets/old.png": "",
+      }),
+    ).toEqual([["asset", "assets/old.png", undefined, null]]);
+  });
+
+  const samples = import.meta.glob("../sample-graphs/*/**/*.{md,edn,svg}", { query: "?raw", import: "default", eager: true });
+  const sample = (graph: string) => {
+    const prefix = `../sample-graphs/${graph}/`;
+    const files = Object.entries(samples).filter(([path]) => path.startsWith(prefix));
+    expect(files.length).toBeGreaterThan(0);
+    return issues(Object.fromEntries(files.map(([path, text]) => [path.slice(prefix.length), text as string])));
+  };
+
+  it("finds none in the showcase graph", async () => {
+    expect(await sample("showcase")).toEqual([]);
+  });
+
+  it("finds the deliberate ones in the features graph", async () => {
+    expect((await sample("features")).map(([kind, path]) => [kind, path])).toEqual([
+      ["conflict", "pages/projects___garden.sync-conflict-20261230-181500-K3J9QWE.md"],
+      ["name", "pages/Seed list.md"],
+      ["name", "pages/Seeds.md"],
+      ["id", "pages/Seeds.md"],
+      ["id", "pages/Seeds.md"],
+      ["asset", "assets/old-plan.svg"],
+    ]);
   });
 });

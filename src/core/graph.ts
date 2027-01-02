@@ -321,7 +321,7 @@ export class Graph {
   }
 
   /** Looked for when asked, as it takes a pass over every block. */
-  issues(): Issue[] {
+  issues(assets: string[] = []): Issue[] {
     const notes = [...this.files].flatMap(([path, { doc }]) => {
       const match = /^(journals|pages)\/(?:.*\/)?([^/]+)\.md$/.exec(path);
       if (!match) return [];
@@ -329,7 +329,13 @@ export class Graph {
       const page = this.pages.get(key(title));
       return [{ path, title: page?.title ?? title, shown: page?.path === path, doc }];
     });
-    return findIssues(notes, this.unread, key);
+    const uses = this.assetUses(assets);
+    // A PDF's highlights are part of it.
+    const unused = assets.filter((asset) => !uses.get(asset)!.length && !pdfOf(asset, assets)).sort();
+    return [
+      ...findIssues(notes, this.unread, key),
+      ...unused.map((path): Issue => ({ kind: "asset", path, detail: "No page or journal refers to it", page: null })),
+    ];
   }
 
   private missing(title: string): Page {

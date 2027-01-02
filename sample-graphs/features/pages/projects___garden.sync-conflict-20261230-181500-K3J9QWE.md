@@ -1,0 +1,1 @@
+- A copy that sync kept, as if this page was changed on two devices at once

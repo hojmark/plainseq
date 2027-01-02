@@ -1,7 +1,7 @@
 import { blockId, type Doc } from "./outline";
 
 export interface Issue {
-  kind: "unreadable" | "name" | "conflict" | "id";
+  kind: "unreadable" | "name" | "conflict" | "id" | "asset";
   path: string;
   /** What is wrong with this file. */
   detail: string;

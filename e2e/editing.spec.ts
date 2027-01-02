@@ -1338,4 +1338,7 @@ test("the issues page is opened from the settings, and leads to the block", asyn
   await expect(found).toHaveCount(2);
   await found.filter({ hasText: "pages/Twice.md" }).click();
   await expect(page.locator("h1.title")).toHaveText("Twice");
+  await page.evaluate(() => ((window as any).state.files["assets/old.png"] = "x"));
+  await settings();
+  await expect(page.getByRole("region", { name: "Unused assets" }).getByRole("button")).toContainText("assets/old.png");
 });

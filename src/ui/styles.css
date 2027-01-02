@@ -127,8 +127,8 @@ section:first-of-type { min-height: 500px; margin-top: 0; padding-top: 0; border
 :root[data-spacing="compact"] section { min-height: 0; margin: 0 0 2rem; padding: 0 0 2rem; border-top: 0; border-bottom: 1px solid var(--bg-3); }
 progress { width: min(20rem, 80vw); accent-color: var(--link); }
 .unreadable { margin-bottom: 1rem; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-2); overflow-wrap: anywhere; }
-.issues section { display: flex; flex-direction: column; gap: 0.25rem; }
-.issues button:disabled { color: inherit; cursor: default; }
+.results.issues section { display: flex; flex-direction: column; gap: 0.25rem; min-height: 0; margin: 0 0 1.5rem; padding: 0; border: 0; }
+.results.issues button:disabled { background: none; color: inherit; cursor: default; }
 .title { margin: 0 0 1rem; font-size: 2rem; font-weight: 500; color: var(--title); }
 section .title { cursor: pointer; }
 .page-title { display: flex; align-items: flex-start; gap: 0.5rem; }
