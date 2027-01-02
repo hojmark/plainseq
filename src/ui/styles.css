@@ -241,8 +241,12 @@ button.marker { padding: 0; border: 0; background: none; }
 .confirm p { margin: 0; color: var(--title); }
 .confirm small { opacity: 0.7; }
 .confirm label { display: flex; align-items: center; gap: 0.5rem; }
-.confirm .actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
-.confirm button { padding: 0.4rem 0.8rem; }
+.modal .actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.modal .actions button { padding: 0.4rem 0.8rem; }
+/* What Enter does, or what the dialog is there for. */
+.modal .actions button.primary { background: var(--link); border-color: var(--link); color: var(--bg); }
+.modal .actions button.primary.danger { background: #c62a2f; border-color: #c62a2f; color: white; }
+.modal .actions button:disabled { opacity: 0.5; cursor: default; }
 .missing { font-size: 0.9em; opacity: 0.6; }
 .overlay.lightbox { z-index: 4; align-items: center; padding: 1rem; background: #000c; cursor: zoom-out; }
 .lightbox img { max-width: 100%; max-height: 100%; }
@@ -351,8 +355,6 @@ kbd { font: inherit; opacity: 0.6; }
 .picker code { overflow-wrap: anywhere; }
 .picker .results { overflow-y: auto; }
 .picker .results button { flex: none; }
-.picker .actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
-.picker .actions button { padding: 0.4rem 0.8rem; }
 .modal.graphs { padding: 1.5rem; overflow-y: auto; }
 .graphs h2 { margin: 0 0 0.5rem; color: var(--title); }
 .graphs button, .graph-row > span { padding: 0.2rem 0.8rem; border: 1px solid transparent; }

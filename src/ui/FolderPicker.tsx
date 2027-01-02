@@ -47,7 +47,7 @@ export function FolderPicker({ pick, close }: { pick: (path: string) => void; cl
         </div>
         <div className="actions">
           <button onClick={close}>Cancel</button>
-          <button onClick={() => pick(path)}>Open this folder</button>
+          <button className="primary" onClick={() => pick(path)}>Open this folder</button>
         </div>
       </div>
     </div>

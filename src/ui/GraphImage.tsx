@@ -72,7 +72,7 @@ function Confirm({ file, remove, close }: { file: boolean; remove: (recycle: boo
         )}
         <div className="actions">
           <button onClick={close}>Cancel</button>
-          <button autoFocus onClick={() => remove(recycle)}>
+          <button className="primary danger" autoFocus onClick={() => remove(recycle)}>
             Remove
           </button>
         </div>

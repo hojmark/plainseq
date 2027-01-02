@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { assetType, pdfOf } from "../core/assets";
 import type { Graph } from "../core/graph";
 import type { AssetInfo } from "../core/storage";
+import { Confirm } from "./Confirm";
 import { isAndroid } from "./graphs";
 
 const pageSize = 60;
@@ -235,7 +236,6 @@ export function Assets({ graph, folder, open, failed, onlyUnused = false }: Prop
   );
 
   const recycle = async (path: string) => {
-    setDeleting(null);
     try {
       const user = await graph.recycleAsset(path);
       if (user) failed(`The file is kept, as ${user} uses it.`);
@@ -273,20 +273,19 @@ export function Assets({ graph, folder, open, failed, onlyUnused = false }: Prop
       </ul>
       {found.length > shown && <button onClick={() => setShown(shown + pageSize)}>Show more</button>}
       {deleting && (
-        <div className="overlay" onClick={() => setDeleting(null)}>
-          <div className="modal confirm" role="dialog" aria-label="Delete file" onClick={(e) => e.stopPropagation()}>
-            <p>
-              Move {deleting.slice(7)}
-              {paths.some((path) => pdfs.get(path) === deleting) && " and its highlights"} to logseq/.recycle?
-            </p>
-            <div className="actions">
-              <button onClick={() => setDeleting(null)}>Cancel</button>
-              <button autoFocus onClick={() => void recycle(deleting)}>
-                Move
-              </button>
-            </div>
-          </div>
-        </div>
+        <Confirm
+          label="Delete file"
+          message={`Delete the file “${deleting.slice(7)}”?`}
+          detail={
+            paths.some((path) => pdfs.get(path) === deleting)
+              ? "It is moved to logseq/.recycle, along with its highlights."
+              : "It is moved to logseq/.recycle."
+          }
+          action="Delete"
+          danger
+          run={() => recycle(deleting)}
+          close={() => setDeleting(null)}
+        />
       )}
     </div>
   );

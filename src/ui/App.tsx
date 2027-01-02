@@ -526,8 +526,10 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
           {deleting !== null && (
             <Confirm
               label="Delete page"
-              message={`Delete the page “${deleting}”? Its file is moved to logseq/.recycle, and links to it stay.`}
+              message={`Delete the page “${deleting}”?`}
+              detail="Its file is moved to logseq/.recycle, and links to it stay."
               action="Delete"
+              danger
               run={() => deletePage(deleting)}
               close={() => setDeleting(null)}
             />

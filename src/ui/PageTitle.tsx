@@ -50,8 +50,9 @@ export function PageTitle({ title, rename, linksTo }: Props) {
           message={
             linksTo(draft!.trim())
               ? `“${draft!.trim()}” already exists. Point all links and tags to “${title}” at it?`
-              : `Rename the page to “${draft!.trim()}”? Links and tags pointing to it are updated.`
+              : `Rename the page to “${draft!.trim()}”?`
           }
+          detail={linksTo(draft!.trim()) ? undefined : "Links and tags pointing to it are updated."}
           action="Rename"
           run={() => rename!(draft!.trim())}
           close={cancel}

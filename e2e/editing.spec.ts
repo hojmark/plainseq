@@ -653,7 +653,7 @@ test("the assets page is off until switched on, and deletes only unused files", 
   await page.getByRole("checkbox", { name: "Unused" }).check();
   await expect(used).toHaveCount(0);
   await unused.getByRole("button", { name: "Delete file" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Move" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(unused).toHaveCount(0);
   expect((await files(page))["logseq/.recycle/assets_sub_notes.txt"]).toBe("plain words");
 });
