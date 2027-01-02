@@ -58,7 +58,7 @@ export function UpdateSettings() {
 
   return (
     <>
-      <label>
+      <label className="updates">
         <span>Check for updates</span>
         <input
           type="checkbox"
@@ -71,7 +71,7 @@ export function UpdateSettings() {
         <small>Looks for a new release on GitHub at start and daily.</small>
       </label>
       {on && (
-        <div className="row">
+        <div className="row updates">
           <span />
           <Action />
         </div>

@@ -17,20 +17,22 @@ export function Version() {
   return (
     <label>
       <span>Version</span>
-      <code>
-        {version} ({__COMMIT__})
-      </code>
-      {notes && (
-        <a
-          href={notes}
-          onClick={(e) => {
-            e.preventDefault();
-            void openUrl(notes);
-          }}
-        >
-          What’s new?
-        </a>
-      )}
+      <span className="version-value">
+        <code>
+          {version} ({__COMMIT__})
+        </code>
+        {notes && (
+          <a
+            href={notes}
+            onClick={(e) => {
+              e.preventDefault();
+              void openUrl(notes);
+            }}
+          >
+            What’s new?
+          </a>
+        )}
+      </span>
     </label>
   );
 }

@@ -1,5 +1,5 @@
 import { IconAlertTriangle, IconDots, IconSettings } from "@tabler/icons-react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 export interface MenuAction {
   label: string;
@@ -11,11 +11,24 @@ interface Props {
   page: MenuAction[];
   settings: () => void;
   issues: (() => void) | null;
+  countIssues: () => Promise<number>;
 }
 
-export function MoreMenu({ page, settings, issues }: Props) {
+export function MoreMenu({ page, settings, issues, countIssues }: Props) {
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
+  const [count, setCount] = useState(0);
+
+  // Only when the menu opens, as it takes a pass over every block.
+  useEffect(() => {
+    setCount(0);
+    if (!open || !issues) return;
+    let current = true;
+    void countIssues().then((n) => current && setCount(n));
+    return () => {
+      current = false;
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -33,7 +46,7 @@ export function MoreMenu({ page, settings, issues }: Props) {
     };
   }, [open]);
 
-  const item = (label: string, action: () => void, Icon?: typeof IconDots) => (
+  const item = (label: string, action: () => void, Icon?: typeof IconDots, extra?: ReactNode) => (
     <button
       key={label}
       role="menuitem"
@@ -43,7 +56,10 @@ export function MoreMenu({ page, settings, issues }: Props) {
       }}
     >
       {Icon && <Icon size={18} />}
-      {label}
+      <span>
+        {label}
+        {extra}
+      </span>
     </button>
   );
 
@@ -57,7 +73,18 @@ export function MoreMenu({ page, settings, issues }: Props) {
           {page.length > 0 && <div className="group">{page.map(({ label, run }) => item(label, run))}</div>}
           <div className="group">
             {item("Settings", settings, IconSettings)}
-            {issues && item("Issues", issues, IconAlertTriangle)}
+            {issues &&
+              item(
+                "Issues",
+                issues,
+                IconAlertTriangle,
+                count > 0 && (
+                  <>
+                    {" "}
+                    (<span className="issue-count">{count}</span>)
+                  </>
+                ),
+              )}
           </div>
         </div>
       )}

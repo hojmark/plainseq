@@ -377,6 +377,13 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
     ? () => void revealItemInDir(`${folder}/${shownPath}`).catch((e) => failed(`Could not show the page in its folder: ${e}`))
     : null;
 
+  // The Issues page reports assets that cannot be listed.
+  const countIssues = () =>
+    graph.listAssets().then(
+      (list) => graph.issues(list.map((asset) => asset.path)).length,
+      () => graph.issues().length,
+    );
+
   const pageActions: MenuAction[] = [];
   if (shownView.type === "page") {
     const { title, path } = graph.page(shownView.title);
@@ -480,7 +487,7 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
               <button className="icon" onClick={journalView} aria-label="Home" data-keys={label("go/home", shortcuts) || undefined} data-side="left">
                 <IconHome />
               </button>
-              <MoreMenu page={pageActions} settings={() => setDialog("settings")} issues={graph.config.issues ? () => go({ type: "issues" }) : null} />
+              <MoreMenu page={pageActions} settings={() => setDialog("settings")} issues={graph.config.issues ? () => go({ type: "issues" }) : null} countIssues={countIssues} />
             </header>
             <main>
               {unreadable.length > 0 && (

@@ -1488,9 +1488,16 @@ test("the issues page is opened from the settings, and leads to the block", asyn
   });
   const found = page.getByRole("region", { name: "Repeated block ids" }).getByRole("button");
   await expect(found).toHaveCount(2);
+  await page.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("menuitem", { name: "Issues" })).toHaveText("Issues (2)");
+  await expect(page.locator(".issue-count")).toHaveCSS("color", "rgb(181, 137, 0)");
+  await page.keyboard.press("Escape");
   await found.filter({ hasText: "pages/Twice.md" }).click();
   await expect(page.locator("h1.title")).toHaveText("Twice");
   await page.evaluate(() => ((window as any).state.files["assets/old.png"] = "x"));
+  await page.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("menuitem", { name: "Issues" })).toHaveText("Issues (3)");
+  await page.keyboard.press("Escape");
   await settings();
   const unused = page.getByRole("region", { name: "Unused assets" }).getByRole("button");
   await expect(unused).toHaveText("1 file that no page or journal refers to");
