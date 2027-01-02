@@ -500,6 +500,45 @@ describe("changing a setting", () => {
   });
 });
 
+describe("favorites", () => {
+  const open = async (config?: string) => {
+    const storage = new MemoryStorage(config === undefined ? {} : { "logseq/config.edn": config });
+    const graph = new Graph(storage);
+    await graph.refresh();
+    return { storage, graph, read: () => storage.read("logseq/config.edn") };
+  };
+
+  it("adds a page first and takes it out again, leaving the rest of the file alone", async () => {
+    const config = ';; mine\r\n{:favorites ["Old"] ; keep\r\n :x 1}\r\n';
+    const { graph, read } = await open(config);
+    await graph.setFavorite('Say "hi"', true);
+    expect(await read()).toBe(config.replace('["Old"]', '["Say \\"hi\\"" "Old"]'));
+    expect(graph.isFavorite('say "HI"')).toBe(true);
+    await graph.setFavorite('Say "hi"', false);
+    expect(await read()).toBe(config);
+  });
+
+  it.each([undefined, "{}\n", "{:favorites []}\n", '{:favorites\n [\n  "a"]}\n'])("adds to %j", async (config) => {
+    const { graph } = await open(config);
+    await graph.setFavorite("Page", true);
+    expect(graph.config.favorites[0]).toBe("Page");
+  });
+
+  it("does not overwrite a config changed elsewhere", async () => {
+    const { storage, graph, read } = await open("{}\n");
+    await storage.write("logseq/config.edn", "{}\n", "{:x 1}\n");
+    await expect(graph.setFavorite("Page", true)).rejects.toThrow();
+    expect(await read()).toBe("{:x 1}\n");
+  });
+
+  it("writes nothing when the list cannot be read back", async () => {
+    const config = '{:favorites ["a" ; one\n "b"]}\n';
+    const { graph, read } = await open(config);
+    await expect(graph.setFavorite("Page", true)).rejects.toThrow(/favorites/);
+    expect(await read()).toBe(config);
+  });
+});
+
 describe("renaming and deleting pages", () => {
   const files = {
     "pages/Old.md": "- about [[Old]]\n",

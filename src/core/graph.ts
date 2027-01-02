@@ -77,6 +77,24 @@ function withHomePage(edn: string, title: string): string {
   return ednSet(edn, ":default-home", ednSet(home?.startsWith("{") ? home : "{}", ":page", quoted).replace(/\r?\n/g, " "));
 }
 
+const favorite = (config: Config, title: string) => config.favorites.some((name) => key(name) === key(title));
+
+/** Adds the page first in `:favorites`, as Logseq does, or takes it out. */
+function withFavorite(edn: string, title: string, on: boolean): string {
+  if (favorite(readConfig(edn), title) === on) return edn;
+  let next: string;
+  if (on) {
+    const list = ednGet(edn, ":favorites") ?? "[]";
+    const quoted = `"${title.replace(/["\\]/g, "\\$&")}"`;
+    const rest = list.slice(1);
+    next = ednSet(edn, ":favorites", `[${quoted}${rest.startsWith("]") ? "" : " "}${rest}`);
+  } else {
+    next = editFavorites(edn, (name) => (key(name) === key(title) ? null : name));
+  }
+  if (favorite(readConfig(next), title) !== on) throw new Error("Could not change :favorites in logseq/config.edn");
+  return next;
+}
+
 /** A change to several files stopped partway. The message says what has been done. */
 export class Unfinished extends Error {}
 
@@ -106,6 +124,14 @@ export class Graph {
       if (!title && !this.config.homePage) return edn;
       return withHomePage(edn, title);
     });
+  }
+
+  isFavorite(title: string): boolean {
+    return favorite(this.config, title);
+  }
+
+  setFavorite(title: string, on: boolean): Promise<void> {
+    return this.setting("logseq/config.edn", (edn) => withFavorite(edn, title, on));
   }
 
   private setting(path: string, edit: (edn: string) => string): Promise<void> {

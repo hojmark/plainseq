@@ -1188,6 +1188,19 @@ for (const delay of [0, 300]) {
   });
 }
 
+test("adds a page to the favorites and takes it out again", async ({ page }) => {
+  await open(page);
+  const favorite = page.locator(".nav-section", { hasText: "Favorites" }).getByRole("button", { name: "Test" });
+  await pageAction(page, "Add to Favorites");
+  await expect.poll(async () => (await files(page))["logseq/config.edn"]).toBe('{:favorites ["Test"]}\n');
+  await pageAction(page, "Unfavorite page");
+  await expect.poll(async () => (await files(page))["logseq/config.edn"]).toBe("{:favorites []}\n");
+  await press(page, "Control+Shift+F");
+  await expect.poll(async () => (await files(page))["logseq/config.edn"]).toBe('{:favorites ["Test"]}\n');
+  await page.getByRole("button", { name: "Favorites" }).click();
+  await expect(favorite).toBeVisible();
+});
+
 test("deletes a page into the recycle folder", async ({ page }) => {
   await open(page);
   await pageAction(page, "Delete page");
@@ -1370,11 +1383,11 @@ test("the three dots open a menu, which Escape and a click elsewhere close", asy
   await open(page);
   const more = page.getByRole("button", { name: "More" });
   await more.click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Delete page", "Settings"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Add to Favorites", "Delete page", "Settings"]);
   await page.keyboard.press("Escape");
   await switchOn(page, "Issues");
   await more.click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Delete page", "Settings", "Issues"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Add to Favorites", "Delete page", "Settings", "Issues"]);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toBeHidden();
   await more.click();

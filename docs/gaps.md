@@ -111,7 +111,7 @@ in part. The Markdown files are left as they are unless you edit them.
 - Fuzzy matching in block content
 - Filtering search by type
 - Right sidebar, including opening pages and blocks with Shift+click
-- Adding, removing and reordering favorites
+- Reordering favorites
 - Contents page in the sidebar
 
 ## Larger features

@@ -16,6 +16,7 @@ const defaults = {
   "ui/accent-color-reset": "c o",
   "search/re-index": "mod+c mod+s",
   "window/close": "mod+w",
+  "command/toggle-favorite": "mod+shift+f",
 
   "editor/select-up": "shift+up",
   "editor/select-down": "shift+down",

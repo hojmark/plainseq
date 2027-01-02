@@ -57,7 +57,7 @@ To update from within the app, turn on **Check for updates** in the settings.
 - [ ] Task queries and date picking
 - [ ] Block references and embeds
 - [ ] Properties (only `title::`, `icon::` and `tags::` so far)
-- [ ] Editing favorites
+- [ ] Reordering favorites
 - [ ] Right sidebar
 - [ ] ...
 

@@ -363,15 +363,23 @@ function GraphView({ graph, folder, switchTo, reindex, add, theme, setTheme, acc
   const shownView: View =
     home.type === "journals" && !journalsEnabled ? { type: "page", title: graph.page(graph.config.homePage ?? "Contents").title } : home;
 
+  const save = (saving: Promise<void>) => void saving.then(rerender, (e) => failed(e instanceof Error ? e.message : String(e)));
+
   const pageActions: MenuAction[] = [];
   if (shownView.type === "page") {
     const { title, path } = graph.page(shownView.title);
+    const favorite = graph.isFavorite(title);
+    pageActions.push({ label: favorite ? "Unfavorite page" : "Add to Favorites", run: () => save(graph.setFavorite(title, !favorite)) });
     if (path) pageActions.push({ label: "Delete page", run: () => setDeleting(title) });
   }
 
-  const save = (saving: Promise<void>) => void saving.then(rerender, (e) => failed(e instanceof Error ? e.message : String(e)));
-
   const global: Partial<Record<ShortcutId, () => void>> = {
+    ...(shownView.type === "page" && {
+      "command/toggle-favorite": () => {
+        const { title } = graph.page(shownView.title);
+        save(graph.setFavorite(title, !graph.isFavorite(title)));
+      },
+    }),
     "editor/toggle-open-blocks": toggleOpenBlocks,
     "go/search": () => setDialog((d) => (d === "search" ? null : "search")),
     "go/home": journalView,
