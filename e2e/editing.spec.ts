@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 declare const Buffer: any;
 
@@ -608,6 +608,16 @@ test("an image can be shown in its folder", async ({ page }) => {
   await page.getByRole("button", { name: "Show in folder" }).click();
   expect(await page.evaluate(() => (window as any).state.opener)).toEqual(["reveal_item_in_dir", { paths: ["/graph/assets/a.svg"] }]);
   await expect(page.getByRole("button", { name: "Open in browser" })).toHaveCount(0);
+});
+
+test("the web view's menu only opens in text fields", async ({ page }) => {
+  await open(page);
+  // False when the menu was blocked.
+  const allowed = (target: Locator) =>
+    target.evaluate((element) => element.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
+  expect(await allowed(page.getByRole("heading", { name: "Test" }))).toBe(false);
+  await block(page, "last").click();
+  expect(await allowed(editor(page))).toBe(true);
 });
 
 test.describe("on a touch screen", () => {
